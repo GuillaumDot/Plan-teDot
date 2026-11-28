@@ -2397,8 +2397,9 @@ float relief(vec3 b,float det){ float x; return reliefB(b,det,x); }
 /* eclipses: soft shadows cast by moons / parent bodies (view space, units of this body's radius) */
 float occShadow(vec3 P,vec3 L){ float sh=1.; for(int i=0;i<3;i++){ if(i>=uOccN) break; vec3 d=uOcc[i].xyz-P; float t=dot(d,L); if(t<=0.) continue;
   float rr=uOcc[i].w; float dist=length(d-L*t); float pen=rr*.06+t*.035; sh*=mix(.05,1.,smoothstep(rr-pen,rr+pen,dist)); } return sh; }
+${cosmic?.sources['gas-ring'] ? cosmic.sources['gas-ring']+'\nuniform vec3 uGasTint,uRingEnv; uniform float uGasJets,uRingMaskOn; uniform sampler2D uRingMask;\n' : ''}
 vec3 ringN(){ float c=cos(uRoll),s=sin(uRoll); vec2 v=vec2(0.,sqrt(max(0.,1.-uRingS*uRingS))); return normalize(vec3(c*v.x+s*v.y,-s*v.x+c*v.y,uRingS)); }
-float ringShadow(vec3 P,vec3 L){ if(uRingK.y<=0.) return 1.; vec3 nr=ringN(); float dl=dot(L,nr); if(abs(dl)<1e-3) return 1.;
+float ringShadow(vec3 P,vec3 L){ ${cosmic?.flags.cosmicGasAndRingsV1?'if(uType==2)return pdRingShadowOnPlanet(P,L,ringN(),uRingK);':''} if(uRingK.y<=0.) return 1.; vec3 nr=ringN(); float dl=dot(L,nr); if(abs(dl)<1e-3) return 1.;
   float t=-dot(P,nr)/dl; if(t<=0.) return 1.; float rr=length(P+L*t); if(rr<uRingK.x||rr>uRingK.y) return 1.;
   float tt=(rr-uRingK.x)/(uRingK.y-uRingK.x); float band=.55+.45*sin(rr*38.+n3(vec3(rr*9.,uSeed,0.))*7.); band*=smoothstep(0.,.07,tt)*smoothstep(1.,.85,tt);
   if(uTxOn>.5){ float t2=fract(uSeed*.29)>.5?1.-tt:tt; band=textureLod(uRingT,vec2(t2*.94+.03,.5),0.).a*smoothstep(0.,.025,tt)*smoothstep(1.,.975,tt); }
@@ -3035,6 +3036,7 @@ vec4 surface(vec3 n,vec3 s,vec3 L,mat3 RM){ gFs=max(n.z,.12);
     float lat=asin(clamp(s.y,-1.,1.)), lon=atan(s.z,s.x);
     float gr=max(smoothstep(.985,1.,abs(cos(lat*9.))),smoothstep(.985,1.,abs(cos(lon*9.))));
   }
+  ${cosmic?.flags.cosmicGasAndRingsV1?'if(uType==2){vec3 ctr=normalize(vec3(cos(uSeed),.31,sin(uSeed)));vec3 gas=pdSampleGasGiantBands(s,ctr,uGasTint,uT,uRingEnv,uGasJets);lit=mix(lit,gas*(amb+dif*sun*shd),.62);}':''}
   vec3 base=col*(amb+dif*sun); lit=base+(lit-base)/(1.+max(lit-base,vec3(0.))*.9);
   float Lu=dot(lit,vec3(.3,.59,.11)); lit*=1./(1.+max(Lu-.55,0.)*1.4);
   return vec4(lit*a,a);
@@ -3105,6 +3107,7 @@ void main(){
       float lit=.45+.55*clamp(L.z*.5+.6,0.,1.); lit+=pow(max(-L.z,0.),2.)*.8;
       vec3 nr=ringN(); vec3 X=vec3(p,-(p.x*nr.x+p.y*nr.y)/max(nr.z,.05)); float t0=-dot(X,L); if(t0>0.){ float dd=length(X+L*t0); lit*=mix(.1,1.,smoothstep(.97,1.05,dd)); }
       float rw=uPlay*((.5+.5*sin(t*34.-uT*5.5))*(.12*uLv+.2*uBs)+exp(-pow((t-uBt*1.1)*7.,2.))*exp(-uBt*1.8)*(.4*uBs+.3*uBeat+.1)); vec4 rc=vec4(uRingC*rtc*band*lit*(1.+uAudio*.6+rw*1.6),band*(.85+rw*.2));
+      ${cosmic?.flags.cosmicGasAndRingsV1?'if(uType==2){vec2 grains=mix(vec2(.55,.4),texture(uRingMask,vec2((t*61.+1.5)/64.,.5)).rg,uRingMaskOn);rc=pdRenderPhotorealRing(X,L,uRingC,band,grains,uRingEnv.z);}':''}
       if(q.y<0.) ringF=rc; else ringB=rc; } }
   vec4 pl=vec4(0.);
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
@@ -3161,8 +3164,9 @@ float relief(vec3 b,float det){ float x; return reliefB(b,det,x); }
 /* eclipses: soft shadows cast by moons / parent bodies (view space, units of this body's radius) */
 float occShadow(vec3 P,vec3 L){ float sh=1.; for(int i=0;i<3;i++){ if(i>=uOccN) break; vec3 d=uOcc[i].xyz-P; float t=dot(d,L); if(t<=0.) continue;
   float rr=uOcc[i].w; float dist=length(d-L*t); float pen=rr*.06+t*.035; sh*=mix(.05,1.,smoothstep(rr-pen,rr+pen,dist)); } return sh; }
+${cosmic?.sources['gas-ring'] ? cosmic.sources['gas-ring']+'\nuniform vec3 uGasTint,uRingEnv; uniform float uGasJets,uRingMaskOn; uniform sampler2D uRingMask;\n' : ''}
 vec3 ringN(){ float c=cos(uRoll),s=sin(uRoll); vec2 v=vec2(0.,sqrt(max(0.,1.-uRingS*uRingS))); return normalize(vec3(c*v.x+s*v.y,-s*v.x+c*v.y,uRingS)); }
-float ringShadow(vec3 P,vec3 L){ if(uRingK.y<=0.) return 1.; vec3 nr=ringN(); float dl=dot(L,nr); if(abs(dl)<1e-3) return 1.;
+float ringShadow(vec3 P,vec3 L){ ${cosmic?.flags.cosmicGasAndRingsV1?'if(uType==2)return pdRingShadowOnPlanet(P,L,ringN(),uRingK);':''} if(uRingK.y<=0.) return 1.; vec3 nr=ringN(); float dl=dot(L,nr); if(abs(dl)<1e-3) return 1.;
   float t=-dot(P,nr)/dl; if(t<=0.) return 1.; float rr=length(P+L*t); if(rr<uRingK.x||rr>uRingK.y) return 1.;
   float tt=(rr-uRingK.x)/(uRingK.y-uRingK.x); float band=.55+.45*sin(rr*38.+n3(vec3(rr*9.,uSeed,0.))*7.); band*=smoothstep(0.,.07,tt)*smoothstep(1.,.85,tt);
   return 1.-band*.72; }
@@ -3567,6 +3571,7 @@ vec4 surface(vec3 n,vec3 s,vec3 L,mat3 RM){ gFs=max(n.z,.12);
     float lat=asin(clamp(s.y,-1.,1.)), lon=atan(s.z,s.x);
     float gr=max(smoothstep(.985,1.,abs(cos(lat*9.))),smoothstep(.985,1.,abs(cos(lon*9.))));
   }
+  ${cosmic?.flags.cosmicGasAndRingsV1?'if(uType==2){vec3 ctr=normalize(vec3(cos(uSeed),.31,sin(uSeed)));vec3 gas=pdSampleGasGiantBands(s,ctr,uGasTint,uT,uRingEnv,uGasJets);lit=mix(lit,gas*(amb+dif*sun*shd),.62);}':''}
   vec3 base=col*(amb+dif*sun); lit=base+(lit-base)/(1.+max(lit-base,vec3(0.))*.9);
   float Lu=dot(lit,vec3(.3,.59,.11)); lit*=1./(1.+max(Lu-.55,0.)*1.4);
   return vec4(lit*a,a);
@@ -3633,6 +3638,7 @@ void main(){
       float lit=.45+.55*clamp(L.z*.5+.6,0.,1.); lit+=pow(max(-L.z,0.),2.)*.8;
       vec3 nr=ringN(); vec3 X=vec3(p,-(p.x*nr.x+p.y*nr.y)/max(nr.z,.05)); float t0=-dot(X,L); if(t0>0.){ float dd=length(X+L*t0); lit*=mix(.1,1.,smoothstep(.97,1.05,dd)); }
       float rw=uPlay*((.5+.5*sin(t*34.-uT*5.5))*(.12*uLv+.2*uBs)+exp(-pow((t-uBt*1.1)*7.,2.))*exp(-uBt*1.8)*(.4*uBs+.3*uBeat+.1)); vec4 rc=vec4(uRingC*band*lit*(1.+uAudio*.6+rw*1.6),band*(.85+rw*.2));
+      ${cosmic?.flags.cosmicGasAndRingsV1?'if(uType==2){vec2 grains=mix(vec2(.55,.4),texture(uRingMask,vec2((t*61.+1.5)/64.,.5)).rg,uRingMaskOn);rc=pdRenderPhotorealRing(X,L,uRingC,band,grains,uRingEnv.z);}':''}
       if(q.y<0.) ringF=rc; else ringB=rc; } }
   vec4 pl=vec4(0.);
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
@@ -3734,10 +3740,11 @@ pd9PbrInit();
 // S'il manque ou si le téléphone refuse, le volcan V9.3 reste tel quel. ?relief=0 pour comparer.
 const PDRV = {on: 0, tx:null};
 if(cosmic){
-  cosmic.tier = TIER===2 && !matchMedia('(pointer:coarse)').matches ? 3 : TIER;
+  cosmic.tier = TIER===2 && !PD_MOBILE ? 3 : TIER;
   // Envelope for the existing V10 world + target. Subtract it before sharing the remaining headroom.
   cosmic.baseReserve=[3,7,15,17][cosmic.tier]*1048576;
   cosmic.otherBytes=()=>cosmic.baseReserve;
+  cosmic.loadRingMask(gl);
   cv.addEventListener('webglcontextlost',()=>cosmic.pool.onContextLost());
 }
 function pdRvInit(){
@@ -4335,6 +4342,11 @@ function pdAdvancedBody(o){
   const u = SP.u;
   if (o.kind === 2){ if (!(o.alpha > .004) || !(o.r > .3)) return; if (GB.on){ glowAdd(o); return; } gl.uniform1i(u.uKind, 2); gl.uniform2f(u.uC, o.x, o.y); gl.uniform1f(u.uR, o.r); gl.uniform1f(u.uQ, o.q); gl.uniform1f(u.uAsp, 1); gl.uniform1f(u.uIrr, 0);
     gl.uniform3fv(u.uC1, o.c1); gl.uniform1f(u.uAtmo, o.atmo ?? 1); gl.uniform1f(u.uAlpha, o.alpha ?? 1); gl.uniform1f(u.uHi, o.hi || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; }
+  if (u.uRingMask) {
+    const old=GLR.at;gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,cosmic.ringMask?.texture??PDRV.tx?.[0]);gl.activeTexture(old);
+    gl.uniform1i(u.uRingMask,7);gl.uniform1f(u.uRingMaskOn,cosmic.ringMask?1:0);
+    gl.uniform3fv(u.uRingEnv,cosmic.envelope);gl.uniform3fv(u.uGasTint,cosmic.gasPalette(o.seed));gl.uniform1f(u.uGasJets,cosmic.gasJets(cosmic.tier));
+  }
   pd9PbrDraw(o);   // V9 · fluidité : pas pour les lueurs (elles ne lisent pas la matière)
   if ((o.kind === 0 || o.kind === 1 || o.kind === 6) && typeof o.w === 'number' && o.r > 1.5 && (o.alpha ?? 1) > .5) pd9OccAdd(o);   // V9.7 : les astres dessinés cachent les messages des planètes derrière eux
   const fr = (o.kind === 0 || o.kind === 1) && !o.vw && o.x === o.x && o.y === o.y ? pdFrame(o.x, o.y) : null;   // V8.4
@@ -4808,6 +4820,7 @@ if(PD10_ENABLED){
   addEventListener('pagehide',e=>{if(e.persisted){PD10Host?.leave();return;}PD10Closed=true;PD10Host?.dispose();PD10Host=null;});
 }
 function pd10FocusDraw(p,b,dt){
+  if(cosmic?.flags.cosmicGasAndRingsV1&&p?.type===2&&b.rk)return false; // Single billboard composites front/back ring and sphere.
   if(!PD10_ENABLED||PD10Failed||PD10Closed||PD_REC_ACTIVE||!p||b.kind!==0||(!PD10_PREVIEW&&p.generatorVersion!==10))return false;
   if(![0,1,2,3,4,6,9,10,11].includes(p.type))return false;
   if(!PD10Host){
@@ -4846,7 +4859,7 @@ function renderPlanet(dt){ PASS.clear();
   if (pr){
     const r = pxR(bodyR(p), pr.w); const isP = p.id === playingPlanet();
     const b = planetBody(p, pos, pr, r, isP ? audioLvl * .6 : 0, terrUniforms(p, ease(mapA)));
-    b.alpha = 1; b.rk = null; b.q = 1 + p.atmo * .55 + .12; b.L = PD10_ENABLED ? norm(b.L) : norm(b.L.map((v, k) => v * .9 + [-.55, .42, .72][k] * .18)); b.sunI = 1.1;   /* V10.0.4 : rendu V9 par défaut, la lumière garde son léger biais vers la caméra (V9.6) pour ne jamais atterrir face nuit ; terminateur géométrique de la PR #5 conservé pour ?world10=1 */ bodies.push(b); satellites(p, pos, bodyR(p), bodies); 
+    b.alpha = 1; if(!(cosmic?.flags.cosmicGasAndRingsV1&&p.type===2&&b.rk)){b.rk=null;b.q=1+p.atmo*.55+.12;} b.L = PD10_ENABLED ? norm(b.L) : norm(b.L.map((v, k) => v * .9 + [-.55, .42, .72][k] * .18)); b.sunI = 1.1;   /* V10.0.4 : rendu V9 par défaut, la lumière garde son léger biais vers la caméra (V9.6) pour ne jamais atterrir face nuit ; terminateur géométrique de la PR #5 conservé pour ?world10=1 */ bodies.push(b); satellites(p, pos, bodyR(p), bodies);
     curP = {p, x: pr.x, y: pr.y, r};
     p.terr.slice(0, 12).forEach((t, k) => { const v = viewOf(p, seedDir(t)); if (v[2] < .12) return;
       const x = pr.x + v[0] * r, y = pr.y - v[1] * r; const fl = flagsOn(p, t);
@@ -5281,7 +5294,8 @@ function frame(now, once){
   if (!running && !once) return;
   if (!once){ const iv = 1000 / pdCap(); if (now - lastDraw < iv - 3){ pdQueueFrame(); return; } lastDraw = now - lastDraw < iv * 1.5 ? lastDraw + iv : now; } else lastDraw = now; PD_REC_BODIES.length=0; SHOT_PT = null; ambTick(Math.min(.05, (now - last) / 1000));
   const rawDt = Math.min(.25, (now - last) / 1000); const dt = Math.min(.05, rawDt); last = now; time = now / 1000 - T0;
-  FDT = rawDt; perf(dt); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
+  FDT = rawDt; perf(dt); readAudio(dt); scLevels();
+  if(cosmic && (mode!=='planet'||!PD10Host||!PD10_ENABLED||curP?.p?.type===2)){if(!PD10_INIT)pd10ExtraInit();const k=au.paused||PD10_RED||PD10_REACT==='off'?0:PDMS.k*(PD10_REACT==='soft'?.5:1);cosmic.updateAudioEnvelopeInPlace(cosmic.envelope,bassLvl*k,SPB[1]*k,SPB[3]*k,dt);} pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
   if (mode !== 'splash' && !cine) FOV = lerp(FOV, FOV0, 1 - Math.exp(-dt * 2.2));
   POST.flash = Math.max(0, POST.flash - dt * 3); POST.shaft = lerp(POST.shaft, POST.shaftT, 1 - Math.exp(-dt * 5)); POST.shaftT = 0; POST.zb = mode === 'splash' || cine ? 0 : speedFx() * 1.1; POST.zc[0] = POST.zc[1] = .5; POST.mb[0] = POST.mb[1] = 0; POST.ca = POST.ca < .003 ? 0 : lerp(POST.ca, 0, 1 - Math.exp(-dt * 3)); POST.bloom = lerp(POST.bloom, (cine ? .5 + beatLvl * .25 : .38) * (1 + 1.1 * (1 - ECLs)), 1 - Math.exp(-dt * 6)); if (mode !== 'system') ECL = 1; ECLs = lerp(ECLs, ECL, 1 - Math.exp(-dt * 4));
   if (ECL < .45 && !eclOn){ eclOn = true; POST.flash = Math.max(POST.flash, .1); if (actx && SND.bus && SND.amb){ const t = actx.currentTime; tone(58, t, 3.2, .06, 'sine', true, 44); swell(t, 1.6, .02, 900, 200); } }

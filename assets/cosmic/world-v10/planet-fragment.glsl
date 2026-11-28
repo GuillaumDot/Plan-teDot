@@ -69,6 +69,9 @@ void main(){
   if(uShadowQuality>.5)climate.b=mix(climate.b,.93,worldStorm(n,rotateAtmosphere(uStormCenter,uTime*.009),uAudB.z,.32)*.48);
  }
  WorldMaterial m=worldMaterial(uFamily,terrain,climate);
+ #ifdef PD_GAS_RING
+ if(uFamily==5) m.color=mix(m.color,pdSampleGasGiantBands(n,uStormCenter,uGasTint,uTime,uCosmicEnv,uGasJets),.72);
+ #endif
  vec2 microTile=vec2(0.);float microConfidence=1.;
  if(uFamily!=5 && uDetailStrength>0.){
  float mask=(uFamily==0||uFamily==1)?(1.-terrain.g)*(1.-terrain.b):1.;

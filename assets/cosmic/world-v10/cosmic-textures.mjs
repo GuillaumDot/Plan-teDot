@@ -1,5 +1,4 @@
 import {resource,trackResource} from './resource-registry.mjs';
-import {checkTierMemorySafety} from './gemini-cosmic-manifest.mjs';
 import {decodeTerrainImage,withTerrainUnpack} from './terrain-texture.mjs';
 // One 2D atlas on one sampler. Fixed cells have one texel of padding on all sides.
 // Only enabled data is downloaded. All requests settle before the single GL upload.

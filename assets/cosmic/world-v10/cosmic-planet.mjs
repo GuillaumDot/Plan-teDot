@@ -1,6 +1,7 @@
 import {ART_PROFILES} from './art-direction-profiles.mjs';
 import {MASK_SHADER,planMasks,loadMasks} from './cosmic-textures.mjs';
-const PLANET_CHUNKS={cosmicArtProfilesV1:['atmosphere','volcanic']};
+import {gasPalette,GAS_RING_TIER_POLICY} from './gas-giant-ring-profile.mjs';
+const PLANET_CHUNKS={cosmicGasAndRingsV1:['gas-ring'],cosmicArtProfilesV1:['atmosphere','volcanic']};
 export function createCosmicPlanet(gl,session){
   if(!session||!gl.createVertexArray)return null;
   const names=Object.entries(PLANET_CHUNKS).flatMap(([flag,keys])=>session.flags[flag]?keys:[]);
@@ -8,16 +9,17 @@ export function createCosmicPlanet(gl,session){
   const masks=planMasks(session.flags,session.tier),abort=new AbortController();
   let atlas=null;
   const defs=names.map(n=>'#define PD_'+n.toUpperCase().replaceAll('-','_')+' 1').join('\n');
-  const header=defs+'\n'+masks.defs+'\n'+MASK_SHADER+'\nuniform vec3 uCosmicEnv,uArtTint; uniform vec4 uArt; uniform float uCosmicTier,uReliefReady; uniform sampler2D uReliefHN,uReliefAO;\n'+names.map(k=>session.sources[k]).join('\n');
+  const header=defs+'\n'+masks.defs+'\n'+MASK_SHADER+'\nuniform vec3 uGasTint,uCosmicEnv,uArtTint; uniform float uGasJets; uniform vec4 uArt; uniform float uCosmicTier,uReliefReady; uniform sampler2D uReliefHN,uReliefAO;\n'+names.map(k=>session.sources[k]).join('\n');
   const reserved=masks.bytes>0 && session.reserve(masks.bytes);
   if(reserved){
     loadMasks(gl,masks,abort.signal).then(value=>{if(abort.signal.aborted)value?.dispose();else atlas=value;}).catch(e=>{if(!abort.signal.aborted)console.warn('Cosmic masks:',e.message);});
   }
-  return {header,names,plan(type){const p=session.resolveGeminiRenderPlan(type,session.tier,session.flags);
-      return {profile:ART_PROFILES[p.family],relief:type==='volcanic'?session.pool.acquire('volcan'):null};},
+  return {header,names,plan(type,seed){const p=session.resolveGeminiRenderPlan(type,session.tier,session.flags);
+      return {gasTint:gasPalette(seed),profile:ART_PROFILES[p.family],relief:type==='volcanic'?session.pool.acquire('volcan'):null};},
     release(planet){if(planet?.relief)session.pool.release('volcan');},
     bind(u,planet,tier,neutral,fp){
       const data=planet.cosmic,profile=data.profile,relief=data.relief;
+      gl.uniform3fv(u.uGasTint,data.gasTint);gl.uniform1f(u.uGasJets,GAS_RING_TIER_POLICY[tier].jets);
       gl.uniform3fv(u.uCosmicEnv,session.envelope);gl.uniform3fv(u.uArtTint,profile.tint);
       gl.uniform4f(u.uArt,profile.density,profile.roughness,profile.drift,0);
       gl.uniform1f(u.uCosmicTier,tier);gl.uniform1f(u.uCosmicMasksReady,atlas?1:0);

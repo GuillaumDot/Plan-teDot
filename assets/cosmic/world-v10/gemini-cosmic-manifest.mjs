@@ -38,7 +38,7 @@ export function resolveGeminiRenderPlan(familyKey,tierIndex,activeFlags=COSMIC_D
   return Object.freeze({family,tier:tierIndex,flags:activeFlags,allowSurfaceCivilization:family==='terrestre'});
 }
 import {createSharedReliefPool} from './shared-relief-pool.mjs';
-const chunks = {cosmicArtProfilesV1:['atmosphere','volcanic']};
+const chunks = {cosmicGasAndRingsV1:['gas-ring'],cosmicArtProfilesV1:['atmosphere','volcanic']};
 export async function prepareCosmicSession(search) {
   const flags=readCosmicFlags(search), sources={};
   await Promise.all(Object.entries(chunks).flatMap(([flag,names])=>flags[flag] ? names.map(async name=>{
@@ -50,5 +50,7 @@ export async function prepareCosmicSession(search) {
   const session={flags,sources,tier:0,pool:createSharedReliefPool(),otherBytes:()=>0,
     reserve(bytes){if(!checkTierMemorySafety(session.tier,session.otherBytes()+reserved,bytes))return false;reserved+=bytes;return true;},
     release(bytes){reserved=Math.max(0,reserved-bytes);},get bytes(){return reserved;},envelope:createAudioEnvelopeState(),updateAudioEnvelopeInPlace,resolveGeminiRenderPlan};
+  const {prepareCosmicHost}=await import('./host-cosmic.mjs');
+  prepareCosmicHost(session);
   return session;
 }
