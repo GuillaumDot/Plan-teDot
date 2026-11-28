@@ -114,6 +114,22 @@ void main(){
   m.emission*=pulse*min(1.+.18*bass+.07*kick,1.+cap);
  }
  if(uFamily!=0&&uFamily!=3)m.emission*=1.+min(.08*clamp(level,0.,1.),cap);
+ #ifdef PD_AQUATIC_ICY
+ if(uFamily==0||uFamily==1){
+   float liquid=terrain.g*(1.-terrain.b);
+   float river=uFamily==0?climate.a:0.;
+   vec3 coast=pdComputeOceanAbsorption(terrain.r,river,pdSphereUV(n));
+   m.color=mix(m.color,coast,liquid*.85);
+   float fade=uIceParams.w*(1.-smoothstep(.002,.035,length(fwidth(n))));
+   normal=normalize(mix(normal,pdPerturbOceanWaveNormal(n,uAudB.y,uCosmicEnv.x,fade),liquid));
+ }
+ if(uFamily==4){
+   float snow=terrain.b;
+   m.roughness=mix(uIceParams.y,uIceParams.x,snow);
+   m.color=pdComputeIcySurfaceAndSSS(m.color,snow,1.-terrain.r,dot(n,l),max(dot(n,v),0.));
+   if(uCosmicTier>=2.)m.emission+=pdComputePolarAurora(n,dot(n,l),uAudB.z,uCosmicEnv.z);
+ }
+ #endif
  float visibility=1.;
  if(uFamily!=5 && uShadowQuality>0.){
   float land=(uFamily==0||uFamily==1)?1.-terrain.g:1.;

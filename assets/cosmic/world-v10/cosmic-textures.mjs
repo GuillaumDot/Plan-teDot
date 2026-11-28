@@ -3,6 +3,7 @@ import {decodeTerrainImage,withTerrainUnpack} from './terrain-texture.mjs';
 // One 2D atlas on one sampler. Fixed cells have one texel of padding on all sides.
 // Only enabled data is downloaded. All requests settle before the single GL upload.
 export const MASKS={
+  cosmicAquaticIcyV1:[['reef','pack.detailMasks','reef.png'],['sediment','pack.detailMasks','sediment.png'],['aurora','pack.detailMasks','aurora.png']],
   cosmicArtProfilesV1:[['cloud','pack.atmosphere','cloud_00.png'],['lava','pack.fx','lava_00.png'],['vent','pack.fx','eruption_00.png']]
 };
 export function planMasks(flags,tier) {
