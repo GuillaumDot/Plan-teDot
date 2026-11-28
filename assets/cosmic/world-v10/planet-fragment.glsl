@@ -44,6 +44,10 @@ vec3 detailRGB(vec3 n,vec2 tile){
 // the spherical tangent plane, with a bounded strength at atlas transitions.
 float microHeight(vec3 n,vec2 tile){
  vec3 w=pow(abs(n),vec3(4.));w/=max(dot(w,vec3(1.)),.0001);
+ #ifdef PD_ROCKY_SPECTRAL
+ if(uFamily==2||uFamily==6)return pdSampleHeightWithMicroDetail(uHeight,atlasUV(n.yz,tile),n)*w.x+
+   pdSampleHeightWithMicroDetail(uHeight,atlasUV(n.xz,tile),n)*w.y+pdSampleHeightWithMicroDetail(uHeight,atlasUV(n.xy,tile),n)*w.z;
+ #endif
  return texture2D(uHeight,atlasUV(n.yz,tile)).r*w.x+
  texture2D(uHeight,atlasUV(n.xz,tile)).r*w.y+
  texture2D(uHeight,atlasUV(n.xy,tile)).r*w.z;
@@ -148,6 +152,16 @@ void main(){
    normal=normalize(normal+east*tangent.x+cross(n,east)*tangent.y);
    m.color*=mix(.76,1.,ao.r);
    m.emission=pdComputeVolcanicEmissive(climate.a,ao,uv,uCosmicEnv,uCosmicTier)+pdVolcanicAshUnderglow(clouds.x,climate.a,dot(n,l));
+ }
+ #endif
+ #ifdef PD_ROCKY_SPECTRAL
+ if(uFamily==2){
+   m.color=pdEvaluateRockySurface(m.color,uMineralTint,terrain.r,uCosmicEnv.x);
+   visibility*=pdOrenNayarDiffuse(normal,l,v,.85)/max(.001,max(dot(normal,l),0.));
+ }
+ if(uFamily==6){
+   m.color=mix(m.color,uMineralTint,terrain.a*.5);
+   m.emission+=pdEvaluateSpectralMetallicAccent(uMineralTint,max(dot(normal,v),0.),terrain.a,uCosmicEnv.z)*smoothstep(-.1,.3,dot(n,l));
  }
  #endif
  vec3 color=shadeWorld(m,normal,l,v,visibility,clamp(uSunColor,vec3(0.),vec3(2.))*uSunIntensity, dot(n,l));

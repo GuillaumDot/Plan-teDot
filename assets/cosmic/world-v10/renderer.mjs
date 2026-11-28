@@ -11,6 +11,7 @@ import {loadCityModels} from './static-glb.mjs';
 import {uploadLandmarks} from './landmarks.mjs';
 import {loadVegetationModels,uploadVegetation} from './vegetation.mjs';
 import {livingPlacement,livingBatches,loadLivingModels,uploadLiving,uploadLivingAsync,createLivingProgram,prewarmLivingProgram,drawLiving,trafficPlacement,uploadTraffic,createTrafficProgram,drawTraffic} from './living-cities.mjs';
+import {loadGeology} from './rocky-spectral-profile.mjs';
 import {stormCenter} from './weather.mjs';
 import {createParticleProgram} from './particles.mjs';
 import {WAVE_PERIOD,STORM_PERIOD,particleBudget} from './full-potential.mjs';
@@ -53,6 +54,16 @@ export async function createPlanetRenderer(gl,session=null){
  const next=uploadVegetation(gl,world,models);planet.vegetation?.dispose();planet.vegetation=next;return !!next;
  },
  async loadLandmarks(options){
+ if(session?.flags.cosmicRockySpectralV1 && world.type!=='earth' && cityProgram){
+   const id=++landmarkRevision,geo=await loadGeology(world,session.tier,options?.signal);
+   if(!geo||!alive||disposed||id!==landmarkRevision)return false;
+   const bytes=geo.model.vertices.byteLength*geo.sites.length;
+   if(!bytes||!session.reserve(bytes))return false;
+   let mesh;try{mesh=uploadLandmarks(gl,world,geo.model,geo.sites);}catch(e){session.release(bytes);throw e;}
+   if(!mesh){session.release(bytes);return false;}
+   const free=mesh.dispose;mesh.dispose=()=>{free();session.release(bytes);};
+   planet.landmarks?.dispose();planet.landmarks=mesh;return true;
+ }
  if(!alive||disposed||world.type!=='earth'||!cityProgram)return false;
  const id=++landmarkRevision,model=await loadCityModels(options);if(!alive||disposed||id!==landmarkRevision||options?.signal?.aborted)return false;
  const next=uploadLandmarks(gl,world,model);planet.landmarks?.dispose();planet.landmarks=next;return !!next;

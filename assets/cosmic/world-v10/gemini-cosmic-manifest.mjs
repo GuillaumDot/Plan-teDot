@@ -38,7 +38,7 @@ export function resolveGeminiRenderPlan(familyKey,tierIndex,activeFlags=COSMIC_D
   return Object.freeze({family,tier:tierIndex,flags:activeFlags,allowSurfaceCivilization:family==='terrestre'});
 }
 import {createSharedReliefPool} from './shared-relief-pool.mjs';
-const chunks = {cosmicAquaticIcyV1:['aquatic-icy'],cosmicGasAndRingsV1:['gas-ring'],cosmicArtProfilesV1:['atmosphere','volcanic']};
+const chunks = {cosmicRockySpectralV1:['rocky-spectral'],cosmicAquaticIcyV1:['aquatic-icy'],cosmicGasAndRingsV1:['gas-ring'],cosmicArtProfilesV1:['atmosphere','volcanic']};
 export async function prepareCosmicSession(search) {
   const flags=readCosmicFlags(search), sources={};
   await Promise.all(Object.entries(chunks).flatMap(([flag,names])=>flags[flag] ? names.map(async name=>{
