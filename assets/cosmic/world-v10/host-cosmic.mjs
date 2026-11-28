@@ -1,6 +1,10 @@
 import {loadMasks} from './cosmic-textures.mjs';
 import {gasPalette,GAS_RING_TIER_POLICY} from './gas-giant-ring-profile.mjs';
+import {stellarTint,STELLAR_TIER_POLICY} from './stellar-photosphere-profile.mjs';
+import {prepareM31,M31_CREDIT} from './andromeda-observational-profile.mjs';
 export function prepareCosmicHost(session){
+  session.stellarTint=stellarTint;session.stellarDetail=STELLAR_TIER_POLICY;
+  session.prepareM31=prepareM31;session.m31Credit=M31_CREDIT;
   session.gasPalette=gasPalette;
   session.gasJets=tier=>GAS_RING_TIER_POLICY[tier].jets;
   session.loadRingMask=(gl)=>{

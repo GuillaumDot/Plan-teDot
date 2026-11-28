@@ -2398,6 +2398,8 @@ float relief(vec3 b,float det){ float x; return reliefB(b,det,x); }
 float occShadow(vec3 P,vec3 L){ float sh=1.; for(int i=0;i<3;i++){ if(i>=uOccN) break; vec3 d=uOcc[i].xyz-P; float t=dot(d,L); if(t<=0.) continue;
   float rr=uOcc[i].w; float dist=length(d-L*t); float pen=rr*.06+t*.035; sh*=mix(.05,1.,smoothstep(rr-pen,rr+pen,dist)); } return sh; }
 ${cosmic?.sources['gas-ring'] ? cosmic.sources['gas-ring']+'\nuniform vec3 uGasTint,uRingEnv; uniform float uGasJets,uRingMaskOn; uniform sampler2D uRingMask;\n' : ''}
+${cosmic?.sources.stellar ? cosmic.sources.stellar+'\nuniform vec3 uStellarTint;uniform vec2 uStellarActivity;\n' : ''}
+${cosmic?.sources.galaxy??''}
 vec3 ringN(){ float c=cos(uRoll),s=sin(uRoll); vec2 v=vec2(0.,sqrt(max(0.,1.-uRingS*uRingS))); return normalize(vec3(c*v.x+s*v.y,-s*v.x+c*v.y,uRingS)); }
 float ringShadow(vec3 P,vec3 L){ ${cosmic?.flags.cosmicGasAndRingsV1?'if(uType==2)return pdRingShadowOnPlanet(P,L,ringN(),uRingK);':''} if(uRingK.y<=0.) return 1.; vec3 nr=ringN(); float dl=dot(L,nr); if(abs(dl)<1e-3) return 1.;
   float t=-dot(P,nr)/dl; if(t<=0.) return 1.; float rr=length(P+L*t); if(rr<uRingK.x||rr>uRingK.y) return 1.;
@@ -3054,6 +3056,7 @@ void main(){
       vec3 col=hot*(.84+cell*.32)*lanes*(.9+sg*.2)*ld*1.38*pulse+hot*fac*.3;
       col=mix(col,col*.42*fil,pen*(1.-um)); col=mix(col,uC1*.1,um);
       col=mix(col,uC1*vec3(1.,.62,.38)*1.2,pow(1.-mu,3.)*.5);
+      ${cosmic?.sources.stellar?'col=pdRenderStarPhotosphere(col,uStellarTint,mu,cell,um,fac,uStellarActivity.y);':''}
       acc=vec4(col,1.)*smoothstep(1.,1.-aa,r); gOct=gS; }
     if(r>=1.-aa*2.&&r<2.75){
     float d=max(r-1.,0.); float ang=atan(p.y,p.x);
@@ -3063,6 +3066,7 @@ void main(){
     float ray=n3(vec3(cos(ang)*5.,sin(ang)*5.,d*1.5-uT*.25+uSeed))*n3(vec3(cos(ang)*11.,sin(ang)*11.,d*3.-uT*.4+uSeed+3.)); float shim=.93+.07*sin(ang*9.+uT*1.1+d*7.);
     float bm=pow(n3(vec3(cos(ang+uT*.02)*2.6,sin(ang+uT*.02)*2.6,uT*.3+uSeed+9.)),5.)*2.6+pow(n3(vec3(cos(ang-uT*.013)*6.,sin(ang-uT*.013)*6.,uT*.55+uSeed+4.)),7.)*3.; bm*=exp(-d*.6)*(.6+.4*n3(vec3(uT*1.7,cos(ang)*2.,sin(ang)*2.+1.)));
     vec3 cor=(hot*(exp(-d*3.4)*.95+exp(-d*1.)*.25)*shim+uC1*ray*exp(-d*1.4)*.85+hot*bm*.5)*pulse*smoothstep(2.75,1.75,r)*.8;
+    ${cosmic?.sources.stellar?'cor+=pdRenderStarCoronaAndProminences(uStellarTint,r,ray,pr,uStellarActivity.x);':''}
     acc=over(acc,vec4((cor+chrom*.8+vec3(1.,.42,.3)*pr*.8)*uAtmo,0.)); }
     o=acc*uAlpha; return;
   }
@@ -3081,7 +3085,7 @@ void main(){
     float lane=smoothstep(.4,0.,abs(sw+.5))*exp(-r2*1.8)*.6; float knots=smoothstep(.7,.9,n3(vec3(q*13.,uSeed+2.)))*arm; float arm2=pow(.5+.5*sin(4.*(an-log(r2+.04)*2.6)+uT*.1+uSeed*3.),4.)*exp(-r2*3.2)*.35;
     vec3 c=uC1*(arm+arm2)*dust*1.25*(1.-lane)+mix(uC1,vec3(1.,.9,.75),.65)*core; c+=vec3(1.,.42,.6)*knots*.65; c+=mix(uC1,vec3(.45,.65,1.),.7)*exp(-r2*1.5)*.13*(.5+.5*fbm3(vec3(q*3.,uSeed+5.)));
     c+=vec3(1.,.92,.8)*exp(-pow(q.y*9.,2.)-pow(q.x*3.5,2.))*.35;
-    c+=vec3(.9,.95,1.)*step(.982,h3(vec3(floor(q*55.),uSeed)))*exp(-r2*2.5)*.9;
+    ${cosmic?.sources.galaxy?'c+=pdRenderMiniGalaxyField(r2,sw,knots,dust);':'c+=vec3(.9,.95,1.)*step(.982,h3(vec3(floor(q*55.),uSeed)))*exp(-r2*2.5)*.9;'}
     if(uTxOn>.5){ float ga=uT*.012+uSeed; vec2 gq=mat2(cos(ga),sin(ga),-sin(ga),cos(ga))*q; vec3 gt=textureLod(uGal,vec3(gq*.5+.5,mod(floor(uSeed*7.),2.)),log2(max(256./(max(uR,1.)*sqrt(max(uRingS,.22))),1e-3))).rgb;
       c=mix(c,gt*mix(vec3(1.),uC1*1.5+.15,.4)*1.7,.82); }
     c*=1.+.4*dot(normalize(p+1e-4),uL.xy)*smoothstep(0.,.25,r2); c+=vec3(1.,.85,.6)*max(dot(normalize(p+1e-4),uL.xy),0.)*arm*.25*length(uL.xy);
@@ -3165,6 +3169,8 @@ float relief(vec3 b,float det){ float x; return reliefB(b,det,x); }
 float occShadow(vec3 P,vec3 L){ float sh=1.; for(int i=0;i<3;i++){ if(i>=uOccN) break; vec3 d=uOcc[i].xyz-P; float t=dot(d,L); if(t<=0.) continue;
   float rr=uOcc[i].w; float dist=length(d-L*t); float pen=rr*.06+t*.035; sh*=mix(.05,1.,smoothstep(rr-pen,rr+pen,dist)); } return sh; }
 ${cosmic?.sources['gas-ring'] ? cosmic.sources['gas-ring']+'\nuniform vec3 uGasTint,uRingEnv; uniform float uGasJets,uRingMaskOn; uniform sampler2D uRingMask;\n' : ''}
+${cosmic?.sources.stellar ? cosmic.sources.stellar+'\nuniform vec3 uStellarTint;uniform vec2 uStellarActivity;\n' : ''}
+${cosmic?.sources.galaxy??''}
 vec3 ringN(){ float c=cos(uRoll),s=sin(uRoll); vec2 v=vec2(0.,sqrt(max(0.,1.-uRingS*uRingS))); return normalize(vec3(c*v.x+s*v.y,-s*v.x+c*v.y,uRingS)); }
 float ringShadow(vec3 P,vec3 L){ ${cosmic?.flags.cosmicGasAndRingsV1?'if(uType==2)return pdRingShadowOnPlanet(P,L,ringN(),uRingK);':''} if(uRingK.y<=0.) return 1.; vec3 nr=ringN(); float dl=dot(L,nr); if(abs(dl)<1e-3) return 1.;
   float t=-dot(P,nr)/dl; if(t<=0.) return 1.; float rr=length(P+L*t); if(rr<uRingK.x||rr>uRingK.y) return 1.;
@@ -3588,6 +3594,7 @@ void main(){
       vec3 col=hot*(.84+cell*.32)*lanes*(.9+sg*.2)*ld*1.38*pulse+hot*fac*.3;
       col=mix(col,col*.42*fil,pen*(1.-um)); col=mix(col,uC1*.1,um);
       col=mix(col,uC1*vec3(1.,.62,.38)*1.2,pow(1.-mu,3.)*.5);
+      ${cosmic?.sources.stellar?'col=pdRenderStarPhotosphere(col,uStellarTint,mu,cell,um,fac,uStellarActivity.y);':''}
       acc=vec4(col,1.)*smoothstep(1.,1.-aa,r); gOct=gS; }
     if(r>=1.-aa*2.&&r<2.75){
     float d=max(r-1.,0.); float ang=atan(p.y,p.x);
@@ -3597,6 +3604,7 @@ void main(){
     float ray=n3(vec3(cos(ang)*5.,sin(ang)*5.,d*1.5-uT*.25+uSeed))*n3(vec3(cos(ang)*11.,sin(ang)*11.,d*3.-uT*.4+uSeed+3.)); float shim=.93+.07*sin(ang*9.+uT*1.1+d*7.);
     float bm=pow(n3(vec3(cos(ang+uT*.02)*2.6,sin(ang+uT*.02)*2.6,uT*.3+uSeed+9.)),5.)*2.6+pow(n3(vec3(cos(ang-uT*.013)*6.,sin(ang-uT*.013)*6.,uT*.55+uSeed+4.)),7.)*3.; bm*=exp(-d*.6)*(.6+.4*n3(vec3(uT*1.7,cos(ang)*2.,sin(ang)*2.+1.)));
     vec3 cor=(hot*(exp(-d*3.4)*.95+exp(-d*1.)*.25)*shim+uC1*ray*exp(-d*1.4)*.85+hot*bm*.5)*pulse*smoothstep(2.75,1.75,r)*.8;
+    ${cosmic?.sources.stellar?'cor+=pdRenderStarCoronaAndProminences(uStellarTint,r,ray,pr,uStellarActivity.x);':''}
     acc=over(acc,vec4((cor+chrom*.8+vec3(1.,.42,.3)*pr*.8)*uAtmo,0.)); }
     o=acc*uAlpha; return;
   }
@@ -3615,7 +3623,7 @@ void main(){
     float lane=smoothstep(.4,0.,abs(sw+.5))*exp(-r2*1.8)*.6; float knots=smoothstep(.7,.9,n3(vec3(q*13.,uSeed+2.)))*arm; float arm2=pow(.5+.5*sin(4.*(an-log(r2+.04)*2.6)+uT*.1+uSeed*3.),4.)*exp(-r2*3.2)*.35;
     vec3 c=uC1*(arm+arm2)*dust*1.25*(1.-lane)+mix(uC1,vec3(1.,.9,.75),.65)*core; c+=vec3(1.,.42,.6)*knots*.65; c+=mix(uC1,vec3(.45,.65,1.),.7)*exp(-r2*1.5)*.13*(.5+.5*fbm3(vec3(q*3.,uSeed+5.)));
     c+=vec3(1.,.92,.8)*exp(-pow(q.y*9.,2.)-pow(q.x*3.5,2.))*.35;
-    c+=vec3(.9,.95,1.)*step(.982,h3(vec3(floor(q*55.),uSeed)))*exp(-r2*2.5)*.9;
+    ${cosmic?.sources.galaxy?'c+=pdRenderMiniGalaxyField(r2,sw,knots,dust);':'c+=vec3(.9,.95,1.)*step(.982,h3(vec3(floor(q*55.),uSeed)))*exp(-r2*2.5)*.9;'}
     c*=1.+.4*dot(normalize(p+1e-4),uL.xy)*smoothstep(0.,.25,r2); c+=vec3(1.,.85,.6)*max(dot(normalize(p+1e-4),uL.xy),0.)*arm*.25*length(uL.xy);
     c*=smoothstep(1.,.65,r2)*(1.+uHi*.6);
     if(uHi>0.){ float rr=abs(length(p)-.95); c+=uC1*uHi*exp(-rr*rr*700.)*.8; }
@@ -4342,6 +4350,7 @@ function pdAdvancedBody(o){
   const u = SP.u;
   if (o.kind === 2){ if (!(o.alpha > .004) || !(o.r > .3)) return; if (GB.on){ glowAdd(o); return; } gl.uniform1i(u.uKind, 2); gl.uniform2f(u.uC, o.x, o.y); gl.uniform1f(u.uR, o.r); gl.uniform1f(u.uQ, o.q); gl.uniform1f(u.uAsp, 1); gl.uniform1f(u.uIrr, 0);
     gl.uniform3fv(u.uC1, o.c1); gl.uniform1f(u.uAtmo, o.atmo ?? 1); gl.uniform1f(u.uAlpha, o.alpha ?? 1); gl.uniform1f(u.uHi, o.hi || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; }
+  if(o.kind===1 && u.uStellarTint){gl.uniform3fv(u.uStellarTint,cosmic.stellarTint(o.c1));gl.uniform2f(u.uStellarActivity,cosmic.envelope[0],cosmic.stellarDetail[cosmic.tier]);}
   if (u.uRingMask) {
     const old=GLR.at;gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,cosmic.ringMask?.texture??PDRV.tx?.[0]);gl.activeTexture(old);
     gl.uniform1i(u.uRingMask,7);gl.uniform1f(u.uRingMaskOn,cosmic.ringMask?1:0);
@@ -4981,7 +4990,17 @@ function sysGenres(s){ const c = new Map(); (s.planets || []).forEach(p => (p.te
   return [...c].sort((a, b) => b[1] - a[1]).map(x => x[0]).filter(n => !/^Terres|^Autres/.test(n)).slice(0, 4); }
 function galaxyList(){ const others = [...OTHERS].map(([id, s]) => ({id, s, mine: false})); if (guestMode) return others;   // a spectator has no system of his own
   return [{id: ME || 'me', s: snapshotLite(), mine: true}, ...others]; }
+let m31Layer=null,m31Started=false,m31Closed=false;
+if(cosmic?.flags.cosmicGalaxyRealismV1){
+  const closeM31=()=>{m31Closed=true;m31Layer?.dispose();m31Layer=null;};
+  cv.addEventListener('webglcontextlost',closeM31,{once:true});
+  addEventListener('pagehide',e=>{if(!e.persisted)closeM31();});
+}
 function renderGalaxy(dt){
+  if(cosmic?.flags.cosmicGalaxyRealismV1 && !m31Started && !m31Closed){
+    m31Started=true;cosmic.prepareM31(gl,cosmic,compile).then(layer=>{if(m31Closed)layer?.dispose();else m31Layer=layer;})
+      .catch(e=>console.warn('Andromède conserve son fond historique',e.message));
+  }
   const galEntries = galaxyList();
   pdGalFollow(); updateCam(dt, 2.6);
   drawSky(CR, CU, CF, .55, 2);
@@ -4990,10 +5009,12 @@ function renderGalaxy(dt){
   gl.useProgram(LN.p); gl.bindVertexArray(circ); gl.uniformMatrix4fv(LN.u.uVP, false, VP); gl.uniform3f(LN.u.uO, 0, 0, 0); gl.uniform1f(LN.u.uDash, 0); gl.uniform4f(LN.u.uE, 0, 0, 0, 0);
   gl.uniform2f(LN.u.uArc, 0, 0);
   for (let r = 20; r <= 120; r += 20){ gl.uniform4f(LN.u.uC, .45, .65, 1, .018); gl.uniform1f(LN.u.uRad, r); gl.drawArrays(gl.LINE_LOOP, 0, 256); }
+  if(m31Layer)m31Layer.draw(quad,VP);else {
   gl.useProgram(PT.p); gl.bindVertexArray(galaxy.vao); gl.uniformMatrix4fv(PT.u.uVP, false, VP); gl.uniform1f(PT.u.uT, time); gl.uniform1f(PT.u.uDpr, RS);
   gl.uniform1f(PT.u.uScale, .55 * (H / 2) * P5); gl.uniform1f(PT.u.uRot, .003); gl.uniform3f(PT.u.uC, .62, .58, 1); gl.uniform1f(PT.u.uA, .85); gl.drawArrays(gl.POINTS, 0, galaxy.n);
   gl.bindVertexArray(gdust.vao); gl.uniform1f(PT.u.uScale, 1.3 * (H / 2) * P5); gl.uniform3f(PT.u.uC, .85, .5, .75); gl.uniform1f(PT.u.uA, .22); gl.drawArrays(gl.POINTS, 0, gdust.n);
   gl.bindVertexArray(gyoung.vao); gl.uniform1f(PT.u.uScale, .9 * (H / 2) * P5); gl.uniform3f(PT.u.uC, .55, .75, 1); gl.uniform1f(PT.u.uA, 1); gl.drawArrays(gl.POINTS, 0, gyoung.n);
+  }
   { const gl2 = galEntries, P = new Map(gl2.map(o => [o.id, sysPos(o.id)])), br = [], add = (a, b) => { if (a && b && br.length < 1014) br.push(...a, ...b); };
     FOLLOWS.forEach((ids, id) => ids.forEach(t => add(P.get(id), P.get(t))));
     gl2.forEach(o => { if (!galTraits(o).includes('Constellation')) return; const a = P.get(o.id); gl2.filter(x => x.id !== o.id).map(x => [Math.hypot(P.get(x.id)[0] - a[0], P.get(x.id)[2] - a[2]), x.id]).sort((x, y) => x[0] - y[0]).slice(0, 2).forEach(x => add(a, P.get(x[1]))); });
@@ -5109,7 +5130,7 @@ function lockSys(o, manual){ if (manual && (!gLock || gLock.id !== o.id)){ FOV =
 function renderGP(){
   const gp = $('#gp'); if (mode !== 'galaxy' || !gLock){ gp.classList.add('off'); return; }
   const o = gLock, s = o.s;
-  if (o.gd){ gp.innerHTML = `<h3>PlanèteDot</h3><p>Système de GuillaumDot · au cœur d’Andromède</p><div class="alb sm"><img src="${GD_COVER}" alt=""><p>Le logo de planèteDot est la pochette de cet album, sortie le ??/??/2026. 8 titres, une planète Terre qui évolue avec les écoutes de toute la communauté. Libre à l’écoute et à la copie.</p></div><button type="button" class="pdal-gp" id="gStat">${pdAlGpTxt()}</button>
+  if (o.gd){ gp.innerHTML = `<h3>PlanèteDot</h3>${m31Layer?`<p>${cosmic.m31Credit}</p>`:""}<p>Système de GuillaumDot · au cœur d’Andromède</p><div class="alb sm"><img src="${GD_COVER}" alt=""><p>Le logo de planèteDot est la pochette de cet album, sortie le ??/??/2026. 8 titres, une planète Terre qui évolue avec les écoutes de toute la communauté. Libre à l’écoute et à la copie.</p></div><button type="button" class="pdal-gp" id="gStat">${pdAlGpTxt()}</button>
       <div class="row" style="margin:0;align-items:center"><button class="btn pri wide" id="gGo">${ICON.jump}Voyager</button><button class="btn" id="gAl">${ICON.play}Écouter</button></div>`;
     gp.classList.remove('off'); $('#gGo').onclick = () => jumpTo(o); $('#gAl').onclick = () => playAlbum(0); return; }
   const gen = sysGenres(s); const me = sysPos(ME || 'me'), q = sysPos(o.id); const ly = Math.round(Math.hypot(me[0]-q[0], me[2]-q[2]) * 137);
