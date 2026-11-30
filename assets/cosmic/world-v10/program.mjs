@@ -24,4 +24,30 @@ export async function loadPlanetProgram(gl,cosmic=null,packRequested=false,histo
 }
 
 function reportShader(mode,reason=''){if(typeof location==='undefined'||new URLSearchParams(location.search).get('cosmicDev')!=='1')return;globalThis.__pdShaderDiagnostic={mode,reason:String(reason).trim().slice(0,120)};}
-export async function loadPlanetProgramGuarded(gl,cosmic,requested=false){if(requested&&isWebGL2(gl)){try{const p=await loadPlanetProgram(gl,cosmic,true);reportShader('EXPÉRIMENTAL');return p;}catch(e){if(gl.isContextLost())throw e;console.warn('Cosmic pack disabled:',e);reportShader('FALLBACK V10.0.7',e.message||e);return loadPlanetProgram(gl,null,false,true);}}try{const p=await loadPlanetProgram(gl,cosmic,false);reportShader('FALLBACK V10.0.7',requested?'WebGL2 indisponible':'Pack non demandé ou mode sécurité');return p;}catch(e){if(gl.isContextLost())throw e;console.error('[PlanèteDot] historical fallback',e);reportShader('FALLBACK V10.0.7',e.message||e);return loadPlanetProgram(gl,null,false,true);}}
+export async function loadPlanetProgramGuarded(gl,cosmic,requested=false){
+  const message=e=>String(e?.message||e);
+  async function historical(reason){
+    reportShader('COMPILATION FALLBACK',reason);
+    try{
+      const p=await loadPlanetProgram(gl,null,false,true);
+      if(gl.isContextLost()){p.dispose();throw Error('Contexte WebGL perdu');}
+      reportShader('FALLBACK V10.0.7',reason);
+      return p;
+    }catch(e){
+      reportShader(gl.isContextLost()?'CONTEXTE PERDU':'ÉCHEC FALLBACK',message(e)+' | Origine : '+reason);
+      throw e;
+    }
+  }
+  const experimental=requested&&isWebGL2(gl);
+  reportShader('COMPILATION',experimental?'Pack cosmique':'Shader standard');
+  try{
+    const p=await loadPlanetProgram(gl,cosmic,experimental);
+    if(gl.isContextLost()){p.dispose();throw Error('Contexte WebGL perdu');}
+    reportShader(experimental?'EXPÉRIMENTAL':'STANDARD V10',experimental?'':requested?'WebGL2 indisponible':'Pack non demandé ou mode sécurité');
+    return p;
+  }catch(e){
+    if(gl.isContextLost()){reportShader('CONTEXTE PERDU',message(e));throw e;}
+    console.warn('[PlanèteDot] shader fallback',e);
+    return historical(message(e));
+  }
+}
