@@ -1,8 +1,8 @@
 // CPU-only rigid foundation and contact AO descriptors.
-export function createSolidSocketAnchor(){return {pack:new Float32Array(16),valid:false};}
+export function createSolidSocketAnchor(){return {pack:new Float32Array(16),valid:false,origin:new Float64Array(2),originValid:false};}
 function finite(x){return Number.isFinite(x);}
 function unit(x){return finite(x)?Math.max(0,Math.min(1,x)):0;}
-function clear(s){s.pack.fill(0);s.valid=false;return s;}
+function clear(s){s.pack.fill(0);s.valid=false;s.originValid=false;s.origin.fill(0);return s;}
 // terrainSamples: caller-owned footprint heights, including perimeter.
 // gateDirX/Z: local horizontal access direction from terrain snap.
 export function updateInPlace(s,dt,input){
@@ -27,6 +27,6 @@ export function updateInPlace(s,dt,input){
  p[13]=Math.min(w,l)*0.08; // contact AO radius
  p[14]=1; // depth-write required
  p[15]=1; // rigid terrain anchoring required
- s.valid=true;return s;
+ s.originValid=finite(input.originX)&&finite(input.originZ);s.origin[0]=s.originValid?input.originX:0;s.origin[1]=s.originValid?input.originZ:0;s.valid=true;return s;
 }
 export function writeSolidSocketInto(out,s,offset=0){for(let i=0;i<16;i++)out[offset+i]=s.pack[i];return out;}
