@@ -182,7 +182,7 @@ import {createFiefsNemesisSystem as c63,updateInPlace as u63,writeFiefsNemesisIn
 import {createCinematicCameraDirector as c65,updateInPlace as u65,writeCinematicCameraInto as w65} from './cinematic-camera-director.mjs';
 import {createLivingPlanetMiniatures as c66,updateInPlace as u66,writeLivingMiniaturesInto as w66} from './living-planet-miniatures.mjs';
 import {createPlanetaryAutonomousLifeSim as c67,updateInPlace as u67,writeLifeSummaryInto as w67} from './planetary-autonomous-life-sim.mjs';
-import {createSettlementProductionLogistics as c68,updateInPlace as u68,writeSettlementProductionInto as w68} from './settlement-production-logistics.mjs';
+import {createSettlementProductionLogistics as c68,updateInPlace as u68,writeSettlementProductionInto as w68,consumeCompletedDispatch} from './settlement-production-logistics.mjs';
 import {createBiomeEcotoneInteractions as c69,updateInPlace as u69,writeBiomeEcotoneInto as w69} from './biome-ecotone-interactions.mjs';
 import {createProceduralReliefModels as c70,updateInPlace as u70,writeProceduralReliefInto as w70} from './procedural-3d-relief-models.mjs';
 import {createTerrainCoherenceSnap as c71,updateInPlace as u71,writeTerrainSnapInto as w71} from './terrain-coherence-snap-engine.mjs';
@@ -202,7 +202,7 @@ export function createCosmicRuntime(flags=COSMIC_DEFAULT_FLAGS,seed=1,tier=2){
  const states=[],outputs=[],inputs=[];
  for(const m of COSMIC_RUNTIME){states[m[0]]=m[1](seed);outputs[m[0]]=new Float32Array(m[4]);inputs[m[0]]={enabled:false,isPageHidden:false,isGasGiant:false,effectiveTierIndex:tier};}
  const arbiter=createDirectorsCutArbiter();
- return {flags,states,outputs,inputs,arbiter,uCosmicPack:arbiter.pack,governor:createFluidityGovernor(tier),safeMode:false,hidden:false};
+ return {flags,states,outputs,inputs,arbiter,uCosmicPack:arbiter.pack,governor:createFluidityGovernor(tier),safeMode:false,hidden:false,productionRoutes:new Float32Array(240),routeOwners:new Int8Array(24).fill(-1),activeCounts:new Uint8Array(6),dispatch:new Float32Array(4)};
 }
 // Caller populates stable per-module input objects before update; no per-frame copies.
 export function updateInPlace(s,rawDt,input){
@@ -217,7 +217,9 @@ export function updateInPlace(s,rawDt,input){
  for(let i=0;i<COSMIC_RUNTIME.length;i++){
   const m=COSMIC_RUNTIME[i],id=m[0],v=s.inputs[id],out=s.outputs[id];
   v.enabled=cosmicModuleEnabled(s.flags,id,false,gas);if(id===71)v.enabled=v.enabled&&s.outputs[70][5]===1&&s.outputs[74][8]===1;if(id===72)v.enabled=v.enabled&&s.outputs[71][0]===1;if(id===75||id===68||(id===66&&!gas))v.enabled=v.enabled&&s.outputs[72][0]===1;v.isPageHidden=blocked;v.isGasGiant=gas;v.effectiveTierIndex=s.governor.effectiveTierIndex;
+  if(id===68&&!blocked&&!gas&&v.enabled&&s.inputs[66].enabled)advanceProductionRoutes(s,dt);
   if(v.enabled)m[2](s.states[id],dt,v);
+  if(id===68&&!blocked&&!gas&&v.enabled)dispatchProductionRoutes(s);
   out.fill(0);if(v.enabled&&!blocked)m[3](out,s.states[id]);
  }
  if(blocked){s.uCosmicPack.fill(0);return s;}
@@ -257,17 +259,40 @@ export function initializeCosmicPlanet(s,planet){
  u71(s.states[71],0,c);w71(s.outputs[71],s.states[71]);
  const snap=s.outputs[71];
  d.enabled=d.enabled&&!gas&&snap[0]===1;
- d.terrainSamples=planet.footprintSamples;d.width=planet.width;d.length=planet.length;d.gateDirX=snap[8];d.gateDirZ=snap[9];
+ d.originX=snap[1];d.originZ=snap[2];d.terrainSamples=planet.footprintSamples;d.width=planet.width;d.length=planet.length;d.gateDirX=snap[8];d.gateDirZ=snap[9];
  u72(s.states[72],0,d);w72(s.outputs[72],s.states[72]);
  e.familyIndex=gas?5:planet.familyIndex;e.stage=planet.stage;
  u76(s.states[76],0,e);w76(s.outputs[76],s.states[76]);
  const anchored=!gas&&s.outputs[72][0]===1;
  f.enabled=f.enabled&&anchored&&e.enabled;f.kind=planet.focalKind;f.stage=planet.stage;f.visibility=1;
  u75(s.states[75],0,f);w75(s.outputs[75],s.states[75]);
- g.enabled=g.enabled&&anchored;g.zones=anchored?planet.zones:null;g.activeCounts=planet.activeCounts;
+ g.enabled=g.enabled&&anchored;g.zones=anchored?planet.zones:null;g.activeCounts=s.activeCounts;g.routeTargets=planet.productionRouteTargets;
  u68(s.states[68],0,g);w68(s.outputs[68],s.states[68]);
- h.enabled=h.enabled&&(gas||anchored);h.routes=h.enabled?planet.routes:null;
+ h.enabled=h.enabled&&(gas||anchored);h.routes=h.enabled?planet.routes:null;h.productionRoutes=null;
  u66(s.states[66],0,h);w66(s.outputs[66],s.states[66]);
  return anchored||gas;
 }
 const COSMIC_INIT_ORDER=Object.freeze([70,74,71,72,76,75,68,66]);
+
+ // Targets are caller-owned, six slots of [endX,endZ,waterMask].
+ function advanceProductionRoutes(s,dt){
+ const r=s.productionRoutes;
+ for(let i=0;i<24;i++){const j=i*10,o=s.routeOwners[i];if(o<0)continue;
+ r[j+5]=Math.min(1,r[j+5]+dt*r[j+6]);
+ if(r[j+5]>=1){r[j]=0;s.routeOwners[i]=-1;if(s.activeCounts[o])s.activeCounts[o]--;}
+ }
+ }
+ function dispatchProductionRoutes(s){
+ const v=s.inputs[68],h=s.inputs[66],a=s.states[72],t=v.routeTargets,r=s.productionRoutes;
+ if(!h.enabled||!a.originValid||!t)return;
+ for(let i=0;i<6;i++){const k=i*3,kind=s.states[68].pending[i],qty=s.states[68].quantity[i];
+ if(!kind||!qty||!Number.isFinite(t[k])||!Number.isFinite(t[k+1])||i!==0)continue;
+ const x=a.origin[0]+a.pack[8]*a.pack[2]*.5,z=a.origin[1]+a.pack[9]*a.pack[3]*.5;
+ if(Math.hypot(t[k]-x,t[k+1]-z)<1e-6||(kind===2&&!(t[k+2]>=.5)))continue;
+ let free=0;for(let q=0;q<24;q++)if(s.routeOwners[q]<0)free++;
+ if(free<qty||!consumeCompletedDispatch(s.dispatch,s.states[68],i))continue;
+ for(let q=0,left=qty;q<24&&left;q++){if(s.routeOwners[q]>=0)continue;const j=q*10;
+ r[j]=kind===1?4:kind===2?5:kind===5?2:1;r[j+1]=x;r[j+2]=z;r[j+3]=t[k];r[j+4]=t[k+1];r[j+5]=0;r[j+6]=.05;r[j+7]=.5;r[j+8]=1;r[j+9]=t[k+2]||0;s.routeOwners[q]=i;s.activeCounts[i]++;left--;}
+ h.productionRoutes=r;
+ }
+ }
