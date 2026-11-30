@@ -335,3 +335,5 @@ Statut : intégration partielle, NON VALIDÉE, fusion interdite.
 - Main avant fusion : `a3453f02fda687d90b277df85a42d275ce210dc0` (backup/pre-safari-fallback-20261130).
 - V10.0.7 historique : `cbb8b78183f9dc97f0e8a5086179610301c76ccc` (backup/pre-cosmic-r4-20261130).
 - 24 flags OFF sans cosmicDev=1. Compilation Safari et parité visuelle non certifiées.
+
+- Fusion Safari P0 : `12adb3b8fd3adb90bee1ecc29486be29335f03d6` (PR #7). Publication GitHub Pages demandée par fusion ; déploiement effectif et recette iPhone à confirmer. Aucun tag créé (action indisponible).
