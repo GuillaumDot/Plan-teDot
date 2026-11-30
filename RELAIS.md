@@ -323,3 +323,9 @@ Statut : intégration partielle, NON VALIDÉE, fusion interdite.
 - R3 : e05bf55a, 6d12e188. Tokens init, gel hôte, safe mode sans pack, déduplication locale; rAF racine et audio verrouillé non testés.
 - R4 : d147dda4, 45d3212e, 1515c9d60, cb477672. Registre canonique 24 flags off, modules 58/59/60 enregistrés, buffers scène et clés réutilisés. Allocations restantes dans compositor/visibleWindow et descripteurs; rAF racine non modifié pour préserver #1–24. Aucun raccordement réseau ajouté.
 - NO-GO recette complète et fusion main. GO diagnostic privé uniquement après vérification syntaxique et déploiement isolé; baseline flags off, puis lots isolés. Tester sept familles, 30 min FPS, perte/restauration WebGL, verrouillage audio, retour safe mode. Aucun test Safari exécuté.
+
+### Prérecette terrain / GLSL
+- e142b329 : échantillonneur CPU des cartes terrain historiques existantes.
+- 13938944 : recherche déterministe de sites secs à faible variation de hauteur, rejet si aucun site valide.
+- b26c7eab : correction du mot réservé GLSL packed, orientation gateDir, aplatissement des normales (pas de déplacement géométrique).
+- Revue statique du shader de base et du chunk #64 assemblé; compilation réelle et variantes cosmic.header non certifiées. Reconstruction GPU des six sites approximative; lectures de pack encore incomplètes. NO-GO recette complète; préversion diagnostique seulement après compilation et vérification JS. Main non modifié.
