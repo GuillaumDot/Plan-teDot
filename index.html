@@ -6744,6 +6744,22 @@ const speedFx = () => clamp((camSpeed - .6) * .13, 0, .24);
 const CV = {yaw: 0, pitch: 0, dist: 0, t: [0, 0, 0]};
 function camReset(){ CV.yaw = CV.pitch = CV.dist = 0; CV.t = [0, 0, 0]; }
 function updateCam(dt, speed = 3.2){
+  if (cosmic){
+    if (!Number.isFinite(CV.yaw)) CV.yaw = 0;
+    if (!Number.isFinite(CV.pitch)) CV.pitch = 0;
+    if (!Number.isFinite(CV.dist)) CV.dist = 0;
+    for (let k = 0; k < 3; k++) if (!Number.isFinite(CV.t[k])) CV.t[k] = 0;
+    if (!Number.isFinite(cam.g.dist)) cam.g.dist = Number.isFinite(cam.dist) ? Math.max(.3,cam.dist) : 40;
+    if (!Number.isFinite(cam.g.yaw)) cam.g.yaw = Number.isFinite(cam.yaw) ? cam.yaw : .5;
+    if (!Number.isFinite(cam.g.pitch)) cam.g.pitch = Number.isFinite(cam.pitch) ? cam.pitch : .5;
+    if (!Number.isFinite(cam.dist)) cam.dist = cam.g.dist;
+    if (!Number.isFinite(cam.yaw)) cam.yaw = cam.g.yaw;
+    if (!Number.isFinite(cam.pitch)) cam.pitch = cam.g.pitch;
+    for (let k = 0; k < 3; k++){
+      if (!Number.isFinite(cam.g.t[k])) cam.g.t[k] = Number.isFinite(cam.t[k]) ? cam.t[k] : 0;
+      if (!Number.isFinite(cam.t[k])) cam.t[k] = cam.g.t[k];
+    }
+  }
   if (dt > 0){ const w = speed * 1.35, n = Math.ceil(Math.min(dt, .1) / .016), h = Math.min(dt, .1) / n;
     const st = (x, g, v) => { const a = w * w * (g - x) - 2 * w * v; v += a * h; return [x + v * h, v]; };
     for (let s2 = 0; s2 < n; s2++){ let r; r = st(cam.yaw, cam.g.yaw, CV.yaw); cam.yaw = r[0]; CV.yaw = r[1]; r = st(cam.pitch, cam.g.pitch, CV.pitch); cam.pitch = r[0]; CV.pitch = r[1];
@@ -6762,7 +6778,9 @@ function updateCam(dt, speed = 3.2){
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++){ let s = 0; for (let q = 0; q < 4; q++) s += Pm[q*4+j] * V[i*4+q]; VP[i*4+j] = s; }
 }
 function project(p){
+  if (cosmic && (!VP || !p || !(W > 0 && H > 0))) return null;
   const x = VP[0]*p[0]+VP[4]*p[1]+VP[8]*p[2]+VP[12], y = VP[1]*p[0]+VP[5]*p[1]+VP[9]*p[2]+VP[13], w = VP[3]*p[0]+VP[7]*p[1]+VP[11]*p[2]+VP[15];
+  if (cosmic && (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w))) return null;
   if (w < .05) return null; return {x: (x / w * .5 + .5) * W, y: (1 - (y / w * .5 + .5)) * H, w};
 }
 const pxR = (r, w) => r * (H / 2) * P5 / w;
@@ -6901,12 +6919,12 @@ const NOL = new Float32Array(12);
 const PD_FIX_TEXTURES=new Map();
 function pdRepairSamplers(){
  const t=PDTX.t||{},g=gl,old=GLR.at;
- const slots=[['uPDNormal',4,g.TEXTURE_2D,PD9PBR.neutral],['uVS0',5,g.TEXTURE_2D,PDRV.tx?.[0]],['uVS1',6,g.TEXTURE_2D,PDRV.tx?.[1]],['uTx',8,g.TEXTURE_2D_ARRAY,t.arr],['uRingT',9,g.TEXTURE_2D,t.ring],['uGal',10,g.TEXTURE_2D_ARRAY,t.gal],['uGz',13,g.TEXTURE_2D_ARRAY,t.gz],['uBr',14,g.TEXTURE_2D_ARRAY,t.br]];
+ const slots=[['uPDNormal',4,g.TEXTURE_2D,PD9PBR.neutral],['uVS0',5,g.TEXTURE_2D,PDRV.tx?.[0]],['uVS1',6,g.TEXTURE_2D,PDRV.tx?.[1]],['uRingMask',7,g.TEXTURE_2D,cosmic?.ringMask?.texture??PDRV.tx?.[0]],['uTx',8,g.TEXTURE_2D_ARRAY,t.arr],['uRingT',9,g.TEXTURE_2D,t.ring],['uGal',10,g.TEXTURE_2D_ARRAY,t.gal],['uGz',13,g.TEXTURE_2D_ARRAY,t.gz],['uBr',14,g.TEXTURE_2D_ARRAY,t.br]];
  for(const [name,unit,target,tex] of slots){
   if(!SP.u[name])continue;
   g.activeTexture(g.TEXTURE0+unit);
   let b=tex;
-  if(!b){b=PD_FIX_TEXTURES.get(unit);if(!b){b=g.createTexture();PD_FIX_TEXTURES.set(unit,b);g.bindTexture(target,b);g.texParameteri(target,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(target,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(target,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(target,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);const px=new Uint8Array([128,128,128,255]);if(target===g.TEXTURE_2D_ARRAY)g.texImage3D(target,0,g.RGBA8,1,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);else g.texImage2D(target,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);}}
+  if(!b){b=PD_FIX_TEXTURES.get(unit);if(!b){b=g.createTexture();PD_FIX_TEXTURES.set(unit,b);g.bindTexture(target,b);g.texParameteri(target,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(target,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(target,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(target,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);const px=new Uint8Array([128,128,128,255]);pdTxUp(unit,()=>{if(target===g.TEXTURE_2D_ARRAY)g.texImage3D(target,0,g.RGBA8,1,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);else g.texImage2D(target,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);});}}
   g.bindTexture(target,b);g.uniform1i(SP.u[name],unit);
  }
  PD9PBR.cur=null;g.activeTexture(old);
@@ -7011,8 +7029,8 @@ function pdAdvancedBody(o){
     gl.uniform3fv(u.uC1, o.c1); gl.uniform1f(u.uAtmo, o.atmo ?? 1); gl.uniform1f(u.uAlpha, o.alpha ?? 1); gl.uniform1f(u.uHi, o.hi || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; }
   if(o.kind===1 && u.uStellarTint){gl.uniform3fv(u.uStellarTint,cosmic.stellarTint(o.c1));gl.uniform2f(u.uStellarActivity,cosmic.envelope[0],cosmic.stellarDetail[cosmic.tier]);}
   if (u.uRingMask) {
-    const old=GLR.at;gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,cosmic.ringMask?.texture??PDRV.tx?.[0]);gl.activeTexture(old);
-    gl.uniform1i(u.uRingMask,7);gl.uniform1f(u.uRingMaskOn,cosmic.ringMask?1:0);
+    const old=GLR.at;gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,cosmic.ringMask?.texture??PDRV.tx?.[0]??PD_FIX_TEXTURES.get(7)??null);gl.activeTexture(old);
+    gl.uniform1i(u.uRingMask,7);gl.uniform1f(u.uRingMaskOn,cosmic.ringMask?.texture?1:0);
     gl.uniform3fv(u.uRingEnv,cosmic.envelope);gl.uniform3fv(u.uGasTint,cosmic.gasPalette(o.seed));gl.uniform1f(u.uGasJets,cosmic.gasJets(cosmic.tier));
   }
   pd9PbrDraw(o);   // V9 · fluidité : pas pour les lueurs (elles ne lisent pas la matière)
@@ -7483,10 +7501,18 @@ function frameFocus(p, i){
   const pos = planetPos(p, i, time), r = bodyR(p);
   const reach = mode === 'planet' ? 1.12 * r : (p.ring === 2 ? 2.45 : p.ring === 1 ? 1.85 : 1.15) * r + (p.moons ? r * .6 : 0); const th = Math.tan(FOV / 2);
   let sh = 0; if (mode === 'planet') sh = cine ? 0 : (sheetOpen ? Math.min(SHEETH >= 0 ? SHEETH : sheet.offsetHeight, innerHeight * .7) : 250) * RS; else if (sheetOpen) sh = Math.min((SHEETH >= 0 ? SHEETH : sheet.offsetHeight) * RS, H * .7);
-  const topPad = 70 * RS; const v = 1 - (sh + topPad) / H;
+  const topPad = 70 * RS; const v = cosmic ? Math.max(.15, 1 - (sh + topPad) / Math.max(1,H)) : 1 - (sh + topPad) / H;
   const fill = mode === 'planet' ? (cine ? .64 : .86) : .7;
-  const d = Math.max(reach / (th * fill * v), reach * (H / 2) / (th * (mode === 'planet' ? .46 : .42) * W)) + r;
-  const dz = Math.max(r * 1.12, r * 1.12 + (d - r * 1.12) * pz); cam.g.dist = dz; const off = ((sh - topPad) / H) * th * dz; cam.g.t = [pos[0], pos[1] - off * Math.cos(cam.pitch), pos[2]];
+  const d = Math.max(reach / (th * fill * v), reach * (H / 2) / (th * (mode === 'planet' ? .46 : .42) * (cosmic ? Math.max(1,W) : W))) + r;
+  const dz = Math.max(r * 1.12, r * 1.12 + (d - r * 1.12) * pz);
+  if (cosmic && (!(W > 0 && H > 0) || !Number.isFinite(dz))) return;
+  cam.g.dist = dz; const off = ((sh - topPad) / H) * th * dz;
+  if (cosmic){
+    const s = off * Math.sin(cam.pitch);
+    cam.g.t[0] = pos[0] + s * Math.sin(cam.yaw);
+    cam.g.t[1] = pos[1] - off * Math.cos(cam.pitch);
+    cam.g.t[2] = pos[2] + s * Math.cos(cam.yaw);
+  } else cam.g.t = [pos[0], pos[1] - off * Math.cos(cam.pitch), pos[2]];
 }
 
 /* ================= planet war table ================= */
@@ -7566,7 +7592,7 @@ function renderPlanet(dt){ PASS.clear();
   }
   hlTick(dt);
   labsEnd();
-  bodies.sort((a, b) => b.w - a.w); useSP(); bodies.forEach(b=>{if(b.pd9===p&&pd10FocusDraw(p,b,dt))return;drawBody(b);});
+  bodies.sort((a, b) => b.w - a.w); useSP(); bodies.forEach(b=>{if(b.pd9===p&&pd10FocusDraw(p,b,dt))return;if(PD10_ENABLED&&(GLR.prog!==SP.p||GLR.vao!==quad))useSP();drawBody(b);});
 }
 function tapPlanet(x, y){
   if (!curP) return false; const {p, r} = curP; const dx = (x - curP.x) / r, dy = -(y - curP.y) / r; const d2 = dx * dx + dy * dy; if (d2 > 1) return false;
