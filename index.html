@@ -810,13 +810,14 @@ const GB = {n: 0, busy: false, on: false};
 (function(){ const G = gl;
   const same = (v, a) => { if (!v || v.length !== a.length) return false; for (let i = 0; i < a.length; i++) if (v[i] !== a[i]) return false; return true; };
   const keep = (l, a) => { let v = l._pv; if (!v || v.length !== a.length) v = l._pv = new Array(a.length); for (let i = 0; i < a.length; i++) v[i] = a[i]; };
-  ['uniform1f', 'uniform1i'].forEach(n => { const f = G[n].bind(G); G[n] = (l, x) => { if (!l || l._pv === x) return; l._pv = x; f(l, x); }; });
+  GLR.uniform1i=G.uniform1i.bind(G);
+  ['uniform1f', 'uniform1i'].forEach(n => { const f = G[n].bind(G); G[n] = (l, x) => { if (!l || l._pv === x) return; f(l, x); l._pv = x; }; });
   [['uniform2f', 2], ['uniform3f', 3], ['uniform4f', 4]].forEach(([n, k]) => { const f = G[n].bind(G); G[n] = (l, a, b, c, d) => { if (!l) return; let v = l._pv;
     if (v && v[0] === a && v[1] === b && (k < 3 || v[2] === c) && (k < 4 || v[3] === d)) return; if (!v) v = l._pv = [0, 0, 0, 0]; v[0] = a; v[1] = b; v[2] = c; v[3] = d; f(l, a, b, c, d); }; });
   ['uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniform1iv'].forEach(n => { const f = G[n].bind(G); G[n] = (l, a) => { if (!l || same(l._pv, a)) return; keep(l, a); f(l, a); }; });
   ['uniformMatrix3fv', 'uniformMatrix4fv'].forEach(n => { const f = G[n].bind(G); G[n] = (l, t, a) => { if (!l || same(l._pv, a)) return; keep(l, a); f(l, t, a); }; });
   ['useProgram', 'bindVertexArray', 'bindBuffer', 'drawArraysInstanced'].forEach(n => { GLR[n] = G[n].bind(G); });
-  { const f = G.activeTexture.bind(G); GLR.at = G.TEXTURE0; G.activeTexture = u => { if (u === GLR.at) return; GLR.at = u; f(u); }; }   // V9 · fluidité : l'unité active est connue sans la demander à la carte (une question bloque Safari)
+  { const f = G.activeTexture.bind(G); GLR.at = G.TEXTURE0; G.activeTexture = u => { if (u === GLR.at) return; f(u); GLR.at = u; }; }   // V9 · fluidité : l'unité active est connue sans la demander à la carte (une question bloque Safari)
   G.useProgram = p => { GLR.prog = p; GLR.useProgram(p); };
   G.bindVertexArray = v => { GLR.vao = v; GLR.bindVertexArray(v); };
   G.bindBuffer = (t, b) => { if (t === G.ARRAY_BUFFER) GLR.ab = b; GLR.bindBuffer(t, b); };
@@ -1316,12 +1317,12 @@ function compile(vs, fs){
   const p = gl.createProgram();
   for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]){
     const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)){ const log=gl.getShaderInfoLog(sh)||'Shader compilation failed'; console.error('[PD GPU] COMPILE_STATUS',t,log); throw new Error(log); }
     gl.attachShader(p, sh);
   }
   gl.bindAttribLocation(p, 0, 'a'); gl.bindAttribLocation(p, 1, 's');
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)){ const log=gl.getProgramInfoLog(p)||'Program link failed'; console.error('[PD GPU] LINK_STATUS',log); throw new Error(log); }
   const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
   for (let i = 0; i < n; i++){ const inf = gl.getActiveUniform(p, i); u[inf.name.replace('[0]', '')] = gl.getUniformLocation(p, inf.name); }
   return {p, u};
@@ -2343,8 +2344,9 @@ vec3 terraZone(int b,vec3 bc,vec3 sp){   // une zone de musique prend le climat 
   c=mix(c,mix(vec3(.36,.33,.3),vec3(.44,.37,.3),n),gTRk*.7); return mix(c,vec3(.9,.93,.97),gTSn); }
 `;
 function pdDiagFallback(e){if(new URLSearchParams(location.search).get('cosmicDev')==='1')globalThis.__pdShaderDiagnostic={mode:'FALLBACK V10.0.7',reason:String(e?.message||e).split(/\r?\n/)[0]};}
-function pdCompileGalaxy(vs,fs,fb){if(new URLSearchParams(location.search).get('cosmicDev')==='1'){pdDiagFallback('Shader système historique V10.0.7 forcé');return pdCompile2(`#version 300 es
-in vec2 a; uniform vec2 uRes,uC; uniform float uR,uQ,uAsp; out vec2 vP;
+let PD_SP_PIPELINE='SP principal';
+function pdCompileGalaxy(vs,fs,fb){if(new URLSearchParams(location.search).get('cosmicDev')==='1'){PD_SP_PIPELINE='FALLBACK V10.0.7 (force)';pdDiagFallback('Shader système historique V10.0.7 forcé');return pdCompile2(`#version 300 es
+precision highp float; in vec2 a; uniform vec2 uRes,uC; uniform float uR,uQ,uAsp; out vec2 vP;
 void main(){vec2 px=uC+a*uR*uQ*vec2(uAsp,1.); vec2 ndc=px/uRes*2.-1.; gl_Position=vec4(ndc.x,-ndc.y,0.,1.); vP=vec2(a.x*uAsp,-a.y)*uQ;}`,
 `#version 300 es
 precision highp float;
@@ -3122,7 +3124,7 @@ void main(){
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
   if(uIrr>0.){ vec3 d3=RM*vec3(p/max(r,1e-4),0.); rad=1.+uIrr*(fbm3(d3*1.7+uSeed)-.5)*1.7; }
   float rs=r/rad;
-  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*smoothstep(1.,1.-aa,rs); }
+  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*(1.-smoothstep(1.-aa,1.,rs)); }
   float d=max(rs-1.,0.);
   float side=.25+.75*smoothstep(-.7,.8,dot(normalize(p+1e-4),normalize(L.xy+1e-4))*.75+L.z*.25);
   float bkh=pow(max(-L.z,0.),3.); side=mix(side,1.,bkh);
@@ -3137,7 +3139,7 @@ void main(){
   vec3 atC=uAt; if(uType!=8&&uType!=2){ float tl=dot(normalize(p+1e-4),normalize(L.xy+1e-4))*length(L.xy); atC=mix(uAt,vec3(1.,.56,.32)*(.55+.45*length(uAt)),exp(-tl*tl*14.)*.45*(1.-bkh)); }   /* V9.5 : l'atmosphère rougit au bord, là où le jour se lève et se couche */
   acc+=vec4(atC*halo*.32,0.);
   acc=over(ringF,acc);
-  o=acc*uAlpha*smoothstep(uQ,uQ*.82,r);
+  o=acc*uAlpha*(1.-smoothstep(uQ*.82,uQ,r));
 }`,
 `#version 300 es
 precision highp float;
@@ -3650,7 +3652,7 @@ void main(){
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
   if(uIrr>0.){ vec3 d3=RM*vec3(p/max(r,1e-4),0.); rad=1.+uIrr*(fbm3(d3*1.7+uSeed)-.5)*1.7; }
   float rs=r/rad;
-  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*smoothstep(1.,1.-aa,rs); }
+  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*(1.-smoothstep(1.-aa,1.,rs)); }
   float d=max(rs-1.,0.);
   float side=.25+.75*smoothstep(-.7,.8,dot(normalize(p+1e-4),normalize(L.xy+1e-4))*.75+L.z*.25);
   float bkh=pow(max(-L.z,0.),3.); side=mix(side,1.,bkh);
@@ -3665,9 +3667,9 @@ void main(){
   vec3 atC=uAt; if(uType!=8&&uType!=2){ float tl=dot(normalize(p+1e-4),normalize(L.xy+1e-4))*length(L.xy); atC=mix(uAt,vec3(1.,.56,.32)*(.55+.45*length(uAt)),exp(-tl*tl*14.)*.45*(1.-bkh)); }   /* V9.5 : l'atmosphère rougit au bord, là où le jour se lève et se couche */
   acc+=vec4(atC*halo*.32,0.);
   acc=over(ringF,acc);
-  o=acc*uAlpha*smoothstep(uQ,uQ*.82,r);
-}`);}try{const p=compile(vs,fs);p.v82=true;console.info('[PlanèteDot] SP experimental');if(new URLSearchParams(location.search).get('cosmicDev')==='1')pdDiagFallback('Socle système/galaxie actif ; pack 96 floats au gros plan');return p;}catch(e){if(gl.isContextLost())throw e;pdDiagFallback(e);console.error('[PlanèteDot] SP fallback V10.0.7',e);return pdCompile2(`#version 300 es
-in vec2 a; uniform vec2 uRes,uC; uniform float uR,uQ,uAsp; out vec2 vP;
+  o=acc*uAlpha*(1.-smoothstep(uQ*.82,uQ,r));
+}`);}try{const p=compile(vs,fs);p.v82=true;if(new URLSearchParams(location.search).get('cosmicDev')==='1')pdDiagFallback('Socle système/galaxie actif ; pack 96 floats au gros plan');return p;}catch(e){if(gl.isContextLost())throw e;PD_SP_PIPELINE='FALLBACK V10.0.7 (compile)';pdDiagFallback(e);console.error('[PlanèteDot] SP fallback V10.0.7',e);return pdCompile2(`#version 300 es
+precision highp float; in vec2 a; uniform vec2 uRes,uC; uniform float uR,uQ,uAsp; out vec2 vP;
 void main(){vec2 px=uC+a*uR*uQ*vec2(uAsp,1.); vec2 ndc=px/uRes*2.-1.; gl_Position=vec4(ndc.x,-ndc.y,0.,1.); vP=vec2(a.x*uAsp,-a.y)*uQ;}`,
 `#version 300 es
 precision highp float;
@@ -4445,7 +4447,7 @@ void main(){
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
   if(uIrr>0.){ vec3 d3=RM*vec3(p/max(r,1e-4),0.); rad=1.+uIrr*(fbm3(d3*1.7+uSeed)-.5)*1.7; }
   float rs=r/rad;
-  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*smoothstep(1.,1.-aa,rs); }
+  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*(1.-smoothstep(1.-aa,1.,rs)); }
   float d=max(rs-1.,0.);
   float side=.25+.75*smoothstep(-.7,.8,dot(normalize(p+1e-4),normalize(L.xy+1e-4))*.75+L.z*.25);
   float bkh=pow(max(-L.z,0.),3.); side=mix(side,1.,bkh);
@@ -4460,7 +4462,7 @@ void main(){
   vec3 atC=uAt; if(uType!=8&&uType!=2){ float tl=dot(normalize(p+1e-4),normalize(L.xy+1e-4))*length(L.xy); atC=mix(uAt,vec3(1.,.56,.32)*(.55+.45*length(uAt)),exp(-tl*tl*14.)*.45*(1.-bkh)); }   /* V9.5 : l'atmosphère rougit au bord, là où le jour se lève et se couche */
   acc+=vec4(atC*halo*.32,0.);
   acc=over(ringF,acc);
-  o=acc*uAlpha*smoothstep(uQ,uQ*.82,r);
+  o=acc*uAlpha*(1.-smoothstep(uQ*.82,uQ,r));
 }`,
 `#version 300 es
 precision highp float;
@@ -4973,7 +4975,7 @@ void main(){
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
   if(uIrr>0.){ vec3 d3=RM*vec3(p/max(r,1e-4),0.); rad=1.+uIrr*(fbm3(d3*1.7+uSeed)-.5)*1.7; }
   float rs=r/rad;
-  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*smoothstep(1.,1.-aa,rs); }
+  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*(1.-smoothstep(1.-aa,1.,rs)); }
   float d=max(rs-1.,0.);
   float side=.25+.75*smoothstep(-.7,.8,dot(normalize(p+1e-4),normalize(L.xy+1e-4))*.75+L.z*.25);
   float bkh=pow(max(-L.z,0.),3.); side=mix(side,1.,bkh);
@@ -4988,10 +4990,10 @@ void main(){
   vec3 atC=uAt; if(uType!=8&&uType!=2){ float tl=dot(normalize(p+1e-4),normalize(L.xy+1e-4))*length(L.xy); atC=mix(uAt,vec3(1.,.56,.32)*(.55+.45*length(uAt)),exp(-tl*tl*14.)*.45*(1.-bkh)); }   /* V9.5 : l'atmosphère rougit au bord, là où le jour se lève et se couche */
   acc+=vec4(atC*halo*.32,0.);
   acc=over(ringF,acc);
-  o=acc*uAlpha*smoothstep(uQ,uQ*.82,r);
+  o=acc*uAlpha*(1.-smoothstep(uQ*.82,uQ,r));
 }`);}}
 const SP = pdCompileGalaxy(`#version 300 es
-in vec2 a; uniform vec2 uRes,uC; uniform float uR,uQ,uAsp; out vec2 vP;
+precision highp float; in vec2 a; uniform vec2 uRes,uC; uniform float uR,uQ,uAsp; out vec2 vP;
 void main(){vec2 px=uC+a*uR*uQ*vec2(uAsp,1.); vec2 ndc=px/uRes*2.-1.; gl_Position=vec4(ndc.x,-ndc.y,0.,1.); vP=vec2(a.x*uAsp,-a.y)*uQ;}`,
 `#version 300 es
 precision highp float;
@@ -5776,7 +5778,7 @@ void main(){
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
   if(uIrr>0.){ vec3 d3=RM*vec3(p/max(r,1e-4),0.); rad=1.+uIrr*(fbm3(d3*1.7+uSeed)-.5)*1.7; }
   float rs=r/rad;
-  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*smoothstep(1.,1.-aa,rs); }
+  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*(1.-smoothstep(1.-aa,1.,rs)); }
   float d=max(rs-1.,0.);
   float side=.25+.75*smoothstep(-.7,.8,dot(normalize(p+1e-4),normalize(L.xy+1e-4))*.75+L.z*.25);
   float bkh=pow(max(-L.z,0.),3.); side=mix(side,1.,bkh);
@@ -5791,7 +5793,7 @@ void main(){
   vec3 atC=uAt; if(uType!=8&&uType!=2){ float tl=dot(normalize(p+1e-4),normalize(L.xy+1e-4))*length(L.xy); atC=mix(uAt,vec3(1.,.56,.32)*(.55+.45*length(uAt)),exp(-tl*tl*14.)*.45*(1.-bkh)); }   /* V9.5 : l'atmosphère rougit au bord, là où le jour se lève et se couche */
   acc+=vec4(atC*halo*.32,0.);
   acc=over(ringF,acc);
-  o=acc*uAlpha*smoothstep(uQ,uQ*.82,r);
+  o=acc*uAlpha*(1.-smoothstep(uQ*.82,uQ,r));
 }`,
 `#version 300 es
 precision highp float;
@@ -6311,7 +6313,7 @@ void main(){
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
   if(uIrr>0.){ vec3 d3=RM*vec3(p/max(r,1e-4),0.); rad=1.+uIrr*(fbm3(d3*1.7+uSeed)-.5)*1.7; }
   float rs=r/rad;
-  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*smoothstep(1.,1.-aa,rs); }
+  if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*(1.-smoothstep(1.-aa,1.,rs)); }
   float d=max(rs-1.,0.);
   float side=.25+.75*smoothstep(-.7,.8,dot(normalize(p+1e-4),normalize(L.xy+1e-4))*.75+L.z*.25);
   float bkh=pow(max(-L.z,0.),3.); side=mix(side,1.,bkh);
@@ -6326,7 +6328,7 @@ void main(){
   vec3 atC=uAt; if(uType!=8&&uType!=2){ float tl=dot(normalize(p+1e-4),normalize(L.xy+1e-4))*length(L.xy); atC=mix(uAt,vec3(1.,.56,.32)*(.55+.45*length(uAt)),exp(-tl*tl*14.)*.45*(1.-bkh)); }   /* V9.5 : l'atmosphère rougit au bord, là où le jour se lève et se couche */
   acc+=vec4(atC*halo*.32,0.);
   acc=over(ringF,acc);
-  o=acc*uAlpha*smoothstep(uQ,uQ*.82,r);
+  o=acc*uAlpha*(1.-smoothstep(uQ*.82,uQ,r));
 }`);
 if (SP.u.uTx){ gl.useProgram(SP.p); gl.uniform1i(SP.u.uTx, 8); gl.uniform1i(SP.u.uRingT, 9); gl.uniform1i(SP.u.uGal, 10); if (SP.u.uGz) gl.uniform1i(SP.u.uGz, 13); if (SP.u.uBr) gl.uniform1i(SP.u.uBr, 14); }
 pdTxInit();
@@ -6699,7 +6701,9 @@ const POST = {on: false, s: null, b: [], bloom: .85, ca: 0, flash: 0, ms: null, 
   resize(){ [this.s, ...this.b].forEach(o => { if (o){ gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); if (o.rb) gl.deleteRenderbuffer(o.rb); } }); if (this.ms){ gl.deleteFramebuffer(this.ms.f); gl.deleteRenderbuffer(this.ms.c); gl.deleteRenderbuffer(this.ms.d); this.ms = null; } this.s = null; this.b = []; this.on = TIER > 0 && this.allow !== false;
     if (this.on){ this.s = this.mk(W, H); this.s.rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, this.s.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.s.rb); const w4 = Math.max(4, Math.round(W / 4)), h4 = Math.max(4, Math.round(H / 4)), w8 = Math.max(4, Math.round(W / 10)), h8 = Math.max(4, Math.round(H / 10));
       this.b = [this.mk(w4, h4), this.mk(w4, h4), this.mk(w8, h8), this.mk(w8, h8)];
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) this.on = false;
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.s.f);
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)this.on=false;
+      for(let i=0;i<this.b.length;i++){gl.bindFramebuffer(gl.FRAMEBUFFER,this.b[i].f);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)this.on=false;}
       if (this.on && this.msaa){ try { const sm = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0); if (sm < 2) throw 0;
           const f = gl.createFramebuffer(), c = gl.createRenderbuffer(), d = gl.createRenderbuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
           gl.bindRenderbuffer(gl.RENDERBUFFER, c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, sm, gl.RGBA8, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c);
@@ -6708,7 +6712,7 @@ const POST = {on: false, s: null, b: [], bloom: .85, ca: 0, flash: 0, ms: null, 
         catch(e){ this.msaa = false; } } }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); },
   target(){ return this.on ? (this.ms ? this.ms.f : this.s.f) : null; },
-  begin(){ gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); for (let i = 0; i < 4; i++){ gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.bindFramebuffer(gl.FRAMEBUFFER, this.target()); gl.viewport(0, 0, W, H); },
+  begin(){ pdLockPlanetState(); for(let i=0;i<4;i++){gl.activeTexture(gl.TEXTURE0+i);gl.bindSampler(i,null);gl.bindTexture(gl.TEXTURE_2D,null);} },
   pass(prog, out, setup){ gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null); gl.viewport(0, 0, out ? out.w : W, out ? out.h : H); gl.useProgram(prog.p); setup(prog.u); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
   end(){ if (!this.on) return; gl.disable(gl.BLEND); gl.bindVertexArray(quad); const [a4, b4, a8, b8] = this.b, sc = this.s;
     if (gl.invalidateFramebuffer){ gl.bindFramebuffer(gl.FRAMEBUFFER, this.target()); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); }   // V9 · fluidité : la profondeur ne sert plus, elle n'est pas recopiée
@@ -6898,20 +6902,66 @@ function drawBG(camx, camy, warp, lights, ring, exp = 1.3){
 }
 const NOL = new Float32Array(12);
 // V9.8.2: explicit texture bindings; ensure partial uploads cannot replace active samplers.
-const PD_FIX_TEXTURES=new Map();
-function pdRepairSamplers(){
- const t=PDTX.t||{},g=gl,old=GLR.at;
- const slots=[['uPDNormal',4,g.TEXTURE_2D,PD9PBR.neutral],['uVS0',5,g.TEXTURE_2D,PDRV.tx?.[0]],['uVS1',6,g.TEXTURE_2D,PDRV.tx?.[1]],['uTx',8,g.TEXTURE_2D_ARRAY,t.arr],['uRingT',9,g.TEXTURE_2D,t.ring],['uGal',10,g.TEXTURE_2D_ARRAY,t.gal],['uGz',13,g.TEXTURE_2D_ARRAY,t.gz],['uBr',14,g.TEXTURE_2D_ARRAY,t.br]];
- for(const [name,unit,target,tex] of slots){
-  if(!SP.u[name])continue;
-  g.activeTexture(g.TEXTURE0+unit);
-  let b=tex;
-  if(!b){b=PD_FIX_TEXTURES.get(unit);if(!b){b=g.createTexture();PD_FIX_TEXTURES.set(unit,b);g.bindTexture(target,b);g.texParameteri(target,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(target,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(target,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(target,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);const px=new Uint8Array([128,128,128,255]);if(target===g.TEXTURE_2D_ARRAY)g.texImage3D(target,0,g.RGBA8,1,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);else g.texImage2D(target,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);}}
-  g.bindTexture(target,b);g.uniform1i(SP.u[name],unit);
- }
- PD9PBR.cur=null;g.activeTexture(old);
+// iOS: complete, target-specific neutral textures, allocated once.
+function pdCreateFallback(target){
+  const g=gl,old=GLR.at;
+  g.activeTexture(g.TEXTURE0+4);
+  const binding=target===g.TEXTURE_2D_ARRAY?g.TEXTURE_BINDING_2D_ARRAY:g.TEXTURE_BINDING_2D;
+  const previous=g.getParameter(binding),tex=g.createTexture();
+  if(!tex)throw Error('PD neutral texture allocation');
+  const px=new Uint8Array(target===g.TEXTURE_2D_ARRAY?[128,128,128,255]:[128,128,255,255]);
+  g.bindTexture(target,tex);
+  g.texParameteri(target,g.TEXTURE_MIN_FILTER,g.LINEAR);
+  g.texParameteri(target,g.TEXTURE_MAG_FILTER,g.LINEAR);
+  g.texParameteri(target,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);
+  g.texParameteri(target,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
+  if(target===g.TEXTURE_2D_ARRAY)g.texImage3D(target,0,g.RGBA8,1,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);
+  else g.texImage2D(target,0,g.RGBA8,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);
+  g.bindTexture(target,previous);g.activeTexture(old);
+  return tex;
 }
-function useSP(){ gl.useProgram(SP.p); gl.bindVertexArray(quad); pdRepairSamplers(); gl.uniform2f(SP.u.uRes, W, H); gl.uniform1f(SP.u.uT, time); gl.uniform1f(SP.u.uTxOn, PDTX.on); gl.uniform1f(SP.u.uTxS, PDTX.sz); }
+const PD_FIX_2D=pdCreateFallback(gl.TEXTURE_2D);
+const PD_FIX_ARRAY=pdCreateFallback(gl.TEXTURE_2D_ARRAY);
+function pdBindPlanetSampler(loc,unit,target,tex,fallback){
+  if(loc==null)return;
+  gl.activeTexture(gl.TEXTURE0+unit);
+  gl.bindSampler(unit,null);
+  gl.bindTexture(target,tex||fallback);
+  GLR.uniform1i(loc,unit);loc._pv=unit;
+}
+function pdRepairSamplers(){
+  const t=PDTX.t,u=SP.u,old=GLR.at,T=gl.TEXTURE_2D,A=gl.TEXTURE_2D_ARRAY;
+  GLR.at=-1; // resync first actual texture unit at the pass boundary.
+  pdBindPlanetSampler(u.uPDNormal,4,T,PD9PBR.neutral,PD_FIX_2D);
+  pdBindPlanetSampler(u.uVS0,5,T,PDRV.tx?.[0],PD_FIX_2D);
+  pdBindPlanetSampler(u.uVS1,6,T,PDRV.tx?.[1],PD_FIX_2D);
+  pdBindPlanetSampler(u.uRingMask,7,T,cosmic?.ringMask?.texture,PD_FIX_2D);
+  pdBindPlanetSampler(u.uTx,8,A,t?.arr,PD_FIX_ARRAY);
+  pdBindPlanetSampler(u.uRingT,9,T,t?.ring,PD_FIX_2D);
+  pdBindPlanetSampler(u.uGal,10,A,t?.gal,PD_FIX_ARRAY);
+  pdBindPlanetSampler(u.uGz,13,A,t?.gz,PD_FIX_ARRAY);
+  pdBindPlanetSampler(u.uBr,14,A,t?.br,PD_FIX_ARRAY);
+  PD9PBR.cur=null;gl.activeTexture(old);
+}
+function pdLockPlanetState(){
+  glowFlush();
+  gl.bindFramebuffer(gl.FRAMEBUFFER,POST.target());gl.viewport(0,0,W,H);
+  gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.RASTERIZER_DISCARD);
+  gl.colorMask(true,true,true,true);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);
+  // SP is a depth-sorted screen quad, not a 3D sphere. V10 owns its separate depth pass.
+  gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.frontFace(gl.CCW);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+}
+function useSP(scene=false){
+  if(scene){
+    pdLockPlanetState();
+    gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  }
+  gl.useProgram(SP.p);gl.bindVertexArray(quad);
+  pdRepairSamplers();
+  gl.uniform2f(SP.u.uRes,W,H);gl.uniform1f(SP.u.uT,time);
+  gl.uniform1f(SP.u.uTxOn,PDTX.on);gl.uniform1f(SP.u.uTxS,PDTX.sz);
+}
 const TER0 = new Float32Array(48), OCC12 = new Float32Array(12);
 /* V8.4 · repère de vue propre à chaque astre (de la caméra vers son centre) : sa surface ne tourne plus avec la caméra */
 const PDB_VW = new Float32Array(9), PDB_F = new Float32Array(9), PDB_L = new Float32Array(3), PDB_O = new Float32Array(12);
@@ -6996,24 +7046,56 @@ function pdRecoveryPaint(){
  }catch(e){console.warn('[PlaneteDot] recovery paint',e);g.globalAlpha=1;}
 }
 
+const PD_WEBGL_DIAG=new URLSearchParams(location.search).get('webglDiag')==='1';
+let PD_GPU_SEEN=0;
+const PD_GPU_NEXT=new Float64Array(3);
+const PD_GPU_RESULT={pass:-1,before:0,error:0,framebuffer:0,programOK:false,vaoOK:false,alpha:0,radius:0};
+function pdGPUWanted(pass){return !(PD_GPU_SEEN&(1<<pass))||(PD_WEBGL_DIAG&&time>=PD_GPU_NEXT[pass]);}
+function pdGPUProbe(pass,before,o){
+  const d=PD_GPU_RESULT;
+  d.pass=pass;d.before=before;d.error=gl.getError();d.framebuffer=gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER);
+  d.programOK=gl.getParameter(gl.CURRENT_PROGRAM)===SP.p;d.vaoOK=gl.getParameter(gl.VERTEX_ARRAY_BINDING)===quad;
+  d.alpha=o.alpha??1;d.radius=o.r;
+  PD_GPU_SEEN|=1<<pass;PD_GPU_NEXT[pass]=time+1;
+  console.info('[PD GPU] pass/before/after/FBO/SP/VAO/alpha/radius',pass,before,d.error,d.framebuffer,d.programOK,d.vaoOK,d.alpha,d.radius);
+}
+window.__pdGPU=()=>PD_GPU_RESULT;
 function drawBody(o){
   if(pdSafeBody(o))return;
-  // No synchronous GPU readback in the rendering loop. Keep explicit ?safe=1
-  // and exception/context-loss recovery; dark pixels are not a failure signal.
-  try{pdAdvancedBody(o);}catch(e){
-    if(PD_REC_ADV||![0,1,6].includes(o.kind))throw e;
+  let probe=-1;
+  if(o.kind===0&&o.r>2&&(o.alpha??1)>.05){
+    if(mode==='system')probe=0;else if(mode==='planet')probe=1;
+  }
+  const check=probe>=0&&pdGPUWanted(probe);
+  if(check)glowFlush();
+  const before=check?gl.getError():0;
+  try{
+    pdAdvancedBody(o);
+    if(check)pdGPUProbe(probe,before,o);
+  }catch(e){
+    if(PD_REC_ADV||(o.kind!==0&&o.kind!==1&&o.kind!==6))throw e;
     PD_REC_ACTIVE=true;PD_REC_FAIL++;pdSafeBody(o);console.warn('[PlaneteDot] body recovery',e);
   }
+}
+if(PD_WEBGL_DIAG){
+  const el=document.createElement('div');
+  el.id='pd-webgl-diagnostic';
+  el.style.cssText='position:fixed;left:8px;bottom:110px;z-index:2147483647;background:#111e;color:#fff;padding:8px;border-radius:8px;font:11px monospace;white-space:pre-wrap;pointer-events:none;max-width:90vw';
+  document.body.appendChild(el);
+  setInterval(()=>{
+    if(document.hidden)return;
+    const d=PD_GPU_RESULT;
+    el.textContent='GPU : '+(d.pass===0?'SYSTEME':d.pass===1?'GROS PLAN SP':d.pass===2?'V10 composite':'ATTENTE')+'\nAvant / apres : '+d.before+' / '+d.error+'\nFBO : '+d.framebuffer+' | SP : '+d.programOK+' | VAO : '+d.vaoOK+'\nAlpha : '+d.alpha+' | rayon : '+d.radius+'\nV10 : '+pd10Status()+' | manifeste : '+!!cosmic+'\nContexte perdu : '+gl.isContextLost();
+  },1000);
 }
 function pdAdvancedBody(o){
   const u = SP.u;
   if (o.kind === 2){ if (!(o.alpha > .004) || !(o.r > .3)) return; if (GB.on){ glowAdd(o); return; } gl.uniform1i(u.uKind, 2); gl.uniform2f(u.uC, o.x, o.y); gl.uniform1f(u.uR, o.r); gl.uniform1f(u.uQ, o.q); gl.uniform1f(u.uAsp, 1); gl.uniform1f(u.uIrr, 0);
     gl.uniform3fv(u.uC1, o.c1); gl.uniform1f(u.uAtmo, o.atmo ?? 1); gl.uniform1f(u.uAlpha, o.alpha ?? 1); gl.uniform1f(u.uHi, o.hi || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; }
   if(o.kind===1 && u.uStellarTint){gl.uniform3fv(u.uStellarTint,cosmic.stellarTint(o.c1));gl.uniform2f(u.uStellarActivity,cosmic.envelope[0],cosmic.stellarDetail[cosmic.tier]);}
-  if (u.uRingMask) {
-    const old=GLR.at;gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,cosmic.ringMask?.texture??PDRV.tx?.[0]);gl.activeTexture(old);
-    gl.uniform1i(u.uRingMask,7);gl.uniform1f(u.uRingMaskOn,cosmic.ringMask?1:0);
-    gl.uniform3fv(u.uRingEnv,cosmic.envelope);gl.uniform3fv(u.uGasTint,cosmic.gasPalette(o.seed));gl.uniform1f(u.uGasJets,cosmic.gasJets(cosmic.tier));
+  if(u.uRingMask!=null){
+    gl.uniform1f(u.uRingMaskOn,cosmic?.ringMask?.texture?1:0);
+    if(cosmic){gl.uniform3fv(u.uRingEnv,cosmic.envelope);gl.uniform3fv(u.uGasTint,cosmic.gasPalette(o.seed));gl.uniform1f(u.uGasJets,cosmic.gasJets(cosmic.tier));}
   }
   pd9PbrDraw(o);   // V9 · fluidité : pas pour les lueurs (elles ne lisent pas la matière)
   if ((o.kind === 0 || o.kind === 1 || o.kind === 6) && typeof o.w === 'number' && o.r > 1.5 && (o.alpha ?? 1) > .5) pd9OccAdd(o);   // V9.7 : les astres dessinés cachent les messages des planètes derrière eux
@@ -7421,12 +7503,12 @@ function renderSystem(dt, flyIn){ { const kT = 1 + Math.max(0, starR(VIEW) - .55
     moonOrbits.forEach(([o, mr, inc]) => { gl.uniform3f(LN.u.uO, o[0], o[1], o[2]); gl.uniform1f(LN.u.uRad, mr); gl.uniform4f(LN.u.uE, 0, 0, inc, 0); gl.uniform4f(LN.u.uC, .75, .85, 1, .07 * starIgnite); gl.drawArrays(gl.LINE_LOOP, 0, 256); });
     gl.uniform4f(LN.u.uE, 0, 0, 0, 0); gl.uniform3f(LN.u.uO, 0, 0, 0); }
   bodies.sort((a, b) => b.w - a.w);
-  if (sys.gd && sp){ useSP(); bodies.filter(b => b.w >= sp.w).forEach(drawBody); const S = Math.max(starPx * 2.4, 34 * RS) * (1 + beatLvl * .04 + bassLvl * .03); LOGO_LC.set([.6, .8, 1, .6, .8, 1, .7, .8, 1]);
+  if (sys.gd && sp){ useSP(true); bodies.filter(b => b.w >= sp.w).forEach(drawBody); const S = Math.max(starPx * 2.4, 34 * RS) * (1 + beatLvl * .04 + bassLvl * .03); LOGO_LC.set([.6, .8, 1, .6, .8, 1, .7, .8, 1]);
     drawLogo(sp.x, sp.y, S, [time * .16, .28 + Math.sin(time * .2) * .08, 0], new Float32Array([sp.x - 260 * RS, sp.y - 320 * RS, 1.1, 0, sp.x + 320 * RS, sp.y + 140 * RS, .7, 0, W / 2, H, .4, 0]), starIgnite);
-    useSP(); bodies.filter(b => b.w < sp.w).forEach(drawBody); }
+    useSP(true); bodies.filter(b => b.w < sp.w).forEach(drawBody); }
   else { const LW = (!cine && !sys.gd) ? logoWorld(n) : null, lp0 = LW ? project(LW) : null; LOGO_W = LW;
-    if (lp0){ useSP(); bodies.filter(b => b.w >= lp0.w).forEach(drawBody); drawSysLogo(lp0, sp, sc, mE); useSP(); bodies.filter(b => b.w < lp0.w).forEach(drawBody); }
-    else { useSP(); bodies.forEach(drawBody); } }
+    if (lp0){ useSP(true); bodies.filter(b => b.w >= lp0.w).forEach(drawBody); drawSysLogo(lp0, sp, sc, mE); useSP(true); bodies.filter(b => b.w < lp0.w).forEach(drawBody); }
+    else { useSP(true); bodies.forEach(drawBody); } }
   if (sp && TIER > 0 && MENU.t < .5){ const off = Math.hypot(sp.x - W / 2, sp.y - H / 2) / Math.hypot(W, H); flares(sp, sc, clamp(1 - off * 1.4, 0, 1) * .22 * ECL * starIgnite).forEach(drawBody); }
   if (sp && TIER > 0){ const ox = sp.x / W, oy = 1 - sp.y / H, out = Math.max(0, Math.abs(ox - .5) - .5, Math.abs(oy - .5) - .5), R = clamp(starPx * 1.6 / H, .02, .3);
     POST.sun[0] = ox; POST.sun[1] = oy; POST.sunR = R * R; POST.sunRs = starPx / H;
@@ -7509,6 +7591,7 @@ const PD10_ENABLED = PD10_COSMIC || PD10_QUERY.get('world10') === '1' || PD10_QU
 const PD10_PREVIEW = PD10_ENABLED && (PD10_COSMIC || PD10_QUERY.get('world10preview') === '1');
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
+console.info('[PD GPU] INIT',PD_SP_PIPELINE,'V10:',pd10Status(),'Gemini:',!!cosmic,'preview:',PD10_PREVIEW);
 if(PD10_ENABLED){
   window.__pdWorld10=()=>({state:pd10Status(),preview:PD10_PREVIEW});
   cv.addEventListener('webglcontextlost',()=>{PD10Failed=true;PD10Host?.contextLost();});
@@ -7538,6 +7621,7 @@ function pd10FocusDraw(p,b,dt){
     return ok;
   }catch(e){PD10Failed=true;pdDiagFallback(e);PD10Host?.dispose();console.warn('[PlanèteDot V10] repli historique',e.message);return false;}
 }
+function pdBodyDepth(a,b){return b.w-a.w;}
 let mapA = 0, angT = null;
 function renderPlanet(dt){ PASS.clear();
   const sys = VIEW; const i = sys.planets.findIndex(x => x.id === focus); if (i < 0){ backToSystem(); return; }
@@ -7566,7 +7650,18 @@ function renderPlanet(dt){ PASS.clear();
   }
   hlTick(dt);
   labsEnd();
-  bodies.sort((a, b) => b.w - a.w); useSP(); bodies.forEach(b=>{if(b.pd9===p&&pd10FocusDraw(p,b,dt))return;drawBody(b);});
+  bodies.sort(pdBodyDepth);useSP(true);
+  for(let k=0;k<bodies.length;k++){
+    const b=bodies[k];
+    if(b.pd9===p){
+      const hadHost=PD10Host!==null&&!PD10Failed;
+      const ok=pd10FocusDraw(p,b,dt);
+      if(ok&&pdGPUWanted(2))pdGPUProbe(2,-1,b);
+      if(hadHost)useSP(true);
+      if(ok)continue;
+    }
+    drawBody(b);
+  }
 }
 function tapPlanet(x, y){
   if (!curP) return false; const {p, r} = curP; const dx = (x - curP.x) / r, dy = -(y - curP.y) / r; const d2 = dx * dx + dy * dy; if (d2 > 1) return false;
