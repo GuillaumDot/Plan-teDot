@@ -41,3 +41,10 @@ export function updateInPlace(s,dt,input){
 export function writeLivingMiniaturesInto(out,s,offset=0){
  const n=s.count*12;for(let i=0;i<n;i++)out[offset+i]=s.pack[i];return s.count;
 }
+
+// Local terrain units per second; logistics owns route progress.
+export function productionRouteSpeed(kind,distance){
+ if(!Number.isFinite(distance)||distance<=1e-6)return 0;
+ const speed=kind===1?.035:kind===2?.055:kind===3?.055:kind===4?.045:kind===5?.12:kind===6?.065:0;
+ return Math.min(1,speed/distance);
+}
