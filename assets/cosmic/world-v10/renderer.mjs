@@ -1,5 +1,5 @@
 import {isWebGL2,withSharedGL} from './gl-compat.mjs';
-import {loadPlanetProgram} from './program.mjs';
+import {loadPlanetProgramGuarded} from './program.mjs';
 import {uploadSphere,SPHERE_LODS} from './sphere.mjs';
 import {uploadWorldMaps} from './gpu-maps.mjs';
 import {ARCHETYPES,planetProfile} from './archetypes.mjs';
@@ -22,7 +22,7 @@ const tints=[[.18,.45,1],[.12,.65,1],[.45,.38,.3],[1,.25,.08],[.4,.7,1],[.9,.65,
 export async function createPlanetRenderer(gl,session=null){
  if(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<4)throw new Error('Four fragment samplers required');
  const cosmic=createCosmicPlanet(gl,session);
- let p;try{p=await loadPlanetProgram(gl,cosmic);}catch(e){cosmic?.dispose();throw e;}
+ let p;try{p=await loadPlanetProgramGuarded(gl,cosmic,session?.flags?.cosmicDirectorsCutV1===true);}catch(e){cosmic?.dispose();throw e;}
  const saved=cosmic?Array(7*3):null;
  const meshes=new Map();let disposed=false,neutral=null,cityProgram=null,vao=null,livingProgram=null,livingBroken=false,trafficProgram=null,trafficBroken=false,particles=null,particlesBroken=false;const fallbackAudio=new Float32Array(8);
  try{
@@ -98,6 +98,7 @@ export async function createPlanetRenderer(gl,session=null){
  const au=fp?.aud?.u??(fallbackAudio[3]=planet.audioEnergy,fallbackAudio[5]=(Number.isFinite(time)?time:0)%WAVE_PERIOD,fallbackAudio[6]=(Number.isFinite(time)?time:0)%STORM_PERIOD,fallbackAudio[7]=1,fallbackAudio);
  gl.uniform4f(u.uAudA,au[0],au[1],au[2],au[3]);gl.uniform4f(u.uAudB,au[4],au[5],au[6],au[7]);
  cosmic?.bind(u,planet,tier,neutral,fp);
+ if(p.packEnabled)p.uploadCosmicPack(fp?.cosmicRuntime?.uCosmicPack,typeof document!=='undefined'&&document.hidden);
  gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
  const geometry=lod>=2;   // V10fp : sous 256 px à l'écran, les villes ne sont que des lumières dans la carte
  const reveal=fp?.reveal==null?1:fp.reveal,shown=geometry&&reveal>0;
