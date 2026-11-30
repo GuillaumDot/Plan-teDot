@@ -1,14 +1,8 @@
 // #57 — Pure iOS fluidity governor.
 export const PD_GOVERNOR_VERSION=1;
 export const PD_MAX_DT=0.05;
-export const PD_FLAG_DEFAULTS=Object.freeze({
-cosmicIosGovernorV1:false,cosmicLegacyTextureBridgeV1:false,cosmicDirectorsCutV1:false,
-cosmicRareEventsV1:false,cosmicAnalyticLodV1:false,cosmicAnalyticCloudsV1:false,
-cosmicOpaqueMaterialLockV1:false,cosmicNaturalSurfaceV1:false,cosmicRelief3dV1:false,
-cosmicBiomeEcotoneV1:false,cosmicTerrainSnapV1:false,cosmicSocketAnchorV1:false,
-cosmicAutonomousLifeV1:false,cosmicProductionV1:false,cosmicLivingMiniaturesV1:false,
-cosmicTotalWarV1:false,cosmicNemesisFiefV1:false,cosmicPlayableSocialV1:false,
-cosmicGalacticCultureV1:false,cosmicCinematicCameraV1:false});
+export const COSMIC_MODULE_FLAGS=Object.freeze([[54,2,"cosmicRareEventsV1"],[55,2,"cosmicAnalyticLodV1"],[56,2,"cosmicAnalyticCloudsV1"],[57,1,"cosmicIosGovernorV1"],[58,1,"cosmicLegacyTextureBridgeV1"],[59,5,"cosmicPlayableSocialV1"],[60,5,"cosmicGalacticCultureV1"],[61,4,"cosmicSovereignsV1"],[62,4,"cosmicTotalWarV1"],[63,4,"cosmicNemesisFiefV1"],[64,1,"cosmicDirectorsCutV1"],[65,5,"cosmicCinematicCameraV1"],[66,4,"cosmicLivingMiniaturesV1"],[67,4,"cosmicAutonomousLifeSimV1"],[68,4,"cosmicSettlementProductionV1"],[69,3,"cosmicBiomeEcotonesV1"],[70,3,"cosmic3dReliefModelsV1"],[71,3,"cosmicTerrainCoherenceSnapV1"],[72,3,"cosmicSolidSocketAnchorsV1"],[73,3,"cosmicCoherentNaturalGenV1"],[74,3,"cosmicPolymorphicBiomeModelsV1"],[75,4,"cosmicMonumentalScaleV1"],[76,4,"cosmicEvolutionCompositionsV1"],[77,2,"cosmicMaterialOpacityAnchorV1"]].map(Object.freeze));
+export const PD_FLAG_DEFAULTS=Object.freeze(Object.fromEntries(COSMIC_MODULE_FLAGS.map(m=>[m[2],false])));
 export function readPdFlags(search){
  const q=new URLSearchParams(search||''),flags={};
  for(const k of Object.keys(PD_FLAG_DEFAULTS))flags[k]=q.get(k)==='1';
