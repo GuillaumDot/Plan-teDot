@@ -2331,7 +2331,8 @@ vec3 terraZone(int b,vec3 bc,vec3 sp){   // une zone de musique prend le climat 
   if(b==1) c=mix(c,bc,.55); else if(b==0||b==2||b==3) c=mix(c,bc,.7); else if(b==4) c=mix(c,vec3(.9,.93,.97),smoothstep(.32,.12,gTT-.2)*.9);
   c=mix(c,mix(vec3(.36,.33,.3),vec3(.44,.37,.3),n),gTRk*.7); return mix(c,vec3(.9,.93,.97),gTSn); }
 `;
-function pdCompileGalaxy(vs,fs,fb){try{const p=compile(vs,fs);p.v82=true;console.info('[PlanèteDot] SP experimental');return p;}catch(e){if(gl.isContextLost())throw e;console.error('[PlanèteDot] SP fallback V10.0.7',e);return pdCompile2(`#version 300 es
+function pdDiagFallback(e){if(new URLSearchParams(location.search).get('cosmicDev')==='1')globalThis.__pdShaderDiagnostic={mode:'FALLBACK V10.0.7',reason:String(e?.message||e).split(/\r?\n/)[0]};}
+function pdCompileGalaxy(vs,fs,fb){try{const p=compile(vs,fs);p.v82=true;console.info('[PlanèteDot] SP experimental');if(new URLSearchParams(location.search).get('cosmicDev')==='1')pdDiagFallback('Socle système/galaxie actif ; pack 96 floats au gros plan');return p;}catch(e){if(gl.isContextLost())throw e;pdDiagFallback(e);console.error('[PlanèteDot] SP fallback V10.0.7',e);return pdCompile2(`#version 300 es
 in vec2 a; uniform vec2 uRes,uC; uniform float uR,uQ,uAsp; out vec2 vP;
 void main(){vec2 px=uC+a*uR*uQ*vec2(uAsp,1.); vec2 ndc=px/uRes*2.-1.; gl_Position=vec4(ndc.x,-ndc.y,0.,1.); vP=vec2(a.x*uAsp,-a.y)*uQ;}`,
 `#version 300 es
@@ -6143,8 +6144,9 @@ function surfOf(p, n){ if (curP && curP.p === p){ const F = pdFrameW(curP.x, cur
 const PD10_QUERY = new URLSearchParams(location.search);
 // V10.0.4 (audit Grok, 27/11) : le rendu V10 au zoom remplaçait la planète V9 texturée (couleurs c1/c2, atlas, anneaux, atmosphère, terminateur)
 // par des cartes de 64 px : il devient opt-in (?world10=1) jusqu'à la parité visuelle. Les sauvegardes gardent generatorVersion 10.
-const PD10_ENABLED = PD10_QUERY.get('world10') === '1' || PD10_QUERY.get('world10preview') === '1';
-const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
+const PD10_COSMIC = PD10_QUERY.get('cosmicDev') === '1';
+const PD10_ENABLED = PD10_COSMIC || PD10_QUERY.get('world10') === '1' || PD10_QUERY.get('world10preview') === '1';
+const PD10_PREVIEW = PD10_ENABLED && (PD10_COSMIC || PD10_QUERY.get('world10preview') === '1');
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
 if(PD10_ENABLED){
@@ -6159,8 +6161,8 @@ function pd10FocusDraw(p,b,dt){
   if(!PD10Host){
     if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.0.7').then(m=>{
       if(PD10Closed||PD10Failed)return;
-      PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,cosmic,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
-    }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);});}
+      PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,cosmic,onFallback:e=>{PD10Failed=true;pdDiagFallback(e);console.warn('[PlanèteDot V10] repli historique',e.message);}});
+    }).catch(e=>{PD10Failed=true;pdDiagFallback(e);console.warn('[PlanèteDot V10] chargement indisponible',e.message);});}
     return false;
   }
   try{
@@ -6174,7 +6176,7 @@ function pd10FocusDraw(p,b,dt){
     if(ok&&!PD10ACT.el&&PD10_QUERY.get('v10act')==='1')pd10ActTag();   // V10fp : panneau créé dès la première image V10, jamais au moment du tap
     if(PD10ACT.i>=0)pd10ActTick(p,dt);
     return ok;
-  }catch(e){PD10Failed=true;PD10Host?.dispose();console.warn('[PlanèteDot V10] repli historique',e.message);return false;}
+  }catch(e){PD10Failed=true;pdDiagFallback(e);PD10Host?.dispose();console.warn('[PlanèteDot V10] repli historique',e.message);return false;}
 }
 let mapA = 0, angT = null;
 function renderPlanet(dt){ PASS.clear();
@@ -6676,7 +6678,7 @@ let FERR = 0;
 let pdFrameRequest = null, pdContextLost = false, pdResumeZero = false;
 function pdQueueFrame(){ if (!running || document.hidden || pdContextLost || pdFrameRequest !== null) return; pdFrameRequest = requestAnimationFrame(t => { pdFrameRequest = null; if (running && !document.hidden && !pdContextLost) frameSafe(t); }); }
 function pdStopFrame(){ running = false; if (pdFrameRequest !== null){ cancelAnimationFrame(pdFrameRequest); pdFrameRequest = null; } }
-function frameSafe(t){ try { frame(t); FERR = 0; } catch(e){ FERR++; GB.n = 0; GB.busy = false; console.error('[PlanèteDot] image ignorée', e); if (FERR < 30) pdQueueFrame(); else { pdFailure('Rendu 3D interrompu', e); pdLite('render', e); } } }
+function frameSafe(t){ try { frame(t); FERR = 0; } catch(e){ FERR++; if(PD10_COSMIC){pdDiagFallback(e);PD10Failed=true;try{PD10Host?.dispose();}catch(_){}PD10Host=null;} GB.n = 0; GB.busy = false; console.error('[PlanèteDot] image ignorée', e); if (FERR < 30) pdQueueFrame(); else { pdFailure('Rendu 3D interrompu', e); pdLite('render', e); } } }
 document.addEventListener('visibilitychange', () => { if (SND.ab && actx) SND.ab.gain.setTargetAtTime(document.hidden ? 0 : 1, actx.currentTime, .1); if (document.hidden) pdStopFrame(); else if (!running && !pdContextLost){ running = true; pdResumeZero = true; last = performance.now(); lastDraw = 0; perfAcc = perfN = perfT = 0; if (pdResizePending) resize(); pdQueueFrame(); } });
 function arrive(){ setTimeout(() => document.body.classList.remove('pdT'), 380);
   warpT = -1; const isNew = !SYS.name || !SYS.user; if (isNew){ starIgnite = 0; sndInit(); } if (hudEl) hudEl.style.opacity = 0;
