@@ -1,6 +1,6 @@
 // Host-driven focused-planet integration; no RAF, audio engine or persistence.
 import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs';
-import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs';
+import {createSceneCompositor,sceneFrame,createSceneFrame} from './scene-bridge.mjs';
 import {registrySnapshot} from './resource-registry.mjs';
 import {fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,createCosmicRuntime,initializeCosmicPlanet,updateInPlace as updateCosmicRuntime,cosmicContextLost,cosmicContextRestored,COSMIC_MODULE_FLAGS} from './full-potential.mjs';
 const NOLIVE=Object.freeze({live:0});
@@ -12,6 +12,8 @@ export function legacyDescriptor(p){
 }
 export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapter,makeCompositor=createSceneCompositor,onFallback=()=>{},search='',cosmic=null}={}){
  if(cosmic) cosmic.otherBytes=()=>Math.max(cosmic.baseReserve??0,(adapter?.gpuBytes??0)+(compositor?.bytes??0));
+ const sceneOut=createSceneFrame(),sceneIn={},defaultSun=Object.freeze([1,1,1]);let cachedType,cachedSeed,cachedVersion,cachedKey=null;
+ function keyFor(d){if(cachedType!==d.type||cachedSeed!==d.seed||cachedVersion!==d.generatorVersion){cachedType=d.type;cachedSeed=d.seed;cachedVersion=d.generatorVersion;cachedKey=JSON.stringify([d.type,d.seed,d.generatorVersion]);}return cachedKey;}
  const fx=fpFlags(search);const experimental=COSMIC_MODULE_FLAGS.some(m=>fx[m[2]]);let runtime=null,runtimeKey=null,runtimeInitialized=false,runtimeGeo=null,lost=false;const frameInput={pixelX:0,pixelY:0,width:1,height:1,timeSec:0};const runtimeInput={isPageHidden:false,isGasGiant:false,frame:frameInput,audio:null};let lod=null,lastTier=-1,grow=0,growKey=null,fade=0;
  const aud={},audOpts={reducedMotion:false,reactivity:'full'};   // paquet audio et options réutilisés : aucune allocation par image
  let focusI=-1,focusT=9,cityDirs=null,cityKey=null;const focusOut={city:-1,level:0};   // objets réutilisés : aucune allocation par image ni au tap
@@ -59,14 +61,14 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
     if(lod===0){
      // ?v10flow : préparer cuisson et modèles dès l'approche, tout en laissant V9 à l'écran tant que le LOD est 0.
      const d0=legacyDescriptor(planet),warm=fx.flow&&shouldWarmHost(px)&&d0;
-     if(warm){const key=JSON.stringify([d0.type,d0.seed,d0.generatorVersion]);if(requested!==key)request(d0,key);}
+     if(warm){const key=keyFor(d0);if(requested!==key)request(d0,key);}
      else if(requested!==null)stop();
      return false;
     }
    }
    const d=legacyDescriptor(planet);
    if(!d){if(requested!==null)stop();return false;}
-   const key=JSON.stringify([d.type,d.seed,d.generatorVersion]);
+   const key=keyFor(d);
    if(requested!==key)request(d,key);
    // V10fp villes : ère atteinte, croissance pendant l'écoute du morceau de la planète, lumière la nuit suivant la basse.
    if(growKey!==key){growKey=key;grow=0;fade=0;}
@@ -90,7 +92,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
     if(runtime.safeMode){safeLatched=true;fp.cosmicRuntime=null;epoch++;requested=readyKey=null;disposeResources();return false;}
    }
    if(readyKey!==key||!adapter?.ready||!compositor||adapter.detailReady===false)return false;
-   try{const ok=compositor.draw(adapter,body,sceneFrame({basis,light,audio,time,delta,tier,growth,sunIntensity:body.sunI??1,sunColor:body.sun??[1,1,1],lod:fx.lod&&lod!==null?lod:2,targetCap,fp,gesture,flow:fx.flow,targetPixels:fx.win&&appTier!==undefined?targetPixelsForTier(tier):0}),width,height);if(!ok)fail(Error('V10 composition failed'));return ok;}
+   try{sceneIn.basis=basis;sceneIn.light=light;sceneIn.audio=audio;sceneIn.time=time;sceneIn.delta=delta;sceneIn.tier=tier;sceneIn.growth=growth;sceneIn.sunIntensity=body.sunI??1;sceneIn.sunColor=body.sun??defaultSun;sceneIn.lod=fx.lod&&lod!==null?lod:2;sceneIn.targetCap=targetCap;sceneIn.fp=fp;sceneIn.gesture=gesture;sceneIn.flow=fx.flow;sceneIn.targetPixels=fx.win&&appTier!==undefined?targetPixelsForTier(tier):0;const ok=compositor.draw(adapter,body,sceneFrame(sceneIn,sceneOut),width,height);if(!ok)fail(Error('V10 composition failed'));return ok;}
    catch(e){fail(e);return false;}
   },
   // Picking sans hit-testing GPU : direction du point touché (rayon/sphère côté hôte), puis ville la plus proche dans les données CPU.
