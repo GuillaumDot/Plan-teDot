@@ -84,10 +84,10 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
    if(fx.act&&focusI>=0){focusT+=gesture?0:Math.max(0,Math.min(.25,delta||0));const f=tier<1||reducedMotion?(focusT<5.5?1:0):focusT<.6?ease(focusT/.6):focusT<5.5?1:ease(1-(focusT-5.5)/1.2);/* palier 0 ou réduire les animations : rien d'animé (allumé puis éteint net) */fp.focusCity=focusI;fp.focus=f;fp.pop=reducedMotion||tier<1?0:f;if(f<=0&&focusT>5.5)focusI=-1;}
    else{fp.focusCity=-1;fp.focus=fp.pop=0;}
    if(experimental&&!safeLatched){
-    if(runtimeKey!==key){let seed=0;const str=String(d.seed);for(let j=0;j<str.length;j++)seed=Math.imul(seed,31)+str.charCodeAt(j)|0;runtime=createCosmicRuntime(fx,seed,tier);runtimeKey=key;runtimeInitialized=false;runtimeGeo=planet.cosmicGeography??buildFallbackGeography(seed,d.type);}
+    if(runtimeKey!==key){let seed=0;const str=String(d.seed);for(let j=0;j<str.length;j++)seed=Math.imul(seed,31)+str.charCodeAt(j)|0;runtime=createCosmicRuntime(fx,seed,tier);runtimeKey=key;runtimeInitialized=false;runtimeGeo=null;}
     runtimeInput.isPageHidden=typeof document!=='undefined'&&document.hidden;runtimeInput.isGasGiant=d.type==='gas';runtimeInput.audio=aud.u;
     frameInput.width=width;frameInput.height=height;frameInput.timeSec=time;frameInput.pixelX=body.x;frameInput.pixelY=body.y;
-    if(!runtimeInitialized&&!runtimeInput.isPageHidden){runtimeInitialized=initializeCosmicPlanet(runtime,runtimeGeo);}
+    if(!runtimeInitialized&&!runtimeInput.isPageHidden&&readyKey===key&&adapter?.ready){runtimeGeo=buildFallbackGeography(runtime.states[70].seed,d.type,adapter);initializeCosmicPlanet(runtime,runtimeGeo);runtimeInitialized=true;}
     updateCosmicRuntime(runtime,delta,runtimeInput);fp.cosmicRuntime=runtime;
     if(runtime.safeMode){safeLatched=true;fp.cosmicRuntime=null;epoch++;requested=readyKey=null;disposeResources();return false;}
    }
@@ -113,16 +113,17 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
 }
 
  // Experimental local geography only; not a sample of the baked legacy terrain.
- function buildFallbackGeography(seed,type){
+ function buildFallbackGeography(seed,type,adapter){
  const familyIndex=type==='earth'?0:type==='aquatic'?1:type==='rock'?2:type==='volcanic'?3:type==='ice'?4:type==='gas'?5:6;
  const gas=familyIndex===5;
  const p={seed,familyIndex,isGasGiant:gas,stage:1,reliefKind:gas?8:1,reliefRadius:.1,reliefAmplitude:.02,terrainHeight:0,biomeKind:gas?10:familyIndex===4?5:familyIndex===3?6:familyIndex===2?7:1,biomeDensity:.5,biomeHeight:.02,humidity:.5,temperature:.5,focalKind:2,socketSites:[],zones:new Float32Array(36),productionRouteTargets:new Float32Array(18)};
  if(gas)return p;
  let state=seed>>>0||1;function rand(){state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)/4294967296;}
- const angle=rand()*Math.PI*2;
+ const angle=rand()*Math.PI*2,sample=new Float32Array(2);
  for(let i=0;i<6;i++){
- const a=angle+i*Math.PI/3,x=Math.cos(a)*.35,z=Math.sin(a)*.35,gx=Math.cos(a),gz=Math.sin(a),h=.02+rand()*.02,k=i%3+1;
- const samples=new Float32Array(4);samples.fill(h);
+ let x=0,z=0,gx=0,gz=0,h=0,ok=false;const k=i%3+1,samples=new Float32Array(4);
+ for(let attempt=0;attempt<128&&!ok;attempt++){const a=angle+i*Math.PI/3+rand()*.8,r=.15+rand()*.65;x=Math.cos(a)*r;z=Math.sin(a)*r;gx=Math.cos(a);gz=Math.sin(a);if(!adapter.sampleTerrain(x,Math.sqrt(1-x*x-z*z),z,sample)||sample[1]>.005||sample[0]<=.02)continue;h=sample[0];ok=true;for(let j=0;j<4;j++){const xx=x+(j%2?1:-1)*.02,zz=z+(j<2?1:-1)*.02;if(!adapter.sampleTerrain(xx,Math.sqrt(1-xx*xx-zz*zz),zz,sample)||sample[1]>.005||Math.abs(sample[0]-h)>.01){ok=false;break;}samples[j]=sample[0];}}
+ if(!ok){p.socketSites.push(null);continue;}
  p.socketSites.push({x,z,snapRadius:.08,preferredKind:k,width:.04,length:.04,candidates:new Float32Array([x,z,h,0,k,gx,gz,0]),footprintSamples:samples});
  const j=i*6;p.zones[j]=i+1;p.zones[j+1]=k;p.zones[j+4]=.7;p.zones[j+5]=1;
  p.productionRouteTargets[i*3]=x+gx*.18;p.productionRouteTargets[i*3+1]=z+gz*.18;
