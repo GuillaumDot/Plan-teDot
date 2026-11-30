@@ -294,3 +294,8 @@ Aperçu cosmique iPhone : M31 figure dans le registre. Le test RAF utilise les s
 - Restent #61/#62/#63; LOT 4 non terminé. #69 publié depuis la note précédente; audit #25–53 restant. #65 messagerie et designs non livrés.
 - Aucun changement full-potential.mjs, planet-fragment.glsl, main, audio ou Supabase. Modules feuilles sans imports, sans ressources GPU nouvelles. Harmoniser flags, IDs #66/#68, réservations en transit, échelles #75 CPU/GLSL et budget maître 96 floats avant LOT 5.
 - Caméra : angles en radians, rayon dans unités du moteur; contrôle tactile et rayon de sécurité à intégrer côté hôte. Coefficients et limites provisoires. Aucun test Safari, compilation GLSL, GC ou confort visuel effectué. Ne pas fusionner avant validation.
+
+## 30/11/2026 — LOT 4 : livraison des huit modules
+- #61 souverains, #62 moteur tactique unique 60 s, #63 fiefs/Némésis publiés. #63 : six slots externes, loyauté, officiers déterministes, rivalité, Éclat (loyauté sans transfert), Emprise (transfert et tension), événements dédupliqués. Seuils et coefficients provisoires.
+- LOT 4 : 8/8 modules présents, livraison de prototypes isolés, non validation fonctionnelle. #65 caméra anticipée. Aucun changement full-potential.mjs, planet-fragment.glsl, main, audio, Supabase.
+- Avant raccordement : audit #25–53, aligner flags et interfaces, table six zones unique, mapping #66/#68, réservation des unités, persistance des officiers et événements, arbitrage du buffer 96 floats. Tester compilation GLSL, GC, Safari iOS et confort. Ne pas fusionner avant validation iPhone.
