@@ -12,7 +12,7 @@ export function legacyDescriptor(p){
 }
 export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapter,makeCompositor=createSceneCompositor,onFallback=()=>{},search='',cosmic=null}={}){
  if(cosmic) cosmic.otherBytes=()=>Math.max(cosmic.baseReserve??0,(adapter?.gpuBytes??0)+(compositor?.bytes??0));
- const fx=fpFlags(search);const experimental=COSMIC_MODULE_FLAGS.some(m=>fx[m[2]]);let runtime=null,runtimeKey=null,runtimeInitialized=false,lost=false;const frameInput={pixelX:0,pixelY:0,width:1,height:1,timeSec:0};const runtimeInput={isPageHidden:false,isGasGiant:false,frame:frameInput,audio:null};let lod=null,lastTier=-1,grow=0,growKey=null,fade=0;
+ const fx=fpFlags(search);const experimental=COSMIC_MODULE_FLAGS.some(m=>fx[m[2]]);let runtime=null,runtimeKey=null,runtimeInitialized=false,runtimeGeo=null,lost=false;const frameInput={pixelX:0,pixelY:0,width:1,height:1,timeSec:0};const runtimeInput={isPageHidden:false,isGasGiant:false,frame:frameInput,audio:null};let lod=null,lastTier=-1,grow=0,growKey=null,fade=0;
  const aud={},audOpts={reducedMotion:false,reactivity:'full'};   // paquet audio et options réutilisés : aucune allocation par image
  let focusI=-1,focusT=9,cityDirs=null,cityKey=null;const focusOut={city:-1,level:0};   // objets réutilisés : aucune allocation par image ni au tap
  const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
@@ -78,10 +78,10 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
    if(fx.act&&focusI>=0){focusT+=gesture?0:Math.max(0,Math.min(.25,delta||0));const f=tier<1||reducedMotion?(focusT<5.5?1:0):focusT<.6?ease(focusT/.6):focusT<5.5?1:ease(1-(focusT-5.5)/1.2);/* palier 0 ou réduire les animations : rien d'animé (allumé puis éteint net) */fp.focusCity=focusI;fp.focus=f;fp.pop=reducedMotion||tier<1?0:f;if(f<=0&&focusT>5.5)focusI=-1;}
    else{fp.focusCity=-1;fp.focus=fp.pop=0;}
    if(experimental){
-    if(runtimeKey!==key){let seed=0;const str=String(d.seed);for(let j=0;j<str.length;j++)seed=Math.imul(seed,31)+str.charCodeAt(j)|0;runtime=createCosmicRuntime(fx,seed,tier);runtimeKey=key;runtimeInitialized=false;}
+    if(runtimeKey!==key){let seed=0;const str=String(d.seed);for(let j=0;j<str.length;j++)seed=Math.imul(seed,31)+str.charCodeAt(j)|0;runtime=createCosmicRuntime(fx,seed,tier);runtimeKey=key;runtimeInitialized=false;runtimeGeo=planet.cosmicGeography??buildFallbackGeography(seed,d.type);}
     runtimeInput.isPageHidden=typeof document!=='undefined'&&document.hidden;runtimeInput.isGasGiant=d.type==='gas';runtimeInput.audio=aud.u;
     frameInput.width=width;frameInput.height=height;frameInput.timeSec=time;frameInput.pixelX=body.x;frameInput.pixelY=body.y;
-    if(!runtimeInitialized&&!runtimeInput.isPageHidden){const geo=planet.cosmicGeography;if(geo||runtimeInput.isGasGiant){runtimeInitialized=initializeCosmicPlanet(runtime,{...geo,seed:runtime.states[70].seed,isGasGiant:runtimeInput.isGasGiant});}}
+    if(!runtimeInitialized&&!runtimeInput.isPageHidden){runtimeInitialized=initializeCosmicPlanet(runtime,runtimeGeo);}
     updateCosmicRuntime(runtime,delta,runtimeInput);fp.cosmicRuntime=runtime;
    }
    if(readyKey!==key||!adapter?.ready||!compositor||adapter.detailReady===false)return false;
@@ -104,3 +104,21 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   get state(){return closed?'closed':failed?'fallback':!enabled?'disabled':readyKey?'ready':requested?'loading':'idle';}
  };
 }
+
+ // Experimental local geography only; not a sample of the baked legacy terrain.
+ function buildFallbackGeography(seed,type){
+ const familyIndex=type==='earth'?0:type==='aquatic'?1:type==='rock'?2:type==='volcanic'?3:type==='ice'?4:type==='gas'?5:6;
+ const gas=familyIndex===5;
+ const p={seed,familyIndex,isGasGiant:gas,stage:1,reliefKind:gas?8:1,reliefRadius:.1,reliefAmplitude:.02,terrainHeight:0,biomeKind:gas?10:familyIndex===4?5:familyIndex===3?6:familyIndex===2?7:1,biomeDensity:.5,biomeHeight:.02,humidity:.5,temperature:.5,focalKind:2,socketSites:[],zones:new Float32Array(36),productionRouteTargets:new Float32Array(18)};
+ if(gas)return p;
+ let state=seed>>>0||1;function rand(){state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)/4294967296;}
+ const angle=rand()*Math.PI*2;
+ for(let i=0;i<6;i++){
+ const a=angle+i*Math.PI/3,x=Math.cos(a)*.35,z=Math.sin(a)*.35,gx=Math.cos(a),gz=Math.sin(a),h=.02+rand()*.02,k=i%3+1;
+ const samples=new Float32Array(4);samples.fill(h);
+ p.socketSites.push({x,z,snapRadius:.08,preferredKind:k,width:.04,length:.04,candidates:new Float32Array([x,z,h,0,k,gx,gz,0]),footprintSamples:samples});
+ const j=i*6;p.zones[j]=i+1;p.zones[j+1]=k;p.zones[j+4]=.7;p.zones[j+5]=1;
+ p.productionRouteTargets[i*3]=x+gx*.18;p.productionRouteTargets[i*3+1]=z+gz*.18;
+ }
+ return p;
+ }
