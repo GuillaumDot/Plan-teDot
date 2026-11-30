@@ -647,6 +647,17 @@ body.pd93z #card,body.pd93z #gp{opacity:.12}body.pd93z #dock{opacity:.28}body.pd
 .mc{width:min(224px,64vw);padding:10px 12px;gap:6px;border-radius:16px;border:.5px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(18,22,40,.06),rgba(8,10,22,.24))}
 .mc.sel{border-color:rgba(255,255,255,.34)}.mc h4{font-size:14px}.mc .k{font-size:10.5px;gap:6px}.mc .k i{width:8px;height:8px}.mc .meta{font-size:11px;gap:8px}.mc .lib{height:3px}.mc .btn{height:28px;font-size:11.5px}.mc .acts{gap:6px}
 @media (prefers-reduced-motion:reduce){#top,#dock,#card,#filters,#rail,#gp,#labels{transition:none}}
+.lab.pd-system-label{width:120px;max-width:calc(100vw - 16px);overflow:hidden}
+.lab.pd-system-label b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:480px){
+  #pd-cosmic-diagnostic{box-sizing:border-box;top:calc(env(safe-area-inset-top) + 52px)!important;left:max(8px,env(safe-area-inset-left))!important;max-width:calc(100vw - 130px)!important;font:9px/1.3 monospace!important;padding:4px 6px!important;overflow-wrap:anywhere;white-space:pre-wrap;pointer-events:none}
+  #rail{box-sizing:border-box;width:100%;padding-inline:16px;scroll-padding-inline:16px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory}
+  #rail .mc{box-sizing:border-box;flex:0 0 min(280px,76vw);min-width:0;max-width:calc(100vw - 32px);scroll-snap-align:start}
+  #rail .mc h4,#rail .mc .meta span,#rail .mc .cnt span,#rail .mc .zl b,#rail .mc .zl span{min-width:0;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+  #rail .mc .cnt{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #rail .mc .acts{flex-wrap:wrap}
+  #rail .mc .zl span{max-width:45%;flex-shrink:0;text-align:right}
+}
 </style>
 <link rel="stylesheet" href="pd-cinematic.css?v=85-preview">
 </head>
@@ -7361,7 +7372,12 @@ function renderSystem(dt, flyIn){ { const kT = 1 + Math.max(0, starR(VIEW) - .55
     picks.push({x: pr.x, y: pr.y, r: Math.max(r * b.reach, 26 * RS), w: pr.w, act: () => MENU.open ? menuSelect(i) : scanPlanet(p)});
     if (i === 0) PL_PT = {x: pr.x, y: pr.y - r * .2};
     if (mk > .5) placeNC(lab('mn' + p.id, `<b>${esc(p.name)}</b>${plural(pdNMus(p), 'titre')}`, 'mn' + (i === MENU.sel ? ' sel' : '')), pr.x, pr.y + r * 1.15 + 6 * RS, clamp((mk - .5) * 2, 0, 1));
-    if (showLabels) (isLive(p) ? place : placeNC)(lab(p.id, `<b>${esc(p.name)}</b>${isLive(p) ? (readonly ? 'en direct' : '● en écoute') : ''}`, isLive(p) ? 'live' : ''), pr.x, pr.y + r * Math.max(1.15, b.reach * b.ringS + .2) + 6 * RS, clamp((r / RS - 3) / 6, 0, 1) * starIgnite * (.55 + .45 * (p._a ?? 0)));
+    if (showLabels) {
+      const liveLabel=isLive(p);
+      b._pdLabel=lab(p.id,`<b>${esc(p.name)}</b>${liveLabel?(readonly?'en direct':'● en écoute'):''}`,'pd-system-label'+(liveLabel?' live':''));
+      b._pdLabelY=pr.y+r*Math.max(1.15,b.reach||1)+10*RS;
+      b._pdLabelOp=clamp((r/RS-3)/6,0,1)*starIgnite*(.55+.45*(p._a??0));
+    }
     if (p.id === focus && sheetKind === 'scan'){ const e = $('#ret'), s = r * b.reach * 1.15 / RS; e.style.width = e.style.height = (s * 2) + 'px'; e.style.transform = `translate(${pr.x / RS - s}px,${pr.y / RS - s}px)`; }
     const occ = [];
     for (let m = 0; m < (mk > .05 ? 0 : p.moons); m++){
@@ -7378,6 +7394,27 @@ function renderSystem(dt, flyIn){ { const kT = 1 + Math.max(0, starR(VIEW) - .55
         const Ra = bodyR(o), off = Math.hypot(d[0] - u[0] * tt, d[1] - u[1] * tt, d[2] - u[2] * tt); if (off > Ra + R * 1.3) return; const v = toView(d); occ.push(v[0] / R, v[1] / R, v[2] / R, Ra / R); }); }
     b.occ = occ; b.occN = occ.length / 4;
   });
+  const labelW=Math.min(120*RS,Math.max(1,W-16*RS)),labelH=32*RS,gap=8*RS;
+  for(const b of bodies){
+    if(!b._pdLabel)continue;
+    const x=clamp(b.x,labelW/2+gap,W-labelW/2-gap);
+    let y=b._pdLabelY;
+    for(let pass=0;pass<sys.planets.length+placed.length+2;pass++){
+      const previousY=y;
+      for(const other of bodies){
+        if(other===b||!other.pd9)continue;
+        const radius=other.r*Math.max(1,other.reach||1);
+        if(Math.abs(x-other.x)<labelW/2+radius+gap&&y<other.y+radius+gap&&y+labelH>other.y-radius-gap)y=other.y+radius+gap;
+      }
+      for(const other of placed){
+        if(Math.abs(x-other[0])<(labelW+other[2])/2&&y<other[1]+labelH&&y+labelH>other[1])y=other[1]+labelH+gap;
+      }
+      if(y===previousY)break;
+    }
+    const opacity=y>=0&&y+labelH<=H-gap?b._pdLabelOp:0;
+    place(b._pdLabel,x,y,opacity);
+    if(opacity>.05)placed.push([x,y,labelW]);
+  }
   hlTick(dt);
   labsEnd();
   if (moonOrbits.length){ gl.useProgram(LN.p); gl.bindVertexArray(circ); gl.uniform2f(LN.u.uArc, 0, 0); gl.uniform1f(LN.u.uDash, 0);
@@ -7542,7 +7579,14 @@ function selectTerr(i, scroll){
   const p = curP ? curP.p : null; if (!p) return; if (selT !== i) PDA.nav('zone', {i}); selT = i; const t = p.terr[i]; if (!t) return;
   const s = seedDir(t), u = rz(p.tilt, pdU(p, [-CF[0], -CF[1], -CF[2]])); angT = wrapA(Math.atan2(s[0], s[2]) - Math.atan2(u[0], u[2]), p._ang || 0);
   document.querySelectorAll('.mc').forEach(c => c.classList.toggle('sel', +c.dataset.i === i));
-  if (scroll){ const c = document.querySelector(`.mc[data-i="${i}"]`); if (c) c.scrollIntoView({behavior: 'smooth', inline: 'center', block: 'nearest'}); }
+  if (scroll) {
+    const c = rail.querySelector(`.mc[data-i="${i}"]`);
+    if (c) {
+      const pad = parseFloat(getComputedStyle(rail).paddingLeft) || 16;
+      const left = rail.scrollLeft+c.getBoundingClientRect().left-rail.getBoundingClientRect().left-pad;
+      rail.scrollTo({left:clamp(left,0,Math.max(0,rail.scrollWidth-rail.clientWidth)),behavior:'smooth'});
+    }
+  }
 }
 function liberation(t, p){ if (!t.tracks.length) return 0; if (readonly) return (t.lib || 0); let h = 0; t.tracks.forEach(id => { if ((META[id] && META[id].heard) || 0) h++; }); return h / t.tracks.length; }
 function planetLiberation(p){ let a = 0, n = 0; p.terr.forEach(t => { a += liberation(t, p) * t.tracks.length; n += t.tracks.length; }); return n ? a / n : 0; }
@@ -8185,10 +8229,10 @@ function renderRail(){
     const chosen = PATHS.map((P, k) => pa[k] >= 0 ? P.names(GROUP(p.type))[pa[k]] : null).filter(Boolean);
     evo = `<div class="mc glass"><div class="k">Évolution · ère ${EI.e + 1}/7</div><h4>${esc(eraName(p))}</h4><div class="meta"><span>${EI.e < 6 ? `${EI.need} → ${ERAS[GROUP(p.type)][EI.e + 1].toLowerCase()}` : 'Apogée'}</span></div>
       <div class="lib"><i style="width:${(EI.pc * 100).toFixed(1)}%;background:var(--blue)"></i></div>
-      <div class="cnt">${[1, 2, 3, 4].map((t, i) => `<span><b>${EI.n[t]}</b>${esc(EI.names[i])}</span>`).join('')}</div><div class="meta" style="font-size:11px;opacity:.75"><span>${esc(EI.rule)}</span></div>
+      <div class="cnt">${[1,2,3,4].filter(t=>EI.n[t]>0).map(t=>`<span><b>${EI.n[t]}</b>${esc(EI.names[t-1])}</span>`).join('')}</div>
       ${pend >= 0 ? `<div class="k" style="color:var(--ink)">Choisis : ${PATHS[pend].title.toLowerCase()}</div><div class="acts" style="flex-wrap:wrap">${PATHS[pend].names(GROUP(p.type)).map((o, j) => `<button class="btn sm${j ? '' : ' pri'}" data-a="path" data-k="${pend}" data-j="${j}">${esc(o)}</button>`).join('')}</div>`
         : `<div class="meta"><span>${chosen.length ? esc(chosen.join(' · ')) : 'Évolue avec ses zones'}</span></div>`}</div>` +
-      (cqz.length ? `<div class="mc glass"><div class="k">Zones · ${cqz.length}</div>${cqz.slice(0, 7).map(x => `<div class="zl"><i style="background:${trackCss(x)}"></i><b>${esc(x.title || '')}</b><span>${regName(p, x)}</span></div>`).join('')}${cqz.length > 7 ? `<div class="meta"><span>+ ${cqz.length - 7} ${cqz.length - 7 > 1 ? 'autres zones' : 'autre zone'}</span></div>` : ''}<div class="meta"><span>${esc(cqz[0].title || '')} : ${regNext(p, cqz[0]) || 'apogée'}</span></div></div>` : ''); }
+      (cqz.length ? `<div class="mc glass"><div class="k">Zones · ${cqz.length}</div>${(()=>{const groups=new Map();for(const x of cqz.slice(0,7)){const name=regName(p,x);if(!groups.has(name))groups.set(name,[]);groups.get(name).push(x);}return Array.from(groups,([name,items])=>`<div class="zl"><i style="background:${trackCss(items[0])}"></i><b>${items.map(x=>esc(x.title||'')).join(' · ')}</b><span>${esc(name)}</span></div>`).join('');})()}${cqz.length > 7 ? `<div class="meta"><span>+ ${cqz.length - 7} ${cqz.length - 7 > 1 ? 'autres zones' : 'autre zone'}</span></div>` : ''}<div class="meta"><span>${esc(cqz[0].title || '')} : ${regNext(p, cqz[0]) || 'apogée'}</span></div></div>` : ''); }
   rail.innerHTML = lead + empty + evo + cards;
   rail.querySelectorAll('[data-imp]').forEach(inp => inp.onchange = e => importFiles(e.target.files, p).then(() => { renderRail(); updUI(); }));
   rail.onclick = e => { const card = e.target.closest('.mc'); if (!card) return; const i = card.dataset.i !== undefined ? +card.dataset.i : -1; const a = e.target.closest('[data-a]'); const act = a && a.dataset.a;
