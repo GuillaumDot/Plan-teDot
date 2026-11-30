@@ -281,3 +281,10 @@ Le diff à deux extrémités de la branche recovery-pbr (239e46c) touche 13 fich
 Vague 0 : gemini-cosmic-manifest.mjs, full-potential.mjs, focused-host.mjs, app-adapter.mjs, index.html, tests/gemini-cosmic.test.mjs. Sélection de session par URL, budget unique et enveloppe réutilisée. Source réelle : uAudA.xyz = basses/médiums/aigus ; uAudB = kick/phases/plafond. Aucun analyseur.
 
 Aperçu cosmique iPhone : M31 figure dans le registre. Le test RAF utilise les sept appels de la référence publique ae35c67.
+
+## 30/11/2026 — LOT 3, livraison partielle isolée
+- Branche dev/gemini-cosmic-ecosystems. Lots 1 et 2 : 9 fichiers publiés, non raccordés.
+- LOT 3 : modules et chunks #70–#74 publiés; #75/#76 anticipés du LOT 4 sur demande. Dernier shader 2700bef8.
+- GLSL ES 3.00 : fonctions sans sampler ni FBO ni nouvel uniforme; couleurs linéaires; garde gazeuse sur reliefs solides. Aucun changement full-potential.mjs ou planet-fragment.glsl.
+- Restent #25–#53 et #69 à auditer/compléter. Les chunks sont des prototypes analytiques, pas une validation AAA. #70 SDF complet, #72 piliers, #74 styles culturels et microformes distinctes, #75 monuments détaillés à compléter. Harmoniser IDs, flags et échelles CPU/GLSL (#75 notamment), interfaces et budget unique 96 floats avant câblage LOT 5. Aucun test compilation GLSL, Safari, GC ou performance réalisé.
+- Main, audio et Supabase non modifiés. Ne pas activer ni fusionner avant tests et validation iPhone.
