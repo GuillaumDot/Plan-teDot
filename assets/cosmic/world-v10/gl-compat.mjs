@@ -9,6 +9,8 @@ export function shaderSource(source,stage,webgl2){
   if(!precision.test(code))throw Error('Fragment precision required');
   code=code.replace(precision,m=>m+'\nout vec4 pdFragment;');
  }
+ const tokens=code.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'');
+ if(/\b(?:attribute|varying|texture2D|textureCube|gl_FragColor)\b/.test(tokens))throw Error('Residual GLSL ES 1.00 token');
  return '#version 300 es\n'+code;
 }
 // VAO isolates index/attribute state. Host retains framebuffer, viewport,
