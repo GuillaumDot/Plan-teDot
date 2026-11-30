@@ -197,7 +197,7 @@ import {createDirectorsCutArbiter,beginDirectorsCutFrame,submitDirectorsCutCandi
 const COSMIC_RUNTIME=Object.freeze([Object.freeze([67,c67,u67,w67,8]),Object.freeze([69,c69,u69,w69,12]),Object.freeze([70,c70,u70,w70,8]),Object.freeze([74,c74,u74,w74,12]),Object.freeze([71,c71,u71,w71,12]),Object.freeze([72,c72,u72,w72,16]),Object.freeze([73,c73,u73,w73,12]),Object.freeze([77,c77,u77,w77,12]),Object.freeze([68,c68,u68,w68,24]),Object.freeze([66,c66,u66,w66,288]),Object.freeze([75,c75,u75,w75,8]),Object.freeze([76,c76,u76,w76,12]),Object.freeze([61,c61,u61,w61,12]),Object.freeze([62,c62,u62,w62,16]),Object.freeze([63,c63,u63,w63,48]),Object.freeze([54,c54,u54,w54,8]),Object.freeze([55,c55,u55,w55,6]),Object.freeze([56,c56,u56,w56,12]),Object.freeze([65,c65,u65,w65,4])]);
 // Provisional compact layout: header 0..15 owned by #64; selected summaries only.
 // Full CPU descriptors remain available separately. No GPU upload here.
-const COSMIC_PACK_LAYOUT=Object.freeze([[54,16,8],[55,24,6],[56,32,12],[69,44,12],[73,56,12],[77,68,12],[62,80,16]].map(Object.freeze));
+const COSMIC_PACK_LAYOUT=Object.freeze([[54,16,8],[55,24,6],[56,32,12],[69,44,12],[73,56,12],].map(Object.freeze));
 export function createCosmicRuntime(flags=COSMIC_DEFAULT_FLAGS,seed=1,tier=2){
  const states=[],outputs=[],inputs=[];
  for(const m of COSMIC_RUNTIME){states[m[0]]=m[1](seed);outputs[m[0]]=new Float32Array(m[4]);inputs[m[0]]={enabled:false,isPageHidden:false,isGasGiant:false,effectiveTierIndex:tier};}
@@ -231,6 +231,7 @@ export function updateInPlace(s,rawDt,input){
  }
  const p=writeDirectorsCutPack(a,input.audio,s.governor.effectiveTierIndex);
  for(let i=0;i<COSMIC_PACK_LAYOUT.length;i++){const m=COSMIC_PACK_LAYOUT[i],out=s.outputs[m[0]];for(let j=0;j<m[2];j++)p[m[1]+j]=out[j];}
+ writeCompactGpu(s,p,gas);
  return s;
 }
 export function cosmicContextLost(s){notifyContextLost(s.governor);s.uCosmicPack.fill(0);}
@@ -314,4 +315,17 @@ function initializeSixSockets(s,p,gas,c,d){
  if(z)for(let k=0;k<6;k++)s.zoneTable[j+k]=z[j+k];
  }
  return s.socketCount>0;
+}
+
+function pack2(a,b){return Math.floor(Math.max(0,Math.min(1,a))*255)+Math.max(0,Math.min(1,b))*.996;}
+function writeCompactGpu(s,p,gas){
+ const m=s.outputs[77],b=s.outputs[62];
+ p[68]=m[0];p[69]=pack2(m[1],m[2]);p[70]=m[3];p[71]=pack2(m[4],m[5]);p[72]=pack2(m[6],m[7]);p[73]=pack2(m[8],m[9]);p[74]=m[10];p[75]=m[11];
+ p[76]=b[0];p[77]=b[1];p[78]=b[3];p[79]=pack2(b[4],b[5]);p[80]=pack2(b[6],b[7]);p[81]=pack2(b[8],b[9]);p[82]=b[10];p[83]=b[11];p[84]=pack2(b[12],b[13]);p[85]=b[14];p[86]=b[2];p[87]=b[15];
+ if(gas||!s.socketCount)return;
+ for(let i=0;i<6;i++){const a=s.sockets[i];if(!a.valid||!a.originValid)continue;
+ const x=a.origin[0],z=a.origin[1],y2=1-x*x-z*z;if(y2<=0)continue;
+ p[88]=x;p[89]=Math.sqrt(y2);p[90]=z;p[91]=s.outputs[75][1]||1;
+ p[92]=a.pack[8];p[93]=a.pack[9];p[94]=Math.floor(s.outputs[76][7])*8+s.socketCount;p[95]=Math.min(a.pack[2],a.pack[3])*.5;break;
+ }
 }
