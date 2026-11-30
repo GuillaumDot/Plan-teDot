@@ -60,6 +60,50 @@ vec3 microRelief(vec3 n,vec3 base,vec2 tile,float strength){
  float y=microHeight(normalize(n+b*e),tile)-h;
  return normalize(base-clamp(strength,0.,1.)*(t*clamp(x*3.,-.22,.22)+b*clamp(y*3.,-.22,.22)));
 }
+
+#ifdef PD_COSMIC_PACK_V1
+// Opt-in ES 3.00 chunk. Host must define macro only after linking the pack.
+uniform vec4 uCosmicPack[24];
+struct PdSharedSurfaceFrame { vec3 direction; vec3 normal; float gas; float light; float viewCos; };
+PdSharedSurfaceFrame pdBuildSharedSurfaceFrame(vec3 n,vec3 normal,vec3 l,vec3 v){
+ return PdSharedSurfaceFrame(n,normal,uFamily==5?1.0:0.0,max(dot(normal,l),0.0),max(dot(normal,v),0.0));
+}
+vec3 pdCosmicTerrain(PdSharedSurfaceFrame f,vec3 color){
+ vec4 surface=uCosmicPack[14]; // #73: linear RGB, solid flag
+ float w=clamp(surface.w,0.0,1.0);
+ if(f.gas<0.5 && w>0.01) color=mix(color,max(surface.rgb,vec3(0.0))*(0.08+0.92*f.light),w*0.25);
+ return color;
+}
+vec3 pdCosmicLiquid(PdSharedSurfaceFrame f,vec3 color,float liquidMask){
+ vec4 matter=uCosmicPack[17],optics=uCosmicPack[18];
+ float w=liquidMask*float(abs(matter.x-2.0)<0.1);
+ if(f.gas<0.5 && w>0.01){
+  // #77 CPU transmission already contains Beer-Lambert and Fresnel.
+  vec3 transmission=clamp(optics.rgb,0.0,1.0);
+  float fresnel=clamp(optics.w+(1.0-optics.w)*pow(1.0-f.viewCos,5.0),0.0,1.0);
+  color=mix(color,color*transmission+vec3(0.08,0.13,0.18)*fresnel,w);
+ }
+ return color;
+}
+// Opaque coverage must be supplied by a spatially anchored solid mask.
+// No global material flag may paint a whole planet as a building.
+vec3 pdCosmicOpaque(PdSharedSurfaceFrame f,vec3 color,vec3 solidColor,float anchoredCoverage){
+ float w=anchoredCoverage;
+ if(f.gas<0.5 && w>0.01)color=solidColor;
+ return color;
+}
+vec3 pdCosmicGas(PdSharedSurfaceFrame f,vec3 color){
+ vec4 cloud=uCosmicPack[8]; // #56 layer 0: phase, drift, density, mode
+ float w=clamp(cloud.z,0.0,1.0);
+ if(w>0.01 && cloud.w>0.5){
+  float band=0.5+0.5*sin(f.direction.y*24.0+cloud.x+cloud.y);
+  float density=w*smoothstep(0.25,0.85,band)*0.22;
+  color=mix(color,vec3(0.72,0.76,0.8)*(0.08+0.92*f.light),density);
+ }
+ return color;
+}
+#endif
+
 void main(){
  vec3 n=normalize(vDirection),l=normalize(uLight),v=normalize(uEye-n);
  float bass=uAudA.x,mid=uAudA.y,level=uAudA.w,kick=uAudB.x,cap=uAudB.w;
@@ -165,6 +209,14 @@ void main(){
  }
  #endif
  vec3 color=shadeWorld(m,normal,l,v,visibility,clamp(uSunColor,vec3(0.),vec3(2.))*uSunIntensity, dot(n,l));
+ #ifdef PD_COSMIC_PACK_V1
+ PdSharedSurfaceFrame sf=pdBuildSharedSurfaceFrame(n,normal,l,v);
+ color=pdCosmicTerrain(sf,color);
+ color=pdCosmicLiquid(sf,color,(uFamily==0||uFamily==1)?terrain.g*(1.0-terrain.b):0.0);
+ // #72 spatial mask not yet packed: fail closed, no phantom solids.
+ color=pdCosmicOpaque(sf,color,color,0.0);
+ color=pdCosmicGas(sf,color);
+ #endif
  if(uFamily==0||uFamily==1){
  float a=uTime*(.015+.008*cos(n.y*6.));
  vec3 q=rotateAtmosphere(n,a);
