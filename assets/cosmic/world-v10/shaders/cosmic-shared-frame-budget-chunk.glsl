@@ -1,6 +1,6 @@
 // #64 — repère partagé, saut conditionnel des couches et compression soft-knee OLED.
 // uCosmicPack[0] = repère pixel, [1] = audio, [2] = poids par canal, [3] = gagnant.
-uniform vec4 uCosmicPack[24];
+uniform highp vec4 uCosmicPack[24];
 #define PD_SKIP_WEIGHT 0.01
 #define PD_OLED_KNEE 0.72
 float pdForegroundWeight() {
