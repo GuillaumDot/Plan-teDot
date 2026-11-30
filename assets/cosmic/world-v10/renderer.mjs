@@ -100,6 +100,9 @@ export async function createPlanetRenderer(gl,session=null,packRequested=false){
  cosmic?.bind(u,planet,tier,neutral,fp);
  if(p.packEnabled)p.uploadCosmicPack(fp?.cosmicRuntime?.uCosmicPack,typeof document!=='undefined'&&document.hidden);
  gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
+ const focal=fp?.cosmicRuntime?.outputs?.[75];const focalScale=planet.type!=='gas'&&focal?.[7]===1&&Number.isFinite(focal[1])?focal[1]:1;
+ // Scale descriptor available to experimental geometry only; historical meshes unchanged.
+ if(fp)fp.cosmicFocalScale=focalScale;
  const geometry=lod>=2;   // V10fp : sous 256 px à l'écran, les villes ne sont que des lumières dans la carte
  const reveal=fp?.reveal==null?1:fp.reveal,shown=geometry&&reveal>0;
  if(shown&&tier>=1&&planet.cityMesh&&cityProgram)cityProgram.draw(planet.cityMesh,mvp,light,growth*reveal);
