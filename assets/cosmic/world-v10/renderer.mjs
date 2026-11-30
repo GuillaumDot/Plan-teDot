@@ -20,6 +20,7 @@ const families=Object.keys(ARCHETYPES);
 const tints=[[.18,.45,1],[.12,.65,1],[.45,.38,.3],[1,.25,.08],[.4,.7,1],[.9,.65,.4],[.5,.3,1]];
 // Dedicated context or caller-managed GL state. No animation loop is created.
 export async function createPlanetRenderer(gl,session=null,packRequested=false){
+ let lastPackFrame=-1,lastPackRuntime=null;
  if(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<4)throw new Error('Four fragment samplers required');
  const cosmic=createCosmicPlanet(gl,session);
  let p;try{p=await loadPlanetProgramGuarded(gl,cosmic,packRequested||session?.flags?.cosmicDirectorsCutV1===true);}catch(e){cosmic?.dispose();throw e;}
@@ -98,7 +99,7 @@ export async function createPlanetRenderer(gl,session=null,packRequested=false){
  const au=fp?.aud?.u??(fallbackAudio[3]=planet.audioEnergy,fallbackAudio[5]=(Number.isFinite(time)?time:0)%WAVE_PERIOD,fallbackAudio[6]=(Number.isFinite(time)?time:0)%STORM_PERIOD,fallbackAudio[7]=1,fallbackAudio);
  gl.uniform4f(u.uAudA,au[0],au[1],au[2],au[3]);gl.uniform4f(u.uAudB,au[4],au[5],au[6],au[7]);
  cosmic?.bind(u,planet,tier,neutral,fp);
- if(p.packEnabled)p.uploadCosmicPack(fp?.cosmicRuntime?.uCosmicPack,typeof document!=='undefined'&&document.hidden);
+ if(p.packEnabled){const rt=fp?.cosmicRuntime,frame=fp?.globalFrameTime??time;if(lastPackFrame!==frame||lastPackRuntime!==rt){if(p.uploadCosmicPack(rt?.uCosmicPack,typeof document!=='undefined'&&document.hidden)){lastPackFrame=frame;lastPackRuntime=rt;}}}
  gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
  const focal=fp?.cosmicRuntime?.outputs?.[75];const focalScale=planet.type!=='gas'&&focal?.[7]===1&&Number.isFinite(focal[1])?focal[1]:1;
  // Scale descriptor available to experimental geometry only; historical meshes unchanged.
