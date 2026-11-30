@@ -5313,7 +5313,8 @@ setInterval(() => { if (PD93Z.on || performance.now() - PD93Z.t < 4200) return; 
 function fade(dt){ const f = $('#flash'); const fo = parseFloat(f.style.opacity || 0); if (fo > 0) f.style.opacity = Math.max(0, fo - dt * 1.6); }
 function frame(now, once){
   if (!running && !once) return;
-  if (!once){ const iv = 1000 / pdCap(); if (now - lastDraw < iv - 3){ pdQueueFrame(); return; } lastDraw = now - lastDraw < iv * 1.5 ? lastDraw + iv : now; } else lastDraw = now; PD_REC_BODIES.length=0; SHOT_PT = null; ambTick(Math.min(.05, (now - last) / 1000));
+  if (!once && document.hidden) return;
+  if (!once){ const iv = 1000 / pdCap(); if (now - lastDraw < iv - 3){ pdQueueFrame(); return; } lastDraw = now - lastDraw < iv * 1.5 ? lastDraw + iv : now; } else lastDraw = now; if (!once && pdResumeZero){ last = now; pdResumeZero = false; } PD_REC_BODIES.length=0; SHOT_PT = null; ambTick(Math.min(.05, (now - last) / 1000));
   const rawDt = Math.min(.25, (now - last) / 1000); const dt = Math.min(.05, rawDt); last = now; time = now / 1000 - T0;
   FDT = rawDt; perf(dt); readAudio(dt); scLevels();
   if(cosmic && (mode!=='planet'||!PD10Host||!PD10_ENABLED||curP?.p?.type===2)){if(!PD10_INIT)pd10ExtraInit();const k=au.paused||PD10_RED||PD10_REACT==='off'?0:PDMS.k*(PD10_REACT==='soft'?.5:1);cosmic.updateAudioEnvelopeInPlace(cosmic.envelope,bassLvl*k,SPB[1]*k,SPB[3]*k,dt);} pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
@@ -5348,11 +5349,11 @@ function frame(now, once){
 }
 let FERR = 0;
 // One pending render callback, including startup and visibility transitions.
-let pdFrameRequest = null, pdContextLost = false;
+let pdFrameRequest = null, pdContextLost = false, pdResumeZero = false;
 function pdQueueFrame(){ if (!running || document.hidden || pdContextLost || pdFrameRequest !== null) return; pdFrameRequest = requestAnimationFrame(t => { pdFrameRequest = null; if (running && !document.hidden && !pdContextLost) frameSafe(t); }); }
 function pdStopFrame(){ running = false; if (pdFrameRequest !== null){ cancelAnimationFrame(pdFrameRequest); pdFrameRequest = null; } }
 function frameSafe(t){ try { frame(t); FERR = 0; } catch(e){ FERR++; GB.n = 0; GB.busy = false; console.error('[PlanèteDot] image ignorée', e); if (FERR < 30) pdQueueFrame(); else { pdFailure('Rendu 3D interrompu', e); pdLite('render', e); } } }
-document.addEventListener('visibilitychange', () => { if (SND.ab && actx) SND.ab.gain.setTargetAtTime(document.hidden ? 0 : 1, actx.currentTime, .1); if (document.hidden) pdStopFrame(); else if (!running && !pdContextLost){ running = true; last = performance.now(); lastDraw = 0; perfAcc = perfN = perfT = 0; if (pdResizePending) resize(); pdQueueFrame(); } });
+document.addEventListener('visibilitychange', () => { if (SND.ab && actx) SND.ab.gain.setTargetAtTime(document.hidden ? 0 : 1, actx.currentTime, .1); if (document.hidden) pdStopFrame(); else if (!running && !pdContextLost){ running = true; pdResumeZero = true; last = performance.now(); lastDraw = 0; perfAcc = perfN = perfT = 0; if (pdResizePending) resize(); pdQueueFrame(); } });
 function arrive(){ setTimeout(() => document.body.classList.remove('pdT'), 380);
   warpT = -1; const isNew = !SYS.name || !SYS.user; if (isNew){ starIgnite = 0; sndInit(); } if (hudEl) hudEl.style.opacity = 0;
   enterSystem(SYS, false); $('#hint').classList.add('hide');
