@@ -149,8 +149,9 @@ export function pbrPreset(legacyType){return Object.hasOwn(PBR_PRESETS,legacyTyp
 
 // LOT 5 preparation — configuration only, no leaf imports or render hooks.
 // Resolve once at startup or on explicit profile change, never in RAF.
-export const COSMIC_MODULE_FLAGS=Object.freeze([[54,2,"cosmicRareEventsV1"],[55,2,"cosmicAnalyticLodV1"],[56,2,"cosmicAnalyticCloudsV1"],[57,1,"cosmicIosGovernorV1"],[58,1,"cosmicLegacyTextureBridgeV1"],[59,5,"cosmicPlayableSocialV1"],[60,5,"cosmicGalacticCultureV1"],[61,4,"cosmicSovereignsV1"],[62,4,"cosmicTotalWarV1"],[63,4,"cosmicNemesisFiefV1"],[64,1,"cosmicDirectorsCutV1"],[65,5,"cosmicCinematicCameraV1"],[66,4,"cosmicLivingMiniaturesV1"],[67,4,"cosmicAutonomousLifeV1"],[68,4,"cosmicProductionV1"],[69,3,"cosmicBiomeEcotonesV1"],[70,3,"cosmic3dReliefModelsV1"],[71,3,"cosmicTerrainCoherenceSnapV1"],[72,3,"cosmicSolidSocketAnchorsV1"],[73,3,"cosmicCoherentNaturalGenV1"],[74,3,"cosmicPolymorphicBiomeModelsV1"],[75,4,"cosmicMonumentalScaleV1"],[76,4,"cosmicEvolutionCompositionsV1"],[77,2,"cosmicOpaqueMaterialLockV1"]].map(Object.freeze));
-const COSMIC_ALIASES=Object.freeze({69:'cosmicBiomeEcotoneV1',70:'cosmicRelief3dV1',71:'cosmicTerrainSnapV1',72:'cosmicSocketAnchorV1',73:'cosmicNaturalSurfaceV1',74:'cosmicBiomeModelsV1',75:'cosmicMonumentalScaleV1',76:'cosmicEvolutionCompositionsV1'});
+import {COSMIC_MODULE_FLAGS} from './ios-fluidity-governor.mjs';
+export {COSMIC_MODULE_FLAGS};
+const COSMIC_ALIASES=Object.freeze({67:'cosmicAutonomousLifeV1',68:'cosmicProductionV1',77:'cosmicOpaqueMaterialLockV1',69:'cosmicBiomeEcotoneV1',70:'cosmicRelief3dV1',71:'cosmicTerrainSnapV1',72:'cosmicSocketAnchorV1',73:'cosmicNaturalSurfaceV1',74:'cosmicBiomeModelsV1',75:'cosmicMonumentalScaleV1',76:'cosmicEvolutionCompositionsV1'});
 export function cosmicProfileFlags(search=''){
  const q=new URLSearchParams(search||'');
  const profile=q.get('cosmicProfile');
@@ -194,13 +195,16 @@ import {createEvolutionCompositionDirector as c76,updateInPlace as u76,writeEvol
 import {createMaterialOpacityAnchoring as c77,updateInPlace as u77,writeMaterialOpacityInto as w77} from './material-opacity-anchoring.mjs';
 import {createFluidityGovernor,updateFluidityGovernor,notifyContextLost,notifyContextRestored} from './ios-fluidity-governor.mjs';
 import {createDirectorsCutArbiter,beginDirectorsCutFrame,submitDirectorsCutCandidate,writeDirectorsCutPack} from './cosmic-directors-cut-arbiter.mjs';
-const COSMIC_RUNTIME=Object.freeze([Object.freeze([67,c67,u67,w67,8]),Object.freeze([69,c69,u69,w69,12]),Object.freeze([70,c70,u70,w70,8]),Object.freeze([74,c74,u74,w74,12]),Object.freeze([71,c71,u71,w71,12]),Object.freeze([72,c72,u72,w72,16]),Object.freeze([73,c73,u73,w73,12]),Object.freeze([77,c77,u77,w77,12]),Object.freeze([68,c68,u68,w68,24]),Object.freeze([66,c66,u66,w66,288]),Object.freeze([75,c75,u75,w75,8]),Object.freeze([76,c76,u76,w76,12]),Object.freeze([61,c61,u61,w61,12]),Object.freeze([62,c62,u62,w62,16]),Object.freeze([63,c63,u63,w63,48]),Object.freeze([54,c54,u54,w54,8]),Object.freeze([55,c55,u55,w55,6]),Object.freeze([56,c56,u56,w56,12]),Object.freeze([65,c65,u65,w65,4])]);
+import {createLegacyTextureBridge as c58,updateInPlace as u58,writeLegacyTextureInto as w58} from './legacy-planet-texture-bridge.mjs';
+import {createPlayableSocialComms as c59,updateInPlace as u59,writePlayableSocialInto as w59} from './playable-social-comms.mjs';
+import {createGalacticSocialCulture as c60,updateInPlace as u60,writeGalacticCultureInto as w60} from './galactic-social-culture.mjs';
+const COSMIC_RUNTIME=Object.freeze([Object.freeze([58,c58,u58,w58,8]),Object.freeze([67,c67,u67,w67,8]),Object.freeze([69,c69,u69,w69,12]),Object.freeze([70,c70,u70,w70,8]),Object.freeze([74,c74,u74,w74,12]),Object.freeze([71,c71,u71,w71,12]),Object.freeze([72,c72,u72,w72,16]),Object.freeze([73,c73,u73,w73,12]),Object.freeze([77,c77,u77,w77,12]),Object.freeze([68,c68,u68,w68,24]),Object.freeze([66,c66,u66,w66,288]),Object.freeze([75,c75,u75,w75,8]),Object.freeze([76,c76,u76,w76,12]),Object.freeze([61,c61,u61,w61,12]),Object.freeze([62,c62,u62,w62,16]),Object.freeze([63,c63,u63,w63,48]),Object.freeze([54,c54,u54,w54,8]),Object.freeze([55,c55,u55,w55,6]),Object.freeze([56,c56,u56,w56,12]),Object.freeze([59,c59,u59,w59,16]),Object.freeze([60,c60,u60,w60,40]),Object.freeze([65,c65,u65,w65,4])]);
 // Provisional compact layout: header 0..15 owned by #64; selected summaries only.
 // Full CPU descriptors remain available separately. No GPU upload here.
 const COSMIC_PACK_LAYOUT=Object.freeze([[54,16,8],[55,24,6],[56,32,12],[69,44,12],[73,56,12],].map(Object.freeze));
 export function createCosmicRuntime(flags=COSMIC_DEFAULT_FLAGS,seed=1,tier=2){
  const states=[],outputs=[],inputs=[];
- for(const m of COSMIC_RUNTIME){states[m[0]]=m[1](seed);outputs[m[0]]=new Float32Array(m[4]);inputs[m[0]]={enabled:false,isPageHidden:false,isGasGiant:false,effectiveTierIndex:tier};}
+ for(const m of COSMIC_RUNTIME){states[m[0]]=m[0]===58?m[1]({seed}):m[1](seed);outputs[m[0]]=new Float32Array(m[4]);inputs[m[0]]={enabled:false,isPageHidden:false,isGasGiant:false,effectiveTierIndex:tier};}
  const arbiter=createDirectorsCutArbiter();
  return {flags,states,outputs,inputs,arbiter,uCosmicPack:arbiter.pack,governor:createFluidityGovernor(tier),safeMode:false,hidden:false,productionRoutes:new Float32Array(240),routeOwners:new Int8Array(24).fill(-1),activeCounts:new Uint8Array(6),dispatch:new Float32Array(4),sockets:Array.from({length:6},()=>c72()),snaps:Array.from({length:6},()=>c71()),zoneTable:new Float32Array(36),socketCount:0};
 }
@@ -218,6 +222,7 @@ export function updateInPlace(s,rawDt,input){
   const m=COSMIC_RUNTIME[i],id=m[0],v=s.inputs[id],out=s.outputs[id];
   v.enabled=cosmicModuleEnabled(s.flags,id,false,gas);if(id===71)v.enabled=v.enabled&&s.outputs[70][5]===1&&s.outputs[74][8]===1;if(id===72)v.enabled=v.enabled&&s.outputs[71][0]===1;if(id===75||id===68||(id===66&&!gas))v.enabled=v.enabled&&s.socketCount>0;v.isPageHidden=blocked;v.isGasGiant=gas;v.effectiveTierIndex=s.governor.effectiveTierIndex;
   if(id===68&&!blocked&&!gas&&v.enabled&&s.inputs[66].enabled)advanceProductionRoutes(s,dt);
+  if(id===59)v.battlePack=s.outputs[62];
   if(v.enabled)m[2](s.states[id],dt,v);
   if(id===68&&!blocked&&!gas&&v.enabled)dispatchProductionRoutes(s);
   out.fill(0);if(v.enabled&&!blocked)m[3](out,s.states[id]);
