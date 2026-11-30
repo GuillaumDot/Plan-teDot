@@ -150,21 +150,12 @@ export function pbrPreset(legacyType){return Object.hasOwn(PBR_PRESETS,legacyTyp
 
 // LOT 5 preparation — configuration only, no leaf imports or render hooks.
 // Resolve once at startup or on explicit profile change, never in RAF.
-import {COSMIC_MODULE_FLAGS} from './ios-fluidity-governor.mjs';
+import {COSMIC_MODULE_FLAGS,readPdFlags} from './ios-fluidity-governor.mjs';
 export {COSMIC_MODULE_FLAGS};
 const COSMIC_ALIASES=Object.freeze({67:'cosmicAutonomousLifeV1',68:'cosmicProductionV1',77:'cosmicOpaqueMaterialLockV1',69:'cosmicBiomeEcotoneV1',70:'cosmicRelief3dV1',71:'cosmicTerrainSnapV1',72:'cosmicSocketAnchorV1',73:'cosmicNaturalSurfaceV1',74:'cosmicBiomeModelsV1',75:'cosmicMonumentalScaleV1',76:'cosmicEvolutionCompositionsV1'});
 export function cosmicProfileFlags(search=''){
- const q=new URLSearchParams(search||'');
- const profile=q.get('cosmicProfile');
- const lot=Number(q.get('cosmicLot'));
- const allowed=q.get('cosmicDev')==='1'&&(profile==='isolated'||profile==='cumulative')&&Number.isInteger(lot)&&lot>=1&&lot<=5;
- const flags=Object.create(null);
- for(const [id,group,key] of COSMIC_MODULE_FLAGS){
-  const selected=allowed&&(profile==='isolated'?group===lot:group<=lot);
-  const on=selected&&q.get(key)!=='0'&&q.get('cosmic'+id)!=='0';
-  flags[key]=on;
-  if(COSMIC_ALIASES[id])flags[COSMIC_ALIASES[id]]=on;
- }
+ const flags=Object.assign(Object.create(null),readPdFlags(search));
+ for(const [id,group,key] of COSMIC_MODULE_FLAGS)if(COSMIC_ALIASES[id])flags[COSMIC_ALIASES[id]]=flags[key];
  return Object.freeze(flags);
 }
 export const COSMIC_DEFAULT_FLAGS=cosmicProfileFlags();
