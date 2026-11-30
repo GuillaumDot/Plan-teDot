@@ -216,7 +216,7 @@ export function updateInPlace(s,rawDt,input){
  s.hidden=blocked;
  for(let i=0;i<COSMIC_RUNTIME.length;i++){
   const m=COSMIC_RUNTIME[i],id=m[0],v=s.inputs[id],out=s.outputs[id];
-  v.enabled=cosmicModuleEnabled(s.flags,id,false,gas);v.isPageHidden=blocked;v.isGasGiant=gas;v.effectiveTierIndex=s.governor.effectiveTierIndex;
+  v.enabled=cosmicModuleEnabled(s.flags,id,false,gas);if(id===71)v.enabled=v.enabled&&s.outputs[70][5]===1&&s.outputs[74][8]===1;if(id===72)v.enabled=v.enabled&&s.outputs[71][0]===1;if(id===75||id===68||(id===66&&!gas))v.enabled=v.enabled&&s.outputs[72][0]===1;v.isPageHidden=blocked;v.isGasGiant=gas;v.effectiveTierIndex=s.governor.effectiveTierIndex;
   if(v.enabled)m[2](s.states[id],dt,v);
   out.fill(0);if(v.enabled&&!blocked)m[3](out,s.states[id]);
  }
@@ -233,3 +233,41 @@ export function updateInPlace(s,rawDt,input){
 }
 export function cosmicContextLost(s){notifyContextLost(s.governor);s.uCosmicPack.fill(0);}
 export function cosmicContextRestored(s){notifyContextRestored(s.governor);s.hidden=true;}
+
+// Deterministic initialization: caller supplies authoritative terrain candidates,
+// footprint samples and six-zone table. No synthetic terrain fallback.
+export function initializeCosmicPlanet(s,planet){
+ if(!planet||planet.isPageHidden===true||s.safeMode||s.governor.contextLost)return false;
+ const gas=planet.isGasGiant===true||planet.familyKey==='gazeuse'||planet.familyIndex===5;
+ const seed=Number.isInteger(planet.seed)?planet.seed|0:1;
+ const tier=s.governor.effectiveTierIndex;
+ const ids=COSMIC_INIT_ORDER;
+ for(let i=0;i<ids.length;i++){
+  const id=ids[i],v=s.inputs[id];v.isGasGiant=gas;v.isPageHidden=false;v.effectiveTierIndex=tier;
+  v.enabled=cosmicModuleEnabled(s.flags,id,false,gas);s.outputs[id].fill(0);
+ }
+ const a=s.inputs[70],b=s.inputs[74],c=s.inputs[71],d=s.inputs[72],e=s.inputs[76],f=s.inputs[75],g=s.inputs[68],h=s.inputs[66];
+ s.states[70].seed=seed;s.states[74].seed=seed;
+ a.kind=gas?8:planet.reliefKind;a.radius=planet.reliefRadius;a.amplitude=planet.reliefAmplitude;a.terrainHeight=planet.terrainHeight;
+ b.kind=gas?10:planet.biomeKind;b.density=planet.biomeDensity;b.height=planet.biomeHeight;b.humidity=planet.humidity;b.temperature=planet.temperature;
+ u70(s.states[70],0,a);w70(s.outputs[70],s.states[70]);
+ u74(s.states[74],0,b);w74(s.outputs[74],s.states[74]);
+ c.candidates=planet.terrainCandidates;c.x=planet.x;c.z=planet.z;c.snapRadius=planet.snapRadius;c.preferredKind=planet.preferredKind;
+ c.enabled=c.enabled&&!gas&&s.outputs[70][5]===1&&s.outputs[74][8]===1;
+ u71(s.states[71],0,c);w71(s.outputs[71],s.states[71]);
+ const snap=s.outputs[71];
+ d.enabled=d.enabled&&!gas&&snap[0]===1;
+ d.terrainSamples=planet.footprintSamples;d.width=planet.width;d.length=planet.length;d.gateDirX=snap[8];d.gateDirZ=snap[9];
+ u72(s.states[72],0,d);w72(s.outputs[72],s.states[72]);
+ e.familyIndex=gas?5:planet.familyIndex;e.stage=planet.stage;
+ u76(s.states[76],0,e);w76(s.outputs[76],s.states[76]);
+ const anchored=!gas&&s.outputs[72][0]===1;
+ f.enabled=f.enabled&&anchored&&e.enabled;f.kind=planet.focalKind;f.stage=planet.stage;f.visibility=1;
+ u75(s.states[75],0,f);w75(s.outputs[75],s.states[75]);
+ g.enabled=g.enabled&&anchored;g.zones=anchored?planet.zones:null;g.activeCounts=planet.activeCounts;
+ u68(s.states[68],0,g);w68(s.outputs[68],s.states[68]);
+ h.enabled=h.enabled&&(gas||anchored);h.routes=h.enabled?planet.routes:null;
+ u66(s.states[66],0,h);w66(s.outputs[66],s.states[66]);
+ return anchored||gas;
+}
+const COSMIC_INIT_ORDER=Object.freeze([70,74,71,72,76,75,68,66]);
