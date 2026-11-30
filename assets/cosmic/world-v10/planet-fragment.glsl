@@ -70,7 +70,7 @@ PdSharedSurfaceFrame pdBuildSharedSurfaceFrame(vec3 n,vec3 normal,vec3 l,vec3 v,
  vec4 core=uCosmicPack[22],site=uCosmicPack[23];
  float w=site.w;
  if(gas<0.5 && w>0.01 && length(core.xyz)>0.9 && dot(n,normal)>0.96 && terrain.r>0.02 && ((uFamily!=0&&uFamily!=1)||terrain.g<0.01)){
- vec3 center=normalize(core.xyz);vec3 axis=normalize(cross(abs(center.y)>0.95?vec3(1.,0.,0.):vec3(0.,1.,0.),center));vec3 side=cross(center,axis);
+ vec3 center=normalize(core.xyz);vec3 axis=normalize(cross(abs(center.y)>0.95?vec3(1.,0.,0.):vec3(0.,1.,0.),center));vec3 side=cross(center,axis);vec3 gate=vec3(site.x,0.0,site.y);gate-=center*dot(gate,center);if(length(gate)>0.001){axis=normalize(gate);side=cross(center,axis);}
  int count=int(mod(site.z,8.0));
  for(int i=0;i<6;i++){if(i>=count)break;float a=6.2831853*float(i)/float(max(count,1));vec3 pos=i==0?center:normalize(center+0.12*(cos(a)*axis+sin(a)*side));float scale=i==0?clamp(core.w,0.56,2.35):0.56;float radius=w*scale;mask=max(mask,1.0-smoothstep(radius*0.85,radius,length(n-pos)));}
  }
@@ -83,8 +83,8 @@ vec3 pdCosmicTerrain(PdSharedSurfaceFrame f,vec3 color){
  return color;
 }
 vec3 pdCosmicLiquid(PdSharedSurfaceFrame f,vec3 color,float liquidMask){
- vec4 matter=uCosmicPack[17],packed=uCosmicPack[18];
- vec2 rg=pdUnpack2(matter.w),bf=pdUnpack2(packed.x);
+ highp vec4 matter=uCosmicPack[17],opticalPack=uCosmicPack[18];
+ vec2 rg=pdUnpack2(matter.w),bf=pdUnpack2(opticalPack.x);
  vec4 optics=vec4(rg,bf);
  float w=liquidMask*float(abs(matter.x-2.0)<0.1);
  if(f.gas<0.5 && w>0.01){
@@ -219,14 +219,15 @@ void main(){
  }
  #endif
 #ifdef PD_COSMIC_PACK_V1
+ PdSharedSurfaceFrame sf=pdBuildSharedSurfaceFrame(n,normal,l,v,terrain);
+ if(sf.solidMask>0.01){normal=normalize(mix(normal,n,sf.solidMask));m.roughness=mix(m.roughness,0.8,sf.solidMask);}
  if(pdForegroundWeight()>0.01)m.emission=pdSoftLimitOledEmissive(m.emission);
  #endif
  vec3 color=shadeWorld(m,normal,l,v,visibility,clamp(uSunColor,vec3(0.),vec3(2.))*uSunIntensity, dot(n,l));
  #ifdef PD_COSMIC_PACK_V1
- PdSharedSurfaceFrame sf=pdBuildSharedSurfaceFrame(n,normal,l,v,terrain);
  color=pdCosmicTerrain(sf,color);
  color=pdCosmicLiquid(sf,color,(uFamily==0||uFamily==1)?terrain.g*(1.0-terrain.b):0.0);
- // #72 spatial mask not yet packed: fail closed, no phantom solids.
+ // #72 terrain-gated visual foundation; no geometric displacement.
  color=pdCosmicOpaque(sf,color,vec3(0.32,0.29,0.25)*(0.08+0.92*sf.light),sf.solidMask);
  color=pdCosmicGas(sf,color);
 
