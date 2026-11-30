@@ -3,20 +3,21 @@ import {visibleWindow,targetAlloc} from './full-potential.mjs';
 // Host owns the frame, audio, selection, and persistent data.
 import {isWebGL2} from './gl-compat.mjs';
 export const SCENE_TARGET_CAP=1024;
-const valid3=v=>v?.length===3&&Array.from(v).every(Number.isFinite);
-export function sceneFrame({basis,light,audio=0,time=0,delta=0,tier=2,growth=1,sunIntensity=1,sunColor=[1,1,1],lod=2,targetCap=0,fp=null,targetPixels=0,gesture=false,flow=true}){
+const valid3=v=>v?.length===3&&Number.isFinite(v[0])&&Number.isFinite(v[1])&&Number.isFinite(v[2]);
+export function createSceneFrame(){return {mvp:new Float32Array(16),eye:new Float32Array(3),light:new Float32Array(3)};}
+export function sceneFrame({basis,light,audio=0,time=0,delta=0,tier=2,growth=1,sunIntensity=1,sunColor=[1,1,1],lod=2,targetCap=0,fp=null,targetPixels=0,gesture=false,flow=true},out=createSceneFrame()){
  if(!Array.isArray(basis)||basis.length!==3||!basis.every(valid3)||!valid3(light))throw Error('Invalid scene basis');
  const [x,y,z]=basis;
  // Columns are legacy viewOf(object-space unit vectors); positive z is near.
- const mvp=new Float32Array([.92*x[0],.92*x[1],-.5*x[2],0,.92*y[0],.92*y[1],-.5*y[2],0,.92*z[0],.92*z[1],-.5*z[2],0,0,0,0,1]);
- const eye=[x[2]*3,y[2]*3,z[2]*3];
- const objectLight=basis.map(v=>v.reduce((sum,q,i)=>sum+q*light[i],0));
- return {mvp,eye,light:objectLight,viewLight:light,audio,time,delta,tier,growth,sunIntensity,sunColor,lod,targetCap,fp,targetPixels,gesture,flow};
+ const mvp=out.mvp,eye=out.eye,objectLight=out.light;
+ for(let i=0;i<3;i++){const v=basis[i],j=i*4;mvp[j]=.92*v[0];mvp[j+1]=.92*v[1];mvp[j+2]=-.5*v[2];mvp[j+3]=0;eye[i]=v[2]*3;objectLight[i]=v[0]*light[0]+v[1]*light[1]+v[2]*light[2];}
+ mvp[12]=mvp[13]=mvp[14]=0;mvp[15]=1;
+ out.viewLight=light;out.audio=audio;out.time=time;out.delta=delta;out.tier=tier;out.growth=growth;out.sunIntensity=sunIntensity;out.sunColor=sunColor;out.lod=lod;out.targetCap=targetCap;out.fp=fp;out.targetPixels=targetPixels;out.gesture=gesture;out.flow=flow;return out;
 }
-export function sceneRect(body,width,height){
- if(![body?.x,body?.y,body?.r,width,height].every(Number.isFinite)||body.r<=0||width<=0||height<=0)return null;
+export function sceneRect(body,width,height,out=new Float32Array(4)){
+ if(!Number.isFinite(body?.x)||!Number.isFinite(body?.y)||!Number.isFinite(body?.r)||!Number.isFinite(width)||!Number.isFinite(height)||body.r<=0||width<=0||height<=0)return null;
  const r=body.r/.92;
- return [2*(body.x-r)/width-1,1-2*(body.y+r)/height,2*(body.x+r)/width-1,1-2*(body.y-r)/height];
+ out[0]=2*(body.x-r)/width-1;out[1]=1-2*(body.y+r)/height;out[2]=2*(body.x+r)/width-1;out[3]=1-2*(body.y-r)/height;return out;
 }
 export function createSceneCompositor(gl){
  if(!isWebGL2(gl))throw Error('Scene compositor requires WebGL2');
@@ -34,10 +35,10 @@ export function createSceneCompositor(gl){
  const rectLoc=gl.getUniformLocation(program,'uRect'),imageLoc=gl.getUniformLocation(program,'uImage'),haloLoc=gl.getUniformLocation(program,'uHalo'),viewLightLoc=gl.getUniformLocation(program,'uViewLight'),uvScaleLoc=gl.getUniformLocation(program,'uUvScale'),localLoc=gl.getUniformLocation(program,'uLocal');
  // Hardware limits are immutable for this context; query once, not per frame.
  const targetLimit=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
- let allocated=0,allocW=0,allocH=0;
+ let allocated=0,allocW=0,allocH=0;const rectBuffer=new Float32Array(4);
  return {draw(adapter,body,frame,width,height){
  if(closed||gl.isContextLost()||!adapter.ready)return false;
- let rect=sceneRect(body,width,height);if(!rect)return false;
+ let rect=sceneRect(body,width,height,rectBuffer);if(!rect)return false;
  const cap=Math.min(frame.targetCap>0?frame.targetCap:frame.tier>=1?SCENE_TARGET_CAP:768,targetLimit);
  if(cap<32)return false;
  let size=Math.min(cap,Math.max(32,Math.ceil(body.r*2/.92/32)*32)),vw=size,vh=size,uvScale=[1,1],local=[-1,-1,1,1];
