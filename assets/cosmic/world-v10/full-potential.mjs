@@ -6,7 +6,7 @@ export const FP_FLAGS=Object.freeze(['pal','pbr','aud','city','lod','smooth','wi
 export const FP_OPT_IN=Object.freeze(['act']);
 export function fpFlags(search=''){
  const q=new URLSearchParams(search||'');
- return Object.freeze(Object.fromEntries([...FP_FLAGS.map(k=>[k,q.get('v10'+k)!=='0']),...FP_OPT_IN.map(k=>[k,q.get('v10'+k)==='1'])]));
+ return Object.freeze(Object.fromEntries([...FP_FLAGS.map(k=>[k,q.get('v10'+k)!=='0']),...FP_OPT_IN.map(k=>[k,q.get('v10'+k)==='1']),...Object.entries(cosmicProfileFlags(search))]));
 }
 // Paliers : l'appli en a 3 (0..2), V10 en a 4 (0..3). Mobile 2 -> 2 (16 Mio), ordinateur 2 -> 3 (24 Mio). (Dot Design §0)
 export function v10Tier(appTier,mobile){const t=Math.max(0,Math.min(2,Math.trunc(Number(appTier))||0));return t===2&&!mobile?3:t;}
@@ -146,3 +146,29 @@ export function planetPalette(planet){const a=hslToLinear(planet?.c1),b=hslToLin
 export const PBR_PRESETS=Object.freeze({0:'desert',1:'ocean',2:'gas',3:'ice',4:'basalt',6:null,9:null,10:'basalt',11:'ocean'});
 export const PBR_ROUGHNESS=Object.freeze({basalt:.82,desert:.86,gas:.68,ice:.48,ocean:.32});
 export function pbrPreset(legacyType){return Object.hasOwn(PBR_PRESETS,legacyType)?PBR_PRESETS[legacyType]:null;}
+
+// LOT 5 preparation — configuration only, no leaf imports or render hooks.
+// Resolve once at startup or on explicit profile change, never in RAF.
+export const COSMIC_MODULE_FLAGS=Object.freeze([[54,2,"cosmicRareEventsV1"],[55,2,"cosmicAnalyticLodV1"],[56,2,"cosmicAnalyticCloudsV1"],[57,1,"cosmicIosGovernorV1"],[58,1,"cosmicLegacyTextureBridgeV1"],[59,5,"cosmicPlayableSocialV1"],[60,5,"cosmicGalacticCultureV1"],[61,4,"cosmicSovereignsV1"],[62,4,"cosmicTotalWarV1"],[63,4,"cosmicNemesisFiefV1"],[64,1,"cosmicDirectorsCutV1"],[65,5,"cosmicCinematicCameraV1"],[66,4,"cosmicLivingMiniaturesV1"],[67,4,"cosmicAutonomousLifeV1"],[68,4,"cosmicProductionV1"],[69,3,"cosmicBiomeEcotonesV1"],[70,3,"cosmic3dReliefModelsV1"],[71,3,"cosmicTerrainCoherenceSnapV1"],[72,3,"cosmicSolidSocketAnchorsV1"],[73,3,"cosmicCoherentNaturalGenV1"],[74,3,"cosmicPolymorphicBiomeModelsV1"],[75,4,"cosmicMonumentalScaleV1"],[76,4,"cosmicEvolutionCompositionsV1"],[77,2,"cosmicOpaqueMaterialLockV1"]].map(Object.freeze));
+const COSMIC_ALIASES=Object.freeze({69:'cosmicBiomeEcotoneV1',70:'cosmicRelief3dV1',71:'cosmicTerrainSnapV1',72:'cosmicSocketAnchorV1',73:'cosmicNaturalSurfaceV1',74:'cosmicBiomeModelsV1',75:'cosmicMonumentalScaleV1',76:'cosmicEvolutionCompositionsV1'});
+export function cosmicProfileFlags(search=''){
+ const q=new URLSearchParams(search||'');
+ const profile=q.get('cosmicProfile');
+ const lot=Number(q.get('cosmicLot'));
+ const allowed=q.get('cosmicDev')==='1'&&(profile==='isolated'||profile==='cumulative')&&Number.isInteger(lot)&&lot>=1&&lot<=5;
+ const flags=Object.create(null);
+ for(const [id,group,key] of COSMIC_MODULE_FLAGS){
+  const selected=allowed&&(profile==='isolated'?group===lot:group<=lot);
+  const on=selected&&q.get(key)!=='0'&&q.get('cosmic'+id)!=='0';
+  flags[key]=on;
+  if(COSMIC_ALIASES[id])flags[COSMIC_ALIASES[id]]=on;
+ }
+ return Object.freeze(flags);
+}
+export const COSMIC_DEFAULT_FLAGS=cosmicProfileFlags();
+// Allocation-free runtime gate. Hidden pages freeze at the caller; gas blocks solid-only systems.
+export function cosmicModuleEnabled(flags,id,isPageHidden=false,isGasGiant=false){
+ if(isPageHidden||!Number.isInteger(id)||id<54||id>77)return false;
+ if(isGasGiant&&(id===61||id===62||id===63||id===67||id===68||id===71||id===72||id===75))return false;
+ return flags[COSMIC_MODULE_FLAGS[id-54][2]]===true;
+}
