@@ -24,14 +24,13 @@ export const TIER_BAKE=Object.freeze([128,128,256,256]);
 export function bakeForTier(t){return TIER_BAKE[tierOf(t)];}
 export function targetPixelsForTier(t){const c=TIER_TARGET_CAP[tierOf(t)];return c*c;}
 // Fenêtre visible : intersection du carré de la planète (px écran) et de l'écran, puis échelle pour tenir dans le budget de pixels.
-export function visibleWindow(body,width,height,maxPixels){
- if(![body?.x,body?.y,body?.r,width,height,maxPixels].every(Number.isFinite)||body.r<=0||width<=0||height<=0||maxPixels<1024)return null;
+export function visibleWindow(body,width,height,maxPixels,out={px:[0,0,0,0],local:[0,0,0,0]}){
+ if(!Number.isFinite(body?.x)||!Number.isFinite(body?.y)||!Number.isFinite(body?.r)||!Number.isFinite(width)||!Number.isFinite(height)||!Number.isFinite(maxPixels)||body.r<=0||width<=0||height<=0||maxPixels<1024)return null;
  const R=body.r/.92,x0=Math.max(0,body.x-R),x1=Math.min(width,body.x+R),y0=Math.max(0,body.y-R),y1=Math.min(height,body.y+R);
  if(x1-x0<2||y1-y0<2)return null;
  const k=Math.min(1,Math.sqrt(maxPixels/((x1-x0)*(y1-y0))));
  // Fenêtre en coordonnées locales de la planète (-1..1 sur le carré), y vers le haut.
- const local=[(x0-body.x)/R,(body.y-y1)/R,(x1-body.x)/R,(body.y-y0)/R];
- return {px:[x0,y0,x1,y1],local,w:Math.max(16,Math.ceil((x1-x0)*k)),h:Math.max(16,Math.ceil((y1-y0)*k)),scale:k};
+ const local=out.local,px=out.px;local[0]=(x0-body.x)/R;local[1]=(body.y-y1)/R;local[2]=(x1-body.x)/R;local[3]=(body.y-y0)/R;px[0]=x0;px[1]=y0;px[2]=x1;px[3]=y1;out.w=Math.max(16,Math.ceil((x1-x0)*k));out.h=Math.max(16,Math.ceil((y1-y0)*k));out.scale=k;return out;
 }
 const tierOf=t=>Math.max(0,Math.min(3,Math.trunc(Number(t))||0));
 export function cacheWorldsForTier(t){return TIER_CACHE_WORLDS[tierOf(t)];}
@@ -57,12 +56,14 @@ export const LOD_PREPARE=180,LOD_WARM=45,CITY_FADE_SEC=.3;
 export function shouldWarmHost(diameter){return Number.isFinite(diameter)&&diameter>=LOD_WARM;}
 export function shouldPrepareLiving(lod,diameter,flow=true){if(!flow)return lod===2;return lod>=1||(Number.isFinite(diameter)&&diameter>=LOD_PREPARE);}
 // Taille du tampon hors écran : pas de réallocation pendant un geste (sauf croissance avec marge), marge hors geste pour éviter un realloc à chaque cran de zoom.
-export function targetAlloc(needW,needH,allocW,allocH,{gesture=false,flow=true}={}){
- const pad=n=>Math.max(16,Math.ceil(Math.max(0,n)/64)*64),fit=needW<=allocW&&needH<=allocH;
- if(!flow){if(fit&&needW*needH*2>=allocW*allocH)return [allocW,allocH];return [pad(needW),pad(needH)];}
- if(gesture&&allocW&&allocH){if(fit)return [allocW,allocH];return [pad(Math.max(allocW,needW*1.25)),pad(Math.max(allocH,needH*1.25))];}
- if(fit&&needW*needH*2>=allocW*allocH)return [allocW,allocH];
- return [pad(needW+32),pad(needH+32)];
+const targetPad=n=>Math.max(16,Math.ceil(Math.max(0,n)/64)*64);
+function targetPair(out,x,y){out[0]=x;out[1]=y;return out;}
+export function targetAlloc(needW,needH,allocW,allocH,{gesture=false,flow=true}={},out=[0,0]){
+ const pad=targetPad,fit=needW<=allocW&&needH<=allocH;
+ if(!flow){if(fit&&needW*needH*2>=allocW*allocH)return targetPair(out,allocW,allocH);return targetPair(out,pad(needW),pad(needH));}
+ if(gesture&&allocW&&allocH){if(fit)return targetPair(out,allocW,allocH);return targetPair(out,pad(Math.max(allocW,needW*1.25)),pad(Math.max(allocH,needH*1.25)));}
+ if(fit&&needW*needH*2>=allocW*allocH)return targetPair(out,allocW,allocH);
+ return targetPair(out,pad(needW+32),pad(needH+32));
 }
 export function lodLevel(prev,diameter,gesture=false){
  const p=prev===0||prev===1||prev===2?prev:null;
