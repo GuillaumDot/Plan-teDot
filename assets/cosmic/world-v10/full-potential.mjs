@@ -180,7 +180,7 @@ import {createPlanetarySovereignsSystem as c61,updateInPlace as u61,writePlaneta
 import {createTacticalBattle60sEngine as c62,updateInPlace as u62,writeTacticalBattleInto as w62} from './tactical-battle-60s-engine.mjs';
 import {createFiefsNemesisSystem as c63,updateInPlace as u63,writeFiefsNemesisInto as w63} from './fiefs-nemesis-system.mjs';
 import {createCinematicCameraDirector as c65,updateInPlace as u65,writeCinematicCameraInto as w65} from './cinematic-camera-director.mjs';
-import {createLivingPlanetMiniatures as c66,updateInPlace as u66,writeLivingMiniaturesInto as w66} from './living-planet-miniatures.mjs';
+import {createLivingPlanetMiniatures as c66,updateInPlace as u66,writeLivingMiniaturesInto as w66,productionRouteSpeed} from './living-planet-miniatures.mjs';
 import {createPlanetaryAutonomousLifeSim as c67,updateInPlace as u67,writeLifeSummaryInto as w67} from './planetary-autonomous-life-sim.mjs';
 import {createSettlementProductionLogistics as c68,updateInPlace as u68,writeSettlementProductionInto as w68,consumeCompletedDispatch} from './settlement-production-logistics.mjs';
 import {createBiomeEcotoneInteractions as c69,updateInPlace as u69,writeBiomeEcotoneInto as w69} from './biome-ecotone-interactions.mjs';
@@ -202,7 +202,7 @@ export function createCosmicRuntime(flags=COSMIC_DEFAULT_FLAGS,seed=1,tier=2){
  const states=[],outputs=[],inputs=[];
  for(const m of COSMIC_RUNTIME){states[m[0]]=m[1](seed);outputs[m[0]]=new Float32Array(m[4]);inputs[m[0]]={enabled:false,isPageHidden:false,isGasGiant:false,effectiveTierIndex:tier};}
  const arbiter=createDirectorsCutArbiter();
- return {flags,states,outputs,inputs,arbiter,uCosmicPack:arbiter.pack,governor:createFluidityGovernor(tier),safeMode:false,hidden:false,productionRoutes:new Float32Array(240),routeOwners:new Int8Array(24).fill(-1),activeCounts:new Uint8Array(6),dispatch:new Float32Array(4)};
+ return {flags,states,outputs,inputs,arbiter,uCosmicPack:arbiter.pack,governor:createFluidityGovernor(tier),safeMode:false,hidden:false,productionRoutes:new Float32Array(240),routeOwners:new Int8Array(24).fill(-1),activeCounts:new Uint8Array(6),dispatch:new Float32Array(4),sockets:Array.from({length:6},()=>c72()),snaps:Array.from({length:6},()=>c71()),zoneTable:new Float32Array(36),socketCount:0};
 }
 // Caller populates stable per-module input objects before update; no per-frame copies.
 export function updateInPlace(s,rawDt,input){
@@ -216,7 +216,7 @@ export function updateInPlace(s,rawDt,input){
  s.hidden=blocked;
  for(let i=0;i<COSMIC_RUNTIME.length;i++){
   const m=COSMIC_RUNTIME[i],id=m[0],v=s.inputs[id],out=s.outputs[id];
-  v.enabled=cosmicModuleEnabled(s.flags,id,false,gas);if(id===71)v.enabled=v.enabled&&s.outputs[70][5]===1&&s.outputs[74][8]===1;if(id===72)v.enabled=v.enabled&&s.outputs[71][0]===1;if(id===75||id===68||(id===66&&!gas))v.enabled=v.enabled&&s.outputs[72][0]===1;v.isPageHidden=blocked;v.isGasGiant=gas;v.effectiveTierIndex=s.governor.effectiveTierIndex;
+  v.enabled=cosmicModuleEnabled(s.flags,id,false,gas);if(id===71)v.enabled=v.enabled&&s.outputs[70][5]===1&&s.outputs[74][8]===1;if(id===72)v.enabled=v.enabled&&s.outputs[71][0]===1;if(id===75||id===68||(id===66&&!gas))v.enabled=v.enabled&&s.socketCount>0;v.isPageHidden=blocked;v.isGasGiant=gas;v.effectiveTierIndex=s.governor.effectiveTierIndex;
   if(id===68&&!blocked&&!gas&&v.enabled&&s.inputs[66].enabled)advanceProductionRoutes(s,dt);
   if(v.enabled)m[2](s.states[id],dt,v);
   if(id===68&&!blocked&&!gas&&v.enabled)dispatchProductionRoutes(s);
@@ -263,10 +263,10 @@ export function initializeCosmicPlanet(s,planet){
  u72(s.states[72],0,d);w72(s.outputs[72],s.states[72]);
  e.familyIndex=gas?5:planet.familyIndex;e.stage=planet.stage;
  u76(s.states[76],0,e);w76(s.outputs[76],s.states[76]);
- const anchored=!gas&&s.outputs[72][0]===1;
+ const anchored=initializeSixSockets(s,planet,gas,c,d);
  f.enabled=f.enabled&&anchored&&e.enabled;f.kind=planet.focalKind;f.stage=planet.stage;f.visibility=1;
  u75(s.states[75],0,f);w75(s.outputs[75],s.states[75]);
- g.enabled=g.enabled&&anchored;g.zones=anchored?planet.zones:null;g.activeCounts=s.activeCounts;g.routeTargets=planet.productionRouteTargets;
+ g.enabled=g.enabled&&anchored;g.zones=anchored?s.zoneTable:null;g.activeCounts=s.activeCounts;g.routeTargets=planet.productionRouteTargets;
  u68(s.states[68],0,g);w68(s.outputs[68],s.states[68]);
  h.enabled=h.enabled&&(gas||anchored);h.routes=h.enabled?planet.routes:null;h.productionRoutes=null;
  u66(s.states[66],0,h);w66(s.outputs[66],s.states[66]);
@@ -283,16 +283,35 @@ const COSMIC_INIT_ORDER=Object.freeze([70,74,71,72,76,75,68,66]);
  }
  }
  function dispatchProductionRoutes(s){
- const v=s.inputs[68],h=s.inputs[66],a=s.states[72],t=v.routeTargets,r=s.productionRoutes;
- if(!h.enabled||!a.originValid||!t)return;
- for(let i=0;i<6;i++){const k=i*3,kind=s.states[68].pending[i],qty=s.states[68].quantity[i];
- if(!kind||!qty||!Number.isFinite(t[k])||!Number.isFinite(t[k+1])||i!==0)continue;
+ const v=s.inputs[68],h=s.inputs[66],t=v.routeTargets,r=s.productionRoutes;
+ if(!h.enabled||!t)return;
+ for(let i=0;i<6;i++){const a=s.sockets[i],k=i*3,kind=s.states[68].pending[i],qty=s.states[68].quantity[i];
+ if(!kind||!qty||!Number.isFinite(t[k])||!Number.isFinite(t[k+1])||!a.valid||!a.originValid)continue;
  const x=a.origin[0]+a.pack[8]*a.pack[2]*.5,z=a.origin[1]+a.pack[9]*a.pack[3]*.5;
  if(Math.hypot(t[k]-x,t[k+1]-z)<1e-6||(kind===2&&!(t[k+2]>=.5)))continue;
  let free=0;for(let q=0;q<24;q++)if(s.routeOwners[q]<0)free++;
  if(free<qty||!consumeCompletedDispatch(s.dispatch,s.states[68],i))continue;
  for(let q=0,left=qty;q<24&&left;q++){if(s.routeOwners[q]>=0)continue;const j=q*10;
- r[j]=kind===1?4:kind===2?5:kind===5?2:1;r[j+1]=x;r[j+2]=z;r[j+3]=t[k];r[j+4]=t[k+1];r[j+5]=0;r[j+6]=.05;r[j+7]=.5;r[j+8]=1;r[j+9]=t[k+2]||0;s.routeOwners[q]=i;s.activeCounts[i]++;left--;}
+ r[j]=kind===1?4:kind===2?5:kind===5?2:1;r[j+1]=x;r[j+2]=z;r[j+3]=t[k];r[j+4]=t[k+1];r[j+5]=0;r[j+6]=productionRouteSpeed(kind,Math.hypot(t[k]-x,t[k+1]-z));r[j+7]=.5;r[j+8]=1;r[j+9]=t[k+2]||0;s.routeOwners[q]=i;s.activeCounts[i]++;left--;}
  h.productionRoutes=r;
  }
  }
+
+function initializeSixSockets(s,p,gas,c,d){
+ s.socketCount=0;s.zoneTable.fill(0);s.productionRoutes.fill(0);s.routeOwners.fill(-1);s.activeCounts.fill(0);
+ const sites=p.socketSites,z=p.zones;
+ for(let i=0;i<6;i++){
+ const a=s.sockets[i],b=s.snaps[i],site=sites?.[i];
+ c.enabled=!gas&&!!site&&cosmicModuleEnabled(s.flags,71)&&s.outputs[70][5]===1&&s.outputs[74][8]===1;
+ c.candidates=site?.candidates;c.x=site?.x;c.z=site?.z;c.snapRadius=site?.snapRadius;c.preferredKind=site?.preferredKind;
+ u71(b,0,c);
+ const q=b.pack;
+ d.enabled=c.enabled&&cosmicModuleEnabled(s.flags,72)&&q[0]===1;
+ d.originX=q[1];d.originZ=q[2];d.gateDirX=q[8];d.gateDirZ=q[9];d.width=site?.width;d.length=site?.length;d.terrainSamples=site?.footprintSamples;
+ u72(a,0,d);
+ if(!a.valid||!a.originValid)continue;
+ s.socketCount++;const j=i*6;
+ if(z)for(let k=0;k<6;k++)s.zoneTable[j+k]=z[j+k];
+ }
+ return s.socketCount>0;
+}
