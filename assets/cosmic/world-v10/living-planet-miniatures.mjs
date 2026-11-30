@@ -19,7 +19,7 @@ export function updateInPlace(s,dt,input){
  s.phase=(s.phase+d*.8)%1;
  const gas=input.isGasGiant===true||input.familyKey==='gazeuse'||input.familyIndex===5;
  const tier=Number.isInteger(input.effectiveTierIndex)?Math.max(0,Math.min(3,input.effectiveTierIndex)):0;
- const r=input.routes;if(!r)return s;
+ const r=input.productionRoutes??input.routes;if(!r)return s;
  const n=Math.min(128,Math.floor(r.length/10));
  for(let i=0;i<n&&s.count<LIMIT[tier];i++){
   const j=i*10,k=r[j];
