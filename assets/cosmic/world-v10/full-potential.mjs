@@ -172,3 +172,64 @@ export function cosmicModuleEnabled(flags,id,isPageHidden=false,isGasGiant=false
  if(isGasGiant&&(id===61||id===62||id===63||id===67||id===68||id===71||id===72||id===75))return false;
  return flags[COSMIC_MODULE_FLAGS[id-54][2]]===true;
 }
+
+import {createRareCosmicEvents as c54,updateInPlace as u54,writeRareEventInto as w54} from './rare-cosmic-events.mjs';
+import {createAnalyticalLodGovernor as c55,updateInPlace as u55,writeAnalyticalLodInto as w55} from './analytical-lod-governor.mjs';
+import {createAnalyticalCloudLayers as c56,updateInPlace as u56,writeAnalyticalCloudsInto as w56} from './analytical-cloud-layers.mjs';
+import {createPlanetarySovereignsSystem as c61,updateInPlace as u61,writePlanetarySovereignInto as w61} from './planetary-sovereigns-system.mjs';
+import {createTacticalBattle60sEngine as c62,updateInPlace as u62,writeTacticalBattleInto as w62} from './tactical-battle-60s-engine.mjs';
+import {createFiefsNemesisSystem as c63,updateInPlace as u63,writeFiefsNemesisInto as w63} from './fiefs-nemesis-system.mjs';
+import {createCinematicCameraDirector as c65,updateInPlace as u65,writeCinematicCameraInto as w65} from './cinematic-camera-director.mjs';
+import {createLivingPlanetMiniatures as c66,updateInPlace as u66,writeLivingMiniaturesInto as w66} from './living-planet-miniatures.mjs';
+import {createPlanetaryAutonomousLifeSim as c67,updateInPlace as u67,writeLifeSummaryInto as w67} from './planetary-autonomous-life-sim.mjs';
+import {createSettlementProductionLogistics as c68,updateInPlace as u68,writeSettlementProductionInto as w68} from './settlement-production-logistics.mjs';
+import {createBiomeEcotoneInteractions as c69,updateInPlace as u69,writeBiomeEcotoneInto as w69} from './biome-ecotone-interactions.mjs';
+import {createProceduralReliefModels as c70,updateInPlace as u70,writeProceduralReliefInto as w70} from './procedural-3d-relief-models.mjs';
+import {createTerrainCoherenceSnap as c71,updateInPlace as u71,writeTerrainSnapInto as w71} from './terrain-coherence-snap-engine.mjs';
+import {createSolidSocketAnchor as c72,updateInPlace as u72,writeSolidSocketInto as w72} from './solid-socket-anchor-system.mjs';
+import {createCoherentNaturalSurface as c73,updateInPlace as u73,writeNaturalSurfaceInto as w73} from './coherent-natural-surface-generator.mjs';
+import {createPolymorphicBiomeModels as c74,updateInPlace as u74,writePolymorphicBiomeInto as w74} from './polymorphic-3d-biome-models.mjs';
+import {createMonumentalFocalScaleDirector as c75,updateInPlace as u75,writeMonumentalFocalInto as w75} from './monumental-focal-scale-director.mjs';
+import {createEvolutionCompositionDirector as c76,updateInPlace as u76,writeEvolutionCompositionInto as w76} from './evolution-composition-director.mjs';
+import {createMaterialOpacityAnchoring as c77,updateInPlace as u77,writeMaterialOpacityInto as w77} from './material-opacity-anchoring.mjs';
+import {createFluidityGovernor,updateFluidityGovernor,notifyContextLost,notifyContextRestored} from './ios-fluidity-governor.mjs';
+import {createDirectorsCutArbiter,beginDirectorsCutFrame,submitDirectorsCutCandidate,writeDirectorsCutPack} from './cosmic-directors-cut-arbiter.mjs';
+const COSMIC_RUNTIME=Object.freeze([Object.freeze([67,c67,u67,w67,8]),Object.freeze([69,c69,u69,w69,12]),Object.freeze([70,c70,u70,w70,8]),Object.freeze([74,c74,u74,w74,12]),Object.freeze([71,c71,u71,w71,12]),Object.freeze([72,c72,u72,w72,16]),Object.freeze([73,c73,u73,w73,12]),Object.freeze([77,c77,u77,w77,12]),Object.freeze([68,c68,u68,w68,24]),Object.freeze([66,c66,u66,w66,288]),Object.freeze([75,c75,u75,w75,8]),Object.freeze([76,c76,u76,w76,12]),Object.freeze([61,c61,u61,w61,12]),Object.freeze([62,c62,u62,w62,16]),Object.freeze([63,c63,u63,w63,48]),Object.freeze([54,c54,u54,w54,8]),Object.freeze([55,c55,u55,w55,6]),Object.freeze([56,c56,u56,w56,12]),Object.freeze([65,c65,u65,w65,4])]);
+// Provisional compact layout: header 0..15 owned by #64; selected summaries only.
+// Full CPU descriptors remain available separately. No GPU upload here.
+const COSMIC_PACK_LAYOUT=Object.freeze([[54,16,8],[55,24,6],[56,32,12],[69,44,12],[73,56,12],[77,68,12],[62,80,16]].map(Object.freeze));
+export function createCosmicRuntime(flags=COSMIC_DEFAULT_FLAGS,seed=1,tier=2){
+ const states=[],outputs=[],inputs=[];
+ for(const m of COSMIC_RUNTIME){states[m[0]]=m[1](seed);outputs[m[0]]=new Float32Array(m[4]);inputs[m[0]]={enabled:false,isPageHidden:false,isGasGiant:false,effectiveTierIndex:tier};}
+ const arbiter=createDirectorsCutArbiter();
+ return {flags,states,outputs,inputs,arbiter,uCosmicPack:arbiter.pack,governor:createFluidityGovernor(tier),safeMode:false,hidden:false};
+}
+// Caller populates stable per-module input objects before update; no per-frame copies.
+export function updateInPlace(s,rawDt,input){
+ const hidden=input.isPageHidden===true,gas=input.isGasGiant===true||input.familyKey==='gazeuse'||input.familyIndex===5;
+ let enabled=false;for(let i=0;i<COSMIC_MODULE_FLAGS.length;i++)if(s.flags[COSMIC_MODULE_FLAGS[i][2]]){enabled=true;break;}
+ if(!enabled){s.uCosmicPack.fill(0);return s;}
+ updateFluidityGovernor(s.governor,rawDt,hidden);
+ s.safeMode=s.governor.safeMode;
+ const blocked=hidden||s.governor.contextLost||s.safeMode;
+ const dt=blocked||s.hidden?0:Number.isFinite(rawDt)?Math.max(0,Math.min(.05,rawDt)):0;
+ s.hidden=blocked;
+ for(let i=0;i<COSMIC_RUNTIME.length;i++){
+  const m=COSMIC_RUNTIME[i],id=m[0],v=s.inputs[id],out=s.outputs[id];
+  v.enabled=cosmicModuleEnabled(s.flags,id,false,gas);v.isPageHidden=blocked;v.isGasGiant=gas;v.effectiveTierIndex=s.governor.effectiveTierIndex;
+  if(v.enabled)m[2](s.states[id],dt,v);
+  out.fill(0);if(v.enabled&&!blocked)m[3](out,s.states[id]);
+ }
+ if(blocked){s.uCosmicPack.fill(0);return s;}
+ const a=s.arbiter;beginDirectorsCutFrame(a,input.frame);
+ if(cosmicModuleEnabled(s.flags,64)){
+  if(s.outputs[62][0]>0)submitDirectorsCutCandidate(a,5,1);
+  if(s.outputs[54][0]>0)submitDirectorsCutCandidate(a,3,Math.max(0,Math.min(1,input.rareWeight||0)));
+  submitDirectorsCutCandidate(a,2,input.fiefWeight);
+ }
+ const p=writeDirectorsCutPack(a,input.audio,s.governor.effectiveTierIndex);
+ for(let i=0;i<COSMIC_PACK_LAYOUT.length;i++){const m=COSMIC_PACK_LAYOUT[i],out=s.outputs[m[0]];for(let j=0;j<m[2];j++)p[m[1]+j]=out[j];}
+ return s;
+}
+export function cosmicContextLost(s){notifyContextLost(s.governor);s.uCosmicPack.fill(0);}
+export function cosmicContextRestored(s){notifyContextRestored(s.governor);s.hidden=true;}
