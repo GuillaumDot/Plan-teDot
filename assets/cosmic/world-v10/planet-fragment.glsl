@@ -63,7 +63,6 @@ vec3 microRelief(vec3 n,vec3 base,vec2 tile,float strength){
 
 #ifdef PD_COSMIC_PACK_V1
 // Opt-in ES 3.00 chunk. Host must define macro only after linking the pack.
-uniform vec4 uCosmicPack[24];
 struct PdSharedSurfaceFrame { vec3 direction; vec3 normal; float gas; float light; float viewCos; };
 PdSharedSurfaceFrame pdBuildSharedSurfaceFrame(vec3 n,vec3 normal,vec3 l,vec3 v){
  return PdSharedSurfaceFrame(n,normal,uFamily==5?1.0:0.0,max(dot(normal,l),0.0),max(dot(normal,v),0.0));
@@ -216,6 +215,8 @@ void main(){
  // #72 spatial mask not yet packed: fail closed, no phantom solids.
  color=pdCosmicOpaque(sf,color,color,0.0);
  color=pdCosmicGas(sf,color);
+ float w=pdForegroundWeight();
+ if(w>0.01){color=mix(color,pdSoftLimitOledEmissive(color),clamp(w,0.0,1.0));}
  #endif
  if(uFamily==0||uFamily==1){
  float a=uTime*(.015+.008*cos(n.y*6.));
