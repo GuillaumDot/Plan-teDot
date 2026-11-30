@@ -86,7 +86,7 @@ vec3 pdCosmicLiquid(PdSharedSurfaceFrame f,vec3 color,float liquidMask){
  highp vec4 matter=uCosmicPack[17],opticalPack=uCosmicPack[18];
  vec2 rg=pdUnpack2(matter.w),bf=pdUnpack2(opticalPack.x);
  vec4 optics=vec4(rg,bf);
- float w=liquidMask*float(abs(matter.x-2.0)<0.1);
+ float w=clamp(liquidMask,0.0,1.0)*float(abs(matter.x-2.0)<0.1)*0.75;
  if(f.gas<0.5 && w>0.01){
   // #77 CPU transmission already contains Beer-Lambert and Fresnel.
   vec3 transmission=clamp(optics.rgb,0.0,1.0);
@@ -225,11 +225,14 @@ void main(){
  #endif
  vec3 color=shadeWorld(m,normal,l,v,visibility,clamp(uSunColor,vec3(0.),vec3(2.))*uSunIntensity, dot(n,l));
  #ifdef PD_COSMIC_PACK_V1
+ vec3 pdBaseColor=color;
  color=pdCosmicTerrain(sf,color);
  color=pdCosmicLiquid(sf,color,(uFamily==0||uFamily==1)?terrain.g*(1.0-terrain.b):0.0);
  // #72 terrain-gated visual foundation; no geometric displacement.
  color=pdCosmicOpaque(sf,color,vec3(0.32,0.29,0.25)*(0.08+0.92*sf.light),sf.solidMask);
  color=pdCosmicGas(sf,color);
+ if(any(isnan(color))||any(isinf(color)))color=pdBaseColor;
+ color=max(color,pdBaseColor*0.25);
 
  #endif
  if(uFamily==0||uFamily==1){
@@ -252,5 +255,5 @@ void main(){
  if(uFamily<=1) color=mix(color,vec3(.76,.77,.79)*(.08+.65*max(dot(l,n),0.)),clouds.x*.14);
  #endif
  color=color/(1.+color);
- gl_FragColor=vec4(pow(max(color,vec3(0.)),vec3(1./2.2)),1.);
+ gl_FragColor=vec4(pow(max(color,vec3(0.)),vec3(1.0/2.2)),1.0);
 }
