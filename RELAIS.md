@@ -329,3 +329,9 @@ Statut : intégration partielle, NON VALIDÉE, fusion interdite.
 - 13938944 : recherche déterministe de sites secs à faible variation de hauteur, rejet si aucun site valide.
 - b26c7eab : correction du mot réservé GLSL packed, orientation gateDir, aplatissement des normales (pas de déplacement géométrique).
 - Revue statique du shader de base et du chunk #64 assemblé; compilation réelle et variantes cosmic.header non certifiées. Reconstruction GPU des six sites approximative; lectures de pack encore incomplètes. NO-GO recette complète; préversion diagnostique seulement après compilation et vérification JS. Main non modifié.
+
+
+### Publication Safari — sauvegardes
+- Main avant fusion : `a3453f02fda687d90b277df85a42d275ce210dc0` (backup/pre-safari-fallback-20261130).
+- V10.0.7 historique : `cbb8b78183f9dc97f0e8a5086179610301c76ccc` (backup/pre-cosmic-r4-20261130).
+- 24 flags OFF sans cosmicDev=1. Compilation Safari et parité visuelle non certifiées.
