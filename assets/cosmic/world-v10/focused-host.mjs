@@ -17,20 +17,21 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
  let focusI=-1,focusT=9,cityDirs=null,cityKey=null;const focusOut={city:-1,level:0};   // objets réutilisés : aucune allocation par image ni au tap
  const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
  const fp={aud,part:false,partAudio:true,reduced:false,pop:0,living:false,traffic:false,trafficDraws:0,era:5,growth:1,motion:1,wind:0,gain:1,focusCity:-1,focus:0,draws:0};
- let adapter=null,compositor=null,initializing=null,requested=null,readyKey=null,epoch=0,closed=false,failed=false;
+ let initToken=0,safeLatched=false,resumeVisual=false;let adapter=null,compositor=null,initializing=null,requested=null,readyKey=null,epoch=0,closed=false,failed=false;
  function stop(){epoch++;requested=readyKey=null;if(adapter)void adapter.select(null).catch(()=>{});}
- function disposeResources(){compositor?.dispose();adapter?.dispose();compositor=adapter=null;}
+ function disposeResources(){initToken++;initializing=null;compositor?.dispose();adapter?.dispose();compositor=adapter=null;}
  function fail(error){if(failed||closed)return;failed=true;epoch++;requested=readyKey=null;disposeResources();try{onFallback(error);}catch(_){}}
  async function initialize(){
   if(closed||failed||lost||!enabled)return false;
   if(initializing)return initializing;
+  const token=++initToken;
   initializing=(async()=>{try{
-   adapter=makeAdapter({enabled:true,onFallback:fail,cosmic,packRequested:fx.cosmicDirectorsCutV1===true});
+   adapter=makeAdapter({enabled:true,onFallback:e=>{if(token===initToken&&!lost&&!closed)fail(e);},cosmic,packRequested:!safeLatched&&fx.cosmicDirectorsCutV1===true});
    const owner=adapter,ok=await owner.init(gl);
-   if(closed||failed||adapter!==owner)return false;
+   if(closed||failed||lost||token!==initToken||adapter!==owner){owner.dispose();return false;}
    if(!ok){fail(Error('V10 host initialization failed'));return false;}
    compositor=makeCompositor(gl);if(lastTier>=0)owner.setTier?.(lastTier,{smooth:fx.smooth,flow:fx.flow});return true;
-  }catch(e){fail(e);return false;}})();
+  }catch(e){if(token===initToken&&!lost&&!closed)fail(e);return false;}})();
   return initializing;
  }
  function request(d,key){
@@ -46,6 +47,9 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
  return {
   draw({planet,body,basis,light,width,height,audio=0,time=0,delta=0,tier=2,growth=1,appTier,mobile=true,px,gesture=false,era=5,eraPc=1,playing=false,reducedMotion=false,inApp=false,audioIn=null,reactivity}={}){
    if(closed||failed||lost||!enabled)return false;
+   if(typeof document!=='undefined'&&document.hidden){resumeVisual=true;return false;}
+   if(resumeVisual){delta=0;resumeVisual=false;}
+   fp.globalFrameTime=time;
    let targetCap=0;
    if(fx.lod&&appTier!==undefined){
     // Dot Design §0 et §2 : palier V10 0..3, cache par palier, LOD selon la taille à l'écran (V9 sous 64 px).
@@ -77,12 +81,13 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
    // Interactions (?v10act=1) : la ville touchée s'illumine 0,5 s, tient 5 s, s'éteint en 1 s ; en « réduire les animations », lumière seule.
    if(fx.act&&focusI>=0){focusT+=gesture?0:Math.max(0,Math.min(.25,delta||0));const f=tier<1||reducedMotion?(focusT<5.5?1:0):focusT<.6?ease(focusT/.6):focusT<5.5?1:ease(1-(focusT-5.5)/1.2);/* palier 0 ou réduire les animations : rien d'animé (allumé puis éteint net) */fp.focusCity=focusI;fp.focus=f;fp.pop=reducedMotion||tier<1?0:f;if(f<=0&&focusT>5.5)focusI=-1;}
    else{fp.focusCity=-1;fp.focus=fp.pop=0;}
-   if(experimental){
+   if(experimental&&!safeLatched){
     if(runtimeKey!==key){let seed=0;const str=String(d.seed);for(let j=0;j<str.length;j++)seed=Math.imul(seed,31)+str.charCodeAt(j)|0;runtime=createCosmicRuntime(fx,seed,tier);runtimeKey=key;runtimeInitialized=false;runtimeGeo=planet.cosmicGeography??buildFallbackGeography(seed,d.type);}
     runtimeInput.isPageHidden=typeof document!=='undefined'&&document.hidden;runtimeInput.isGasGiant=d.type==='gas';runtimeInput.audio=aud.u;
     frameInput.width=width;frameInput.height=height;frameInput.timeSec=time;frameInput.pixelX=body.x;frameInput.pixelY=body.y;
     if(!runtimeInitialized&&!runtimeInput.isPageHidden){runtimeInitialized=initializeCosmicPlanet(runtime,runtimeGeo);}
     updateCosmicRuntime(runtime,delta,runtimeInput);fp.cosmicRuntime=runtime;
+    if(runtime.safeMode){safeLatched=true;fp.cosmicRuntime=null;epoch++;requested=readyKey=null;disposeResources();return false;}
    }
    if(readyKey!==key||!adapter?.ready||!compositor||adapter.detailReady===false)return false;
    try{const ok=compositor.draw(adapter,body,sceneFrame({basis,light,audio,time,delta,tier,growth,sunIntensity:body.sunI??1,sunColor:body.sun??[1,1,1],lod:fx.lod&&lod!==null?lod:2,targetCap,fp,gesture,flow:fx.flow,targetPixels:fx.win&&appTier!==undefined?targetPixelsForTier(tier):0}),width,height);if(!ok)fail(Error('V10 composition failed'));return ok;}
