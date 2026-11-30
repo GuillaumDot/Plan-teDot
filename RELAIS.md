@@ -288,3 +288,9 @@ Aperçu cosmique iPhone : M31 figure dans le registre. Le test RAF utilise les s
 - GLSL ES 3.00 : fonctions sans sampler ni FBO ni nouvel uniforme; couleurs linéaires; garde gazeuse sur reliefs solides. Aucun changement full-potential.mjs ou planet-fragment.glsl.
 - Restent #25–#53 et #69 à auditer/compléter. Les chunks sont des prototypes analytiques, pas une validation AAA. #70 SDF complet, #72 piliers, #74 styles culturels et microformes distinctes, #75 monuments détaillés à compléter. Harmoniser IDs, flags et échelles CPU/GLSL (#75 notamment), interfaces et budget unique 96 floats avant câblage LOT 5. Aucun test compilation GLSL, Safari, GC ou performance réalisé.
 - Main, audio et Supabase non modifiés. Ne pas activer ni fusionner avant tests et validation iPhone.
+
+## 30/11/2026 — LOT 4, passation intermédiaire
+- #66 miniatures, #67 vie autonome 64 cellules/16 par frame, #68 production six slots : modules et chunks publiés. #75/#76 anticipés au LOT 3. #65 caméra anticipée sur demande : ressort critique, vitesse plafonnée, roulis nul, priorité tactile, gel arrière-plan, rayon minimal gazeuse. Aucun raccordement.
+- Restent #61/#62/#63; LOT 4 non terminé. #69 publié depuis la note précédente; audit #25–53 restant. #65 messagerie et designs non livrés.
+- Aucun changement full-potential.mjs, planet-fragment.glsl, main, audio ou Supabase. Modules feuilles sans imports, sans ressources GPU nouvelles. Harmoniser flags, IDs #66/#68, réservations en transit, échelles #75 CPU/GLSL et budget maître 96 floats avant LOT 5.
+- Caméra : angles en radians, rayon dans unités du moteur; contrôle tactile et rayon de sécurité à intégrer côté hôte. Coefficients et limites provisoires. Aucun test Safari, compilation GLSL, GC ou confort visuel effectué. Ne pas fusionner avant validation.
