@@ -19,10 +19,10 @@ import {createCosmicPlanet} from './cosmic-planet.mjs';
 const families=Object.keys(ARCHETYPES);
 const tints=[[.18,.45,1],[.12,.65,1],[.45,.38,.3],[1,.25,.08],[.4,.7,1],[.9,.65,.4],[.5,.3,1]];
 // Dedicated context or caller-managed GL state. No animation loop is created.
-export async function createPlanetRenderer(gl,session=null){
+export async function createPlanetRenderer(gl,session=null,packRequested=false){
  if(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<4)throw new Error('Four fragment samplers required');
  const cosmic=createCosmicPlanet(gl,session);
- let p;try{p=await loadPlanetProgramGuarded(gl,cosmic,session?.flags?.cosmicDirectorsCutV1===true);}catch(e){cosmic?.dispose();throw e;}
+ let p;try{p=await loadPlanetProgramGuarded(gl,cosmic,packRequested||session?.flags?.cosmicDirectorsCutV1===true);}catch(e){cosmic?.dispose();throw e;}
  const saved=cosmic?Array(7*3):null;
  const meshes=new Map();let disposed=false,neutral=null,cityProgram=null,vao=null,livingProgram=null,livingBroken=false,trafficProgram=null,trafficBroken=false,particles=null,particlesBroken=false;const fallbackAudio=new Float32Array(8);
  try{
