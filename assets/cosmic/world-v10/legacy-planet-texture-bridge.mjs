@@ -35,7 +35,7 @@ export function hydrateLegacyPlanet(save) {
   if (!save || typeof save !== 'object') throw new TypeError('Legacy planet save required');
   const planetId = String(save.planetId || save.id || '');
   const epochIndex = Number.isInteger(save.epochIndex) ? save.epochIndex : 0;
-  const familyKey = save.familyKey || save.family || 'terrestre';
+  const familyKey = save.isGasGiant === true || save.familyIndex === 5 || save.familyKey === GAS_FAMILY_KEY || save.family === GAS_FAMILY_KEY ? GAS_FAMILY_KEY : (save.familyKey || save.family || 'terrestre');
   const rawStage = Number.isFinite(save.stage) ? Math.trunc(save.stage) : 1;
   const stage = rawStage < 1 ? 1 : rawStage > 5 ? 5 : rawStage;
   const rawPatine = Number.isFinite(save.patine) ? save.patine : 0;
@@ -69,3 +69,18 @@ export function createPlanetRandom(planet) {
   if (!planet) throw new TypeError('Hydrated planet required');
   return mulberry32(planet.seed);
 }
+
+ // Allocate once, hydrate outside RAF. Explicit color-space metadata overrides save.
+export function createLegacyTextureBridge(save){
+ return {planet:hydrateLegacyPlanet(save),pack:new Float32Array(8)};
+}
+export function updateInPlace(s,dt,input){
+ if(!input||input.isPageHidden===true)return s;
+ const p=s.pack,h=s.planet;
+ if(input.enabled!==true){p.fill(0);return s;}
+ const gas=h.isGasGiant||input.isGasGiant===true||input.familyKey===GAS_FAMILY_KEY||input.familyIndex===5;
+ const linear=typeof input.textureAlreadyLinearizedByWebGL==='boolean'?input.textureAlreadyLinearizedByWebGL:h.textureAlreadyLinearizedByWebGL;
+ p[0]=h.generatorVersion===0?1:.35;p[1]=linear?0:1;p[2]=(h.stage-1)/4;p[3]=h.patine;
+ p[4]=gas?1:0;p[5]=1;p[6]=h.seed&65535;p[7]=h.seed>>>16;return s;
+}
+export function writeLegacyTextureInto(out,s,offset=0){for(let i=0;i<8;i++)out[offset+i]=s.pack[i];return out;}
