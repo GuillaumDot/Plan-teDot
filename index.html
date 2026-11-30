@@ -9928,5 +9928,13 @@ if (cosmicRequested) {
 } else startPlaneteDot(null);
 }
 </script>
+<script type="module">
+if(new URLSearchParams(location.search).get('cosmicDev')==='1'){
+ const b=document.createElement('div');b.id='pd-cosmic-diagnostic';b.style.cssText='position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:8px;z-index:2147483647;pointer-events:none;background:#171717;color:white;font:11px monospace;padding:6px;border-radius:8px;white-space:pre-wrap;max-width:90vw';document.body.appendChild(b);
+ let count='?',reason='';const refresh=()=>{const d=globalThis.__pdShaderDiagnostic;b.textContent='Flags actifs : '+count+'/24\nShader actif : '+(d?.mode||'EN ATTENTE')+'\n'+(d?.reason||reason);};refresh();
+ import('./assets/cosmic/world-v10/ios-fluidity-governor.mjs').then(m=>{count=Object.values(m.readPdFlags(location.search)).filter(Boolean).length;refresh();}).catch(e=>{reason=String(e.message||e);refresh();});
+ setInterval(()=>{if(!document.hidden)refresh();},1000);
+}
+</script>
 </body>
 </html>
