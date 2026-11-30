@@ -2,7 +2,7 @@
 import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs';
 import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs';
 import {registrySnapshot} from './resource-registry.mjs';
-import {fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,createCosmicRuntime,updateInPlace as updateCosmicRuntime,cosmicContextLost,cosmicContextRestored,COSMIC_MODULE_FLAGS} from './full-potential.mjs';
+import {fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,createCosmicRuntime,initializeCosmicPlanet,updateInPlace as updateCosmicRuntime,cosmicContextLost,cosmicContextRestored,COSMIC_MODULE_FLAGS} from './full-potential.mjs';
 const NOLIVE=Object.freeze({live:0});
 const TYPES=Object.freeze({0:'rock',1:'aquatic',2:'gas',3:'ice',4:'volcanic',6:'spectralMetallic',9:'spectralMetallic',10:'rock',11:'earth'});
 export function legacyDescriptor(p){
@@ -12,7 +12,7 @@ export function legacyDescriptor(p){
 }
 export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapter,makeCompositor=createSceneCompositor,onFallback=()=>{},search='',cosmic=null}={}){
  if(cosmic) cosmic.otherBytes=()=>Math.max(cosmic.baseReserve??0,(adapter?.gpuBytes??0)+(compositor?.bytes??0));
- const fx=fpFlags(search);const experimental=COSMIC_MODULE_FLAGS.some(m=>fx[m[2]]);let runtime=null,runtimeKey=null,lost=false;const frameInput={pixelX:0,pixelY:0,width:1,height:1,timeSec:0};const runtimeInput={isPageHidden:false,isGasGiant:false,frame:frameInput,audio:null};let lod=null,lastTier=-1,grow=0,growKey=null,fade=0;
+ const fx=fpFlags(search);const experimental=COSMIC_MODULE_FLAGS.some(m=>fx[m[2]]);let runtime=null,runtimeKey=null,runtimeInitialized=false,lost=false;const frameInput={pixelX:0,pixelY:0,width:1,height:1,timeSec:0};const runtimeInput={isPageHidden:false,isGasGiant:false,frame:frameInput,audio:null};let lod=null,lastTier=-1,grow=0,growKey=null,fade=0;
  const aud={},audOpts={reducedMotion:false,reactivity:'full'};   // paquet audio et options réutilisés : aucune allocation par image
  let focusI=-1,focusT=9,cityDirs=null,cityKey=null;const focusOut={city:-1,level:0};   // objets réutilisés : aucune allocation par image ni au tap
  const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
@@ -78,9 +78,10 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
    if(fx.act&&focusI>=0){focusT+=gesture?0:Math.max(0,Math.min(.25,delta||0));const f=tier<1||reducedMotion?(focusT<5.5?1:0):focusT<.6?ease(focusT/.6):focusT<5.5?1:ease(1-(focusT-5.5)/1.2);/* palier 0 ou réduire les animations : rien d'animé (allumé puis éteint net) */fp.focusCity=focusI;fp.focus=f;fp.pop=reducedMotion||tier<1?0:f;if(f<=0&&focusT>5.5)focusI=-1;}
    else{fp.focusCity=-1;fp.focus=fp.pop=0;}
    if(experimental){
-    if(runtimeKey!==key){let seed=0;const str=String(d.seed);for(let j=0;j<str.length;j++)seed=Math.imul(seed,31)+str.charCodeAt(j)|0;runtime=createCosmicRuntime(fx,seed,tier);runtimeKey=key;}
+    if(runtimeKey!==key){let seed=0;const str=String(d.seed);for(let j=0;j<str.length;j++)seed=Math.imul(seed,31)+str.charCodeAt(j)|0;runtime=createCosmicRuntime(fx,seed,tier);runtimeKey=key;runtimeInitialized=false;}
     runtimeInput.isPageHidden=typeof document!=='undefined'&&document.hidden;runtimeInput.isGasGiant=d.type==='gas';runtimeInput.audio=aud.u;
     frameInput.width=width;frameInput.height=height;frameInput.timeSec=time;frameInput.pixelX=body.x;frameInput.pixelY=body.y;
+    if(!runtimeInitialized&&!runtimeInput.isPageHidden){const geo=planet.cosmicGeography;if(geo||runtimeInput.isGasGiant){runtimeInitialized=initializeCosmicPlanet(runtime,{...geo,seed:runtime.states[70].seed,isGasGiant:runtimeInput.isGasGiant});}}
     updateCosmicRuntime(runtime,delta,runtimeInput);fp.cosmicRuntime=runtime;
    }
    if(readyKey!==key||!adapter?.ready||!compositor||adapter.detailReady===false)return false;
