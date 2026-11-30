@@ -5,7 +5,7 @@ export const COSMIC_MODULE_FLAGS=Object.freeze([[54,2,"cosmicRareEventsV1"],[55,
 export const PD_FLAG_DEFAULTS=Object.freeze(Object.fromEntries(COSMIC_MODULE_FLAGS.map(m=>[m[2],false])));
 export function readPdFlags(search){
  const q=new URLSearchParams(search||''),flags={};
- for(const k of Object.keys(PD_FLAG_DEFAULTS))flags[k]=q.get(k)==='1';
+ for(const k of Object.keys(PD_FLAG_DEFAULTS))flags[k]=q.get('cosmicDev')==='1'&&q.get(k)==='1';
  return Object.freeze(flags);
 }
 export function clampDelta(rawDt){return Number.isFinite(rawDt)&&rawDt>0?Math.min(rawDt,PD_MAX_DT):0;}
