@@ -79,7 +79,7 @@ vec3 pdCosmicLiquid(PdSharedSurfaceFrame f,vec3 color,float liquidMask){
  if(f.gas<0.5 && w>0.01){
   // #77 CPU transmission already contains Beer-Lambert and Fresnel.
   vec3 transmission=clamp(optics.rgb,0.0,1.0);
-  float fresnel=clamp(optics.w+(1.0-optics.w)*pow(1.0-f.viewCos,5.0),0.0,1.0);
+  float fresnel=clamp(optics.w,0.0,1.0);
   color=mix(color,color*transmission+vec3(0.08,0.13,0.18)*fresnel,w);
  }
  return color;
@@ -207,6 +207,9 @@ void main(){
    m.emission+=pdEvaluateSpectralMetallicAccent(uMineralTint,max(dot(normal,v),0.),terrain.a,uCosmicEnv.z)*smoothstep(-.1,.3,dot(n,l));
  }
  #endif
+#ifdef PD_COSMIC_PACK_V1
+ if(pdForegroundWeight()>0.01)m.emission=pdSoftLimitOledEmissive(m.emission);
+ #endif
  vec3 color=shadeWorld(m,normal,l,v,visibility,clamp(uSunColor,vec3(0.),vec3(2.))*uSunIntensity, dot(n,l));
  #ifdef PD_COSMIC_PACK_V1
  PdSharedSurfaceFrame sf=pdBuildSharedSurfaceFrame(n,normal,l,v);
@@ -215,8 +218,7 @@ void main(){
  // #72 spatial mask not yet packed: fail closed, no phantom solids.
  color=pdCosmicOpaque(sf,color,color,0.0);
  color=pdCosmicGas(sf,color);
- float w=pdForegroundWeight();
- if(w>0.01){color=mix(color,pdSoftLimitOledEmissive(color),clamp(w,0.0,1.0));}
+
  #endif
  if(uFamily==0||uFamily==1){
  float a=uTime*(.015+.008*cos(n.y*6.));
