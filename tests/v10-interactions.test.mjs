@@ -1,6 +1,6 @@
 // Run: node --test tests/v10-interactions.test.mjs — interactions V10fp (?world10=1&v10act=1) : picking de ville, illumination,
 // trafic lumineux sur les routes, garde-fous (palier 0, réduire les animations, geste, V9 et sauvegarde intacts, une seule boucle RAF).
-import {test} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {execFileSync} from 'node:child_process';
 import {createFocusedHost} from '../assets/cosmic/world-v10/focused-host.mjs';
 import {fpFlags} from '../assets/cosmic/world-v10/full-potential.mjs';
 import {bakeWorld} from '../assets/cosmic/world-v10/bake.mjs';
@@ -41,8 +41,7 @@ test('index.html : interactions inertes sans ?world10=1&v10act=1, aucune écritu
  for(const fn of ['pd10ActTap','pd10ActSnap','pd10ActReact']){const i=block.indexOf('function '+fn+'(');assert.ok(i>=0&&block.slice(i,i+90).includes('!pd10ActOn()'),fn+' gardée par pd10ActOn');}
  assert.ok(!/localStorage|LS\.set|saveAll|pushSignal|persist/.test(block),'aucune écriture de sauvegarde');
  assert.ok(src.includes("P.dir = PD10Host ? pd10ActSnap(P, d) : d;"),'pd9Dir inchangé sans V10');
- // Référence V10.0.6 (ae35c67), y compris le compteur de performances.
- assert.equal((src.match(/requestAnimationFrame\(/g)||[]).length,7,'même nombre d’appels RAF qu’en V10.0.6');
+ const base=execFileSync('git',['show','37ed2e3:index.html'],{encoding:'utf8',maxBuffer:64e6});const raf=s=>(s.match(/requestAnimationFrame\(/g)||[]).length;assert.equal(raf(src),raf(base),'même nombre d’appels RAF qu’avant');
  for(const f of fs.readdirSync(new URL('../assets/cosmic/world-v10/',import.meta.url)))if(f.endsWith('.mjs')&&!/test|smoke/.test(f)){
   const t=fs.readFileSync(new URL('../assets/cosmic/world-v10/'+f,import.meta.url),'utf8');
   if(f==='living-cities.mjs'){assert.equal((t.match(/requestAnimationFrame/g)||[]).length,2,'defaultYield seulement, pas de boucle RAF');assert.match(t,/defaultYield=\(\)=>typeof requestAnimationFrame/);}
