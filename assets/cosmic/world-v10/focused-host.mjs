@@ -46,7 +46,8 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
  function onLost(e){if(closed)return;e?.preventDefault?.();if(lost)return;lost=true;epoch++;requested=readyKey=null;if(runtime)cosmicContextLost(runtime);disposeResources();initializing=null;}
  function onRestored(){if(closed||!lost)return;lost=false;failed=false;initializing=null;if(runtime)cosmicContextRestored(runtime);}
  if(experimental){gl.canvas.addEventListener('webglcontextlost',onLost);gl.canvas.addEventListener('webglcontextrestored',onRestored);}
- return {
+ let removeDiag=null;
+ const host={
   draw({planet,body,basis,light,width,height,audio=0,time=0,delta=0,tier=2,growth=1,appTier,mobile=true,px,gesture=false,era=5,eraPc=1,playing=false,reducedMotion=false,inApp=false,audioIn=null,reactivity}={}){
    if(closed||failed||lost||!enabled)return false;
    if(typeof document!=='undefined'&&document.hidden){resumeVisual=true;return false;}
@@ -106,10 +107,12 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   get focus(){focusOut.city=focusI;focusOut.level=fp.focus;return focusOut;},
   leave(){focusI=-1;if(requested!==null)stop();},
   contextLost(){if(experimental)onLost();else fail(Error('V10 context lost'));},contextRestored(){if(experimental)onRestored();},
-  dispose(){if(closed)return;closed=true;if(experimental){gl.canvas.removeEventListener('webglcontextlost',onLost);gl.canvas.removeEventListener('webglcontextrestored',onRestored);}epoch++;requested=readyKey=null;disposeResources();},
+  dispose(){if(closed)return;closed=true;removeDiag?.();if(experimental){gl.canvas.removeEventListener('webglcontextlost',onLost);gl.canvas.removeEventListener('webglcontextrestored',onRestored);}epoch++;requested=readyKey=null;disposeResources();},
   get stats(){return {bake:adapter?.bake??null,target:compositor?.size??null,targetBytes:compositor?.bytes??0,lod,tier:lastTier,flags:fx,growth:grow,draws:fp.draws,trafficDraws:fp.trafficDraws,focus:{city:focusI,level:fp.focus},audio:{bass:aud.sb,mid:aud.sm,high:aud.sh,level:aud.sl,kick:aud.kick,wave:aud.wave,storm:aud.storm,burstAge:aud.burstAge,cap:aud.cap},gpuBytes:adapter?.gpuBytes??0,cacheBytes:adapter?.cacheBytes??0,registry:registrySnapshot()};},
   get state(){return closed?'closed':failed?'fallback':!enabled?'disabled':readyKey?'ready':requested?'loading':'idle';}
  };
+ if(typeof document!=='undefined'&&new URLSearchParams(search||window.location.search).get('diagnostics')==='1') removeDiag=mountFocusedDiagnostics(host);
+ return host;
 }
 
  // Experimental local geography only; not a sample of the baked legacy terrain.
@@ -130,3 +133,18 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
  }
  return p;
  }
+
+// Opt-in diagnostics: DOM only, no RAF, GPU query, audio or persistence.
+function mountFocusedDiagnostics(host){
+ const button=document.createElement('button'), panel=document.createElement('section'), output=document.createElement('pre');
+ button.type='button';button.textContent='Diagnostics';button.setAttribute('aria-expanded','false');
+ button.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 72px);z-index:2147483646;padding:10px;color:white;background:#202632;border:1px solid #8793a8;border-radius:8px;touch-action:manipulation';
+ panel.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 120px);max-width:calc(100vw - 32px);max-height:60vh;overflow:auto;z-index:2147483646;padding:12px;background:#141923;color:white;border-radius:8px;box-sizing:border-box';
+ panel.hidden=true;panel.setAttribute('aria-label','Diagnostics moteur');output.style.cssText='white-space:pre-wrap;margin:0;font:12px monospace';panel.appendChild(output);
+ let timer=null;
+ function refresh(){const s=host.stats;output.textContent='DIAGNOSTICS — moteur focalisé\nÉtat : '+host.state+'\nTier : '+(s.tier>=0?s.tier:'non mesuré')+'\nDraws (compteur hôte) : '+s.draws+'\nGPU suivi : '+((s.gpuBytes+s.targetBytes)/1048576).toFixed(2)+' Mio (partiel)\nFPS / ms / VRAM totale / privé : non mesurés';}
+ function toggle(){panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden){clearInterval(timer);timer=null;}else{refresh();timer=setInterval(refresh,1000);}}
+ function mount(){document.body.append(button,panel);}
+ button.addEventListener('click',toggle);if(document.body)mount();else document.addEventListener('DOMContentLoaded',mount,{once:true});
+ return ()=>{clearInterval(timer);document.removeEventListener('DOMContentLoaded',mount);button.removeEventListener('click',toggle);button.remove();panel.remove();};
+}
