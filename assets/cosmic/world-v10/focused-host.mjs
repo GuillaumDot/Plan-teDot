@@ -111,7 +111,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   get stats(){return {bake:adapter?.bake??null,target:compositor?.size??null,targetBytes:compositor?.bytes??0,lod,tier:lastTier,flags:fx,growth:grow,draws:fp.draws,trafficDraws:fp.trafficDraws,focus:{city:focusI,level:fp.focus},audio:{bass:aud.sb,mid:aud.sm,high:aud.sh,level:aud.sl,kick:aud.kick,wave:aud.wave,storm:aud.storm,burstAge:aud.burstAge,cap:aud.cap},gpuBytes:adapter?.gpuBytes??0,cacheBytes:adapter?.cacheBytes??0,registry:registrySnapshot()};},
   get state(){return closed?'closed':failed?'fallback':!enabled?'disabled':readyKey?'ready':requested?'loading':'idle';}
  };
- if(typeof document!=='undefined'&&new URLSearchParams(search||window.location.search).get('diagnostics')==='1') removeDiag=mountFocusedDiagnostics(host);
+ if(typeof document!=='undefined'&&(new URLSearchParams(search).get('diagnostics')==='1'||new URLSearchParams(window.location.search).get('diagnostics')==='1')) removeDiag=mountFocusedDiagnostics(host);
  return host;
 }
 
@@ -137,14 +137,16 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
 // Opt-in diagnostics: DOM only, no RAF, GPU query, audio or persistence.
 function mountFocusedDiagnostics(host){
  const button=document.createElement('button'), panel=document.createElement('section'), output=document.createElement('pre');
- button.type='button';button.textContent='Diagnostics';button.setAttribute('aria-expanded','false');
- button.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 72px);z-index:2147483646;padding:10px;color:white;background:#202632;border:1px solid #8793a8;border-radius:8px;touch-action:manipulation';
- panel.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 120px);max-width:calc(100vw - 32px);max-height:60vh;overflow:auto;z-index:2147483646;padding:12px;background:#141923;color:white;border-radius:8px;box-sizing:border-box';
- panel.hidden=true;panel.setAttribute('aria-label','Diagnostics moteur');output.style.cssText='white-space:pre-wrap;margin:0;font:12px monospace';panel.appendChild(output);
- let timer=null;
+ button.id='diag-toggle';panel.id='diag-overlay';
+ button.type='button';button.textContent='📊 Diagnostics';button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls',panel.id);
+ button.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 72px);z-index:2147483646;padding:8px 12px;color:#9df;background:rgba(0,0,0,.78);border:1px solid rgba(255,255,255,.2);border-radius:6px;font:12px/1.2 sans-serif;touch-action:manipulation';
+ panel.style.cssText='position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 120px);max-width:calc(100vw - 32px);max-height:60vh;overflow:auto;z-index:2147483645;padding:12px;background:rgba(0,0,0,.78);color:white;border-radius:8px;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility .3s';
+ panel.setAttribute('aria-label','Diagnostics moteur');panel.setAttribute('aria-hidden','true');output.style.cssText='white-space:pre-wrap;margin:0;font:12px monospace';panel.appendChild(output);
+ let timer=null,open=false,disposed=false;
  function refresh(){const s=host.stats;output.textContent='DIAGNOSTICS — moteur focalisé\nÉtat : '+host.state+'\nTier : '+(s.tier>=0?s.tier:'non mesuré')+'\nDraws (compteur hôte) : '+s.draws+'\nGPU suivi : '+((s.gpuBytes+s.targetBytes)/1048576).toFixed(2)+' Mio (partiel)\nFPS / ms / VRAM totale / privé : non mesurés';}
- function toggle(){panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden){clearInterval(timer);timer=null;}else{refresh();timer=setInterval(refresh,1000);}}
- function mount(){document.body.append(button,panel);}
+ function toggle(){if(disposed)return;open=!open;panel.classList.toggle('show',open);panel.style.opacity=open?'1':'0';panel.style.visibility=open?'visible':'hidden';panel.style.pointerEvents=open?'auto':'none';button.setAttribute('aria-expanded',String(open));panel.setAttribute('aria-hidden',String(!open));if(!open){clearInterval(timer);timer=null;}else{refresh();timer=setInterval(refresh,1000);}}
+ function mount(){if(disposed||document.getElementById(button.id)||document.getElementById(panel.id))return;document.body.append(button,panel);}
+ host.toggleDiag=toggle;
  button.addEventListener('click',toggle);if(document.body)mount();else document.addEventListener('DOMContentLoaded',mount,{once:true});
- return ()=>{clearInterval(timer);document.removeEventListener('DOMContentLoaded',mount);button.removeEventListener('click',toggle);button.remove();panel.remove();};
+ return ()=>{disposed=true;clearInterval(timer);document.removeEventListener('DOMContentLoaded',mount);button.removeEventListener('click',toggle);button.remove();panel.remove();delete host.toggleDiag;};
 }
