@@ -11,6 +11,7 @@ import {createRequire} from 'node:module';
 import {readFileSync, mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const {chromium} = createRequire(import.meta.url)('playwright');
+const arcade = process.env.PD_ARCADE === '1';
 const base = process.env.PD_BASE || 'http://127.0.0.1:8080';
 const shots = process.argv[2] || null;
 // PD_ONLY=mondes|croissance|gazeuse : une seule partie (relance rapide après une correction).
@@ -57,7 +58,7 @@ async function open(query, tier = 1) {
   const page = await context.newPage(), errors = [], warnings = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') warnings.push(m.text()); });
-  await page.goto(base + '/index.html?' + query, {waitUntil: 'domcontentloaded', timeout: 90000});
+  await page.goto(base + '/index.html?' + query + (arcade ? '&cosmicArcade=1' : ''), {waitUntil: 'domcontentloaded', timeout: 90000});
   await page.waitForFunction(() => !!window.__pdLot3, null, {timeout: 90000});
   return {context, page, errors, warnings, requested};
 }
@@ -86,7 +87,7 @@ try {
     assert.equal(r.cosmic.palier, 4, family + ' : ras du sol');
     // Au plus 25 emplacements au stade 4 (ceux qui tomberaient à l'eau ou sur la lave sont retirés) ; bâtiments du monde dessinés.
     assert.equal(r.cosmic.stage, 4, family + ' : stade 4'); assert.ok(r.cosmic.instances >= 10 && r.cosmic.instances <= 36, family + ' : instances du stade 4 ' + r.cosmic.instances);
-    assert.equal(r.cosmic.models, 39, family + ' : 39 maquettes dans le tampon commun'); assert.ok(r.cosmic.drawnModels >= 4, family + ' : maquettes dessinées ' + r.cosmic.drawnModels);
+    assert.equal(r.cosmic.models, arcade ? 41 : 39, family + ' : maquettes du catalogue actif'); assert.ok(r.cosmic.drawnModels >= 4, family + ' : maquettes dessinées ' + r.cosmic.drawnModels);
     assert.equal(r.cosmic.health, 0, family + ' : santé ' + r.cosmic.healthText);
     assert.ok(r.cosmic.bytes > 0 && r.cosmic.bytes < 1048576, family + ' : GPU du pack ' + r.cosmic.bytes + ' o (budget palier 1 : 1 Mio)');
     assert.equal(r.glError, 0); assert.deepEqual(errors, [], family + ' : erreurs de page');
