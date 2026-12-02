@@ -4,7 +4,7 @@
 //   1) sans ?cosmic=1 : aucun fichier du pack chargé, zoom planète plafonné à 0,2 comme la V10.0.7 ;
 //   2) avec ?world10=1&cosmic=1 sur une planète earth : programmes compilés sans erreur, plongée P1 → P4 continue,
 //      5 instances (1 maison, 3 habitants, 1 véhicule), santé OK, GPU du pack sous le budget du palier, jour et nuit ;
-//   3) sur une géante gazeuse : aucune plongée, aucune instance ;
+//   3) sur une géante gazeuse : aucun village au sol, jamais de ras du sol (LOT 3 : seule la Citadelle d'Anneau, en vol) ;
 //   4) aucune erreur de page, aucune erreur WebGL.
 import {createRequire} from 'node:module';
 import {readFileSync, mkdirSync} from 'node:fs';
@@ -75,7 +75,7 @@ try {
     const z = await page.evaluate(() => window.__pdLot2.tick(2));
     assert.equal(z.pz, .2, 'sans drapeau, le zoom planète reste plafonné à 0,2');
     assert.equal(z.zoomMin, .2);
-    assert.ok(!requested.some(p => /cosmic-(layer|ground|instances|meshes|dive|pack-gpu|mesh-worker)/.test(p)), 'aucun fichier du pack sans ?cosmic=1');
+    assert.ok(!requested.some(p => /cosmic-(layer|ground|instances|meshes|dive|pack-gpu|mesh-worker|models-worker|world-models|village)|mega-vbo-factory|src\/vbo\//.test(p)), 'aucun fichier du pack sans ?cosmic=1');
     const t0 = await page.evaluate(() => window.__pdLot2.tapCenter());
     assert.equal(t0.hit, true, 'sans drapeau, une touche sur la planète est prise comme avant'); assert.equal(t0.mode, 'planet');
     assert.equal(z.glError, 0); assert.deepEqual(errors, []);
@@ -85,7 +85,7 @@ try {
   }
   // 2) Avec le drapeau, planète earth.
   {
-    const {context, page, errors, warnings, requested} = await open('advanced=1&world10=1&cosmic=1&diagnostics=1');
+    const {context, page, errors, warnings, requested} = await open('advanced=1&world10=1&cosmic=1&diagnostics=1&cosmicStage=1');   // stade 1 = la tranche du LOT 2
     await page.evaluate(() => window.__pdLot2.setup(11, 7));
     await page.evaluate(() => window.__pdLot2.zoom(.2));
     let r = await until(page, x => x.diveable || (x.cosmic && x.cosmic.state === 'error'), null, 400, 80);
@@ -136,7 +136,7 @@ try {
     ok('nuit, remontée à l\'orbite, aucune erreur de page ni WebGL');
     await context.close();
   }
-  // 3) Géante gazeuse : pas de sol, donc ni plongée ni instance.
+  // 3) Géante gazeuse : pas de sol, donc aucun village ni ras du sol (le LOT 3 y ajoute la Citadelle d'Anneau, en vol, vue 3/4 au plus).
   {
     const {context, page, errors} = await open('advanced=1&world10=1&cosmic=1');
     await page.evaluate(() => window.__pdLot2.setup(2, 7));
@@ -145,10 +145,10 @@ try {
     for (let i = 0; i < 30; i++) r = await page.evaluate(() => window.__pdLot2.tick());
     await page.evaluate(() => window.__pdLot2.zoom(.08));
     r = await page.evaluate(() => window.__pdLot2.tick(3));
-    assert.equal(r.diveable, false); assert.equal(r.pz, .2); assert.ok(!r.cosmic || r.cosmic.instances === 0);
+    assert.ok(r.pz >= .1154 - 1e-3, 'pas de ras du sol ' + r.pz); assert.ok(!r.cosmic || (r.cosmic.stage === 0 && r.cosmic.instances <= 1 && r.cosmic.palier <= 3));
     assert.equal(r.glError, 0); assert.deepEqual(errors, []);
     await shot(page, '9-gazeuse');
-    ok('géante gazeuse : aucune plongée, aucune instance (verrou gazeuse)');
+    ok('géante gazeuse : aucun village au sol, pas de ras du sol (verrou gazeuse)');
     await context.close();
   }
 } finally { await browser.close(); }

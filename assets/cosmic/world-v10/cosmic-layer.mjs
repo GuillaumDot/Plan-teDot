@@ -1,4 +1,7 @@
 // Pack cosmique · LOT 2 (Claude, 02/12/2026) : couche cosmique du gros plan V10, chargée seulement sous ?world10=1&cosmic=1.
+// LOT 3 : plongée sur les 6 mondes à surface (site adapté à chaque monde), maquettes du monde par rôle (foyer, atelier, monument),
+// 4 stades (campement, hameau, bourg, citadelle) tirés de l'ère V10 de la planète, croissance d'un stade en 1,8 s ;
+// sur la géante gazeuse, flotte au-dessus des nuages (seulement si ses maquettes existent dans le tampon commun).
 // Elle enveloppe le rendu planète V10 (renderer.mjs reste intact) : même passe hors écran, même compositeur, même boucle.
 // Rôle : plongée orbite (P1) → vue 3/4 (P3) → ras du sol (P4) sur une planète earth, une maison à 3 strates, un foyer de 3 habitants
 // et un véhicule à 4 organes, éclairés jour et nuit, qui suivent la musique sans jamais toucher au sol.
@@ -6,86 +9,50 @@
 import {allocateViews, PACK, writePackAudio, packInstanceMeta, packPosW, civRules, seedHash, mulberry32, createRateClock, tickRates, RATE, packBudgetBytes} from './cosmic-contracts.mjs';
 import {assertWorldHealth, healthText, describeShaderError} from './cosmic-guard.mjs';
 import {createPackBuffer} from './cosmic-pack-gpu.mjs';
-import {createInstanceRenderer, lampPosition, SLICE_INSTANCES} from './cosmic-instances.mjs';
+import {createInstanceRenderer, MAX_INSTANCES} from './cosmic-instances.mjs';
 import {createGroundRenderer, PATCH_RADIUS, MAX_CASTERS} from './cosmic-ground.mjs';
-import {createDiveCamera, diveFromZoom, palierOf, UNIT, DIVE_PZ_MIN} from './cosmic-dive.mjs';
-import {sliceMeshes} from './cosmic-meshes.mjs';
+import {createDiveCamera, diveFromZoom, palierOf, UNIT, DIVE_PZ_MIN, DIVE_PZ_TOP, DIVE_P3} from './cosmic-dive.mjs';
+import {buildMegaVBO, findModel, ANIM} from './mega-vbo-factory.mjs';
+import {HOUSE_LAMP} from './cosmic-meshes.mjs';
+import {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule,
+  stageParam, siteFrame, slotDirection} from './cosmic-village.mjs';
+import {WORLD_MODELS} from './cosmic-world-models.mjs';
 import {createPlanetRenderer} from './renderer.mjs';
+// Réexport : le village (stades, sites) vit dans cosmic-village.mjs ; les essais du LOT 2 l'importent toujours d'ici.
+export {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule, stageParam};
 export const cosmicFlag = search => { try { return new URLSearchParams(search || '').get('cosmic') === '1'; } catch (_){ return false; } };
 // Teintes d'atmosphère du moteur (tableau privé de renderer.mjs, même ordre de familles), pour le ciel et la brume.
 const TINTS = [[.18, .45, 1], [.12, .65, 1], [.45, .38, .3], [1, .25, .08], [.4, .7, 1], [.9, .65, .4], [.5, .3, 1]];
 const WARM = [1, .62, .32], NIGHT_SKY = [.006, .008, .016], NIGHT_ZENITH = [.0015, .0025, .007], NIGHT_HORIZON = [.008, .01, .02], BOUNCE = [.16, .17, .1], WHITE = [1, 1, 1];
 const clamp01 = x => x > 0 ? (x < 1 ? x : 1) : 0;
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-// Disposition de la tranche (repère du site : x est, z nord, en u ; cap 0 = façade vers le nord) : la maison face au foyer,
-// le véhicule garé de trois quarts entre le foyer et la maison. Le « nord » est le haut de l'écran au début de la plongée :
-// la vue au ras du sol regarde la maison. Tout tient dans ±2,6 u de large, la largeur visible d'un téléphone en portrait.
-export const SLICE_LAYOUT = Object.freeze([
-  Object.freeze({kind: 0, x: -.4, z: 4.3, yaw: Math.PI, scale: 1, pose: 0}),
-  Object.freeze({kind: 1, x: -1.15, z: .35, yaw: Math.PI - .35, scale: 1, pose: 0}),
-  Object.freeze({kind: 1, x: .3, z: .05, yaw: Math.PI + .45, scale: .96, pose: 1}),
-  Object.freeze({kind: 1, x: -.45, z: -.55, yaw: Math.PI + .1, scale: .62, pose: 2}),
-  Object.freeze({kind: 2, x: 1.55, z: 1.95, yaw: -2.45, scale: 1, pose: 0})
-]);
 // Brume : seulement dans la couche d'air basse (80 u) ; vue de haut, le rayon n'en traverse qu'une tranche (pas de voile gris en approche).
 const FOG_LAYER = 80, FOG_DENSITY = 1 / 700;
-// Ombres portées (rayon au sol, hauteur) par maquette.
-const CASTER = Object.freeze([[2.35, 6.0], [.22, 1.0], [1.0, 2.2]]);
-// Carte cube cuite (faces +X,-X,+Y,-Y,+Z,-Z, comme bake.mjs) : texel sous une direction.
-export function cubeTexel(d, size) {
-  const x = d[0], y = d[1], z = d[2], ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
-  let f, u, v;
-  if (ax >= ay && ax >= az){ if (x > 0){ f = 0; u = -z / ax; v = -y / ax; } else { f = 1; u = z / ax; v = -y / ax; } }
-  else if (ay >= az){ if (y > 0){ f = 2; u = x / ay; v = z / ay; } else { f = 3; u = x / ay; v = -z / ay; } }
-  else if (z > 0){ f = 4; u = x / az; v = -y / az; } else { f = 5; u = -x / az; v = -y / az; }
-  const px = Math.min(size - 1, Math.max(0, Math.floor((u + 1) / 2 * size))), py = Math.min(size - 1, Math.max(0, Math.floor((v + 1) / 2 * size)));
-  return f * 1e8 + 4 * (py * size + px);
-}
-const isLandAt = (world, d) => {
-  const t = cubeTexel(d, world.size), f = Math.floor(t / 1e8), i = t - f * 1e8, a = world.terrain[f];
-  return a[i + 1] < 90 && a[i + 2] < 140;
-};
-// Site de la plongée : la terre ferme la plus proche du point visé (à l'intérieur des côtes, jusqu'à 0,3 rad), sinon aucun foyer.
-export function findLand(world, P, out) {
-  if (!world?.terrain?.length || !(world.size > 0)) return false;
-  const t = [0, 0, 0], b = [0, 0, 0], q = [0, 0, 0];
-  const ax = Math.abs(P[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
-  t[0] = ax[1] * P[2] - ax[2] * P[1]; t[1] = ax[2] * P[0] - ax[0] * P[2]; t[2] = ax[0] * P[1] - ax[1] * P[0];
-  let l = Math.hypot(t[0], t[1], t[2]); t[0] /= l; t[1] /= l; t[2] /= l;
-  b[0] = P[1] * t[2] - P[2] * t[1]; b[1] = P[2] * t[0] - P[0] * t[2]; b[2] = P[0] * t[1] - P[1] * t[0];
-  const at = (rho, a, o) => { const c = Math.cos(rho), s = Math.sin(rho), ca = Math.cos(a), sa = Math.sin(a);
-    for (let k = 0; k < 3; k++) o[k] = P[k] * c + (t[k] * ca + b[k] * sa) * s; l = Math.hypot(o[0], o[1], o[2]); o[0] /= l; o[1] /= l; o[2] /= l; return o; };
-  const inland = d => { if (!isLandAt(world, d)) return false; let n = 0; const e = [0, 0, 0];
-    // six voisins à 0,02 rad (≈ 12 u) : au moins cinq à terre, sinon la côte passerait sous la maison
-    const c0 = d; for (let k = 0; k < 6; k++){ const a = k * Math.PI / 3; const tt = [0, 0, 0];
-      const ca = Math.cos(a), sa = Math.sin(a); for (let j = 0; j < 3; j++) tt[j] = t[j] * ca + b[j] * sa;
-      for (let j = 0; j < 3; j++) e[j] = c0[j] * Math.cos(.02) + tt[j] * Math.sin(.02); if (isLandAt(world, e)) n++; }
-    return n >= 5; };
-  if (inland(P)){ out[0] = P[0]; out[1] = P[1]; out[2] = P[2]; return true; }
-  for (let ring = 1; ring <= 30; ring++) for (let k = 0; k < 24; k++){
-    at(ring * .01, (k + (ring & 1) * .5) * Math.PI / 12, q);
-    if (inland(q)){ out[0] = q[0]; out[1] = q[1]; out[2] = q[2]; return true; }
-  }
-  return false;
-}
-// Constructeur de maquettes : Worker module (comme la cuisson V10), repli sur le fil principal.
-function defaultMeshes() {
+// Géante gazeuse : la plongée s'arrête à la vue 3/4 (aucun sol sous les nuages) ; plancher du zoom de l'appli correspondant.
+export const GAS_PZ_MIN = DIVE_PZ_TOP * Math.pow(DIVE_PZ_MIN / DIVE_PZ_TOP, DIVE_P3);
+// Fabrique du tampon commun (maquettes du LOT 2 et des 7 mondes) : Worker module (comme la cuisson V10), repli sur le fil principal.
+function defaultAtlas() {
   return new Promise((resolve, reject) => {
     let worker = null;
-    try { worker = new Worker(new URL('./cosmic-mesh-worker.mjs', import.meta.url), {type: 'module'}); }
-    catch (_){ try { resolve(sliceMeshes()); } catch (e){ reject(e); } return; }
+    const local = () => { try { resolve(buildMegaVBO(WORLD_MODELS)); } catch (e){ reject(e); } };
+    try { worker = new Worker(new URL('./cosmic-models-worker.mjs', import.meta.url), {type: 'module'}); }
+    catch (_){ local(); return; }
     const done = () => { try { worker.terminate(); } catch (_){ /* rien */ } };
-    worker.onmessage = ({data}) => { done(); if (data?.ok) resolve(data.meshes); else reject(Error(data?.error || 'maquettes indisponibles')); };
-    worker.onerror = e => { done(); try { resolve(sliceMeshes()); } catch (err){ reject(err); } e.preventDefault?.(); };
+    worker.onmessage = ({data}) => { done(); if (data?.ok) resolve(data.atlas); else reject(Error(data?.error || 'maquettes indisponibles')); };
+    worker.onerror = e => { done(); local(); e.preventDefault?.(); };
     worker.postMessage(1);
   });
 }
-export function createCosmicLayer({search = '', buildMeshes = defaultMeshes} = {}) {
-  const enabled = cosmicFlag(search);
+export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}) {
+  const enabled = cosmicFlag(search), forcedStage = stageParam(search);
   const views = enabled ? allocateViews() : null;
   const camera = createDiveCamera(), clock = createRateClock(), civ = {doctrine: -1, surfaceCiv: false, orbitalCiv: false};
   let gl = null, packGpu = null, objects = null, ground = null, res = 'idle', world = null, planet = null, planetType = null, planetSeed = null;
   let dive = 0, palier = 1, frameId = 0, health = 0, drawsLast = 0, placed = 0, hideMaquettes = false, siteKey = -1, closed = false;
+  // LOT 3 : table des maquettes du tampon commun, stade affiché et croissance, flotte gazeuse, bâtiments au sol (verrou gazeuse).
+  let table = null, fleetReady = false, gasMode = false, stage = 0, stageWanted = 1, growT = STAGE_GROW_SEC, demoT = 0, builtOnGround = 0;
+  const sitePoint = [0, 0, 1];
+  const rise = new Float32Array(MAX_INSTANCES), lampModel = [0, 0, 0];
   let beatPhase = 0, beatAmp = 0, lastKick = 0, kickT = -1, bpm = 96, quietT = 0, turret = 0, t0 = 0;
   const intervals = new Float32Array(8), sorted = new Float32Array(8); let nInt = 0, iInt = 0, bpmTarget = 0, lastAu = null, auB = null;
   const errors = [];
@@ -99,7 +66,7 @@ export function createCosmicLayer({search = '', buildMeshes = defaultMeshes} = {
     night: 0, lamp: U.lamp, fog: U.fog, casters: new Float32Array(MAX_CASTERS * 4), casterCount: 0, shadow: new Float32Array(3), micro: 1};
   const S = {rayR: new Float32Array(3), rayU: new Float32Array(3), rayF: new Float32Array(3), up: U.up, light: U.light, zenith: new Float32Array(3), horizon: new Float32Array(3),
     sunCol: new Float32Array(3), alpha: new Float32Array(2), night: 0};
-  const lampTmp = [0, 0, 0], inst = {x: 0, z: 0, yaw: 0, scale: 1};
+  const lampTmp = [0, 0, 0];
   function fail(where, error) {
     errors.push(typeof error === 'string' ? where + ' : ' + error : error && error.label ? error : describeShaderError(where, 'js', String(error?.message ?? error), ''));
     res = 'error'; disposeGL();
@@ -120,43 +87,110 @@ export function createCosmicLayer({search = '', buildMeshes = defaultMeshes} = {
         if (closed || res !== 'loading'){ g.dispose?.(); return; }
         if (g.error){ fail('sol', g.error); return; }
         ground = g;
-        const meshes = await buildMeshes();
+        const atlas = await buildMeshes();
         if (closed || res !== 'loading') return;
-        objects.upload(meshes);
+        objects.upload(atlas);
+        table = atlas.table;
+        fleetReady = table.some(t => t.world === 'gas' && t.role === 'citadelle');   // la flotte commence par sa Citadelle d'Anneau
         res = 'ready';
       } catch (e){ if (!closed) fail('chargement', e); }
     })();
   }
-  // Choix du site au début de la plongée (appelé par la caméra) et placement des 5 instances dans les vues partagées.
+  // Choix du site au début de la plongée (appelé par la caméra), puis disposition du village du stade courant (ou de la flotte).
   function pickSite(P, out) {
     placed = 0; siteKey = -1;
-    if (!views || !world || !civ.surfaceCiv) return -1;
-    if (!findLand(world, P, out)) return -1;
+    if (!views || !world || !table) return -1;
+    if (gasMode){ if (!fleetReady) return -1; out[0] = P[0]; out[1] = P[1]; out[2] = P[2]; }   // la flotte se tient au-dessus du point visé
+    else if (!civ.surfaceCiv || !findSite(world, P, out, planetType, VILLAGE_REACH)) return -1;
+    // Terrain sous chaque emplacement (règle du monde : terre ferme sur earth, pas de lave sur volcanic…), dans le repère de la caméra.
+    sitePoint[0] = out[0]; sitePoint[1] = out[1]; sitePoint[2] = out[2];
+    siteOk = gasMode || !basisNow ? null : siteRule(world, planetType);
+    if (siteOk) siteFrame(sitePoint, basisNow, frameN, frameE);
     const lon = Math.atan2(out[2], out[0]), lat = Math.asin(Math.max(-1, Math.min(1, out[1])));
     const key = (Math.round((lon + Math.PI) * 2000) * 8192 + Math.round((lat + Math.PI / 2) * 2000)) >>> 0;
-    const rnd = mulberry32(seedHash(planetSeed) ^ key);
     // Climat du site (chaleur, humidité de la carte cuite) → givre, mouillé, poussière (bits réservés aux lots suivants).
     const ti = cubeTexel(out, world.size), f = Math.floor(ti / 1e8), i = ti - f * 1e8, heat = world.climate[f][i] / 255, wet = world.climate[f][i + 1] / 255;
-    const fx = (heat < .3 ? 1 : 0) | (wet > .7 ? 2 : 0) | (wet < .2 && heat > .6 ? 4 : 0);
-    const doctrine = Math.max(0, civ.doctrine), roof = doctrine === 0 ? 2 : 0, P4 = views.instPos, M = views.instMeta;
-    SLICE_LAYOUT.forEach((L, k) => {
-      const j = L.kind === 1 ? .15 : 0, x = L.x + (rnd() - .5) * 2 * j, z = L.z + (rnd() - .5) * 2 * j;
-      const yaw = L.yaw + (L.kind === 1 ? (rnd() - .5) * .4 : 0), sc = L.scale * (L.kind === 1 ? .97 + rnd() * .06 : 1);
-      P4[k * 4] = x; P4[k * 4 + 1] = 0; P4[k * 4 + 2] = z; P4[k * 4 + 3] = packPosW(sc, yaw, L.kind === 1 ? rnd() * .25 : 0);
-      const seed8 = Math.floor(rnd() * 256);
-      M[k] = L.kind === 0 ? packInstanceMeta(1, roof, fx, doctrine, 0, 0, 2, 0, seed8)
-        : L.kind === 1 ? packInstanceMeta(8, Math.floor(rnd() * 16), fx, doctrine, 0, L.pose, 1, 0, seed8)
-        : packInstanceMeta(12, Math.floor(rnd() * 4), fx, doctrine, 0, 0, 3, 0, seed8);
-    });
-    objects?.setInstances(P4, M, SLICE_INSTANCES);
-    placed = SLICE_INSTANCES; siteKey = key;
-    // Ombres portées et lanterne : repère du site, calculés une fois par site.
-    G.casterCount = 0;
-    SLICE_LAYOUT.forEach((L, k) => { if (G.casterCount >= MAX_CASTERS) return; const c = G.casterCount * 4, sc = L.kind === 1 ? L.scale : 1;
-      G.casters[c] = P4[k * 4]; G.casters[c + 1] = P4[k * 4 + 2]; G.casters[c + 2] = CASTER[L.kind][0] * sc; G.casters[c + 3] = CASTER[L.kind][1] * sc; G.casterCount++; });
-    inst.x = P4[0]; inst.z = P4[2]; inst.yaw = SLICE_LAYOUT[0].yaw; inst.scale = 1;
-    lampPosition(inst, lampTmp);
+    siteFx = (heat < .3 ? 1 : 0) | (wet > .7 ? 2 : 0) | (wet < .2 && heat > .6 ? 4 : 0);
+    stage = gasMode ? 1 : stageWanted;
+    placeLayout(key, 0);   // au premier regard, le village est déjà là : pas de croissance
     return key;
+  }
+  let siteFx = 0, basisNow = null, siteOk = null;
+  const frameN = [0, 0, 0], frameE = [0, 0, 0], slotDir = [0, 0, 0];
+  const items = [], order = new Int32Array(MAX_INSTANCES), baseY = new Float32Array(MAX_INSTANCES), building = new Uint8Array(MAX_INSTANCES), ranges = [];
+  const isBuildingRole = r => r === 'foyer' || r === 'atelier' || r === 'monument';
+  // Disposition déterministe (graine de la planète ⊕ site) : les emplacements d'un stade gardent leur place au stade suivant ;
+  // ceux qui apparaissent (stade > prev, prev > 0) sortent du sol en 1,8 s. Instances regroupées par maquette (une tranche chacune).
+  function placeLayout(key, prev) {
+    const rnd = mulberry32(seedHash(planetSeed) ^ key), P4 = views.instPos, M = views.instMeta;
+    const slots = gasMode ? FLEET_SLOTS.map(S => ({stage: 1, pose: 0, ...S})) : stageSlots(stage);
+    const doctrine = Math.max(0, civ.doctrine);
+    items.length = 0;
+    slots.forEach((S, n) => {
+      const human = S.role === 'habitant', j = human ? .15 : 0;
+      const x = S.x + (rnd() - .5) * 2 * j, z = S.z + (rnd() - .5) * 2 * j;
+      const yaw = S.yaw + (human ? (rnd() - .5) * .4 : 0), sc = S.scale * (human ? .97 + rnd() * .06 : 1);
+      const ph = rnd() * .25, outfit = Math.floor(rnd() * 16), seed8 = Math.floor(rnd() * 256);
+      const model = findModel(table, gasMode ? 'gas' : planetType, S.role);
+      if (model < 0 || items.length >= MAX_INSTANCES) return;
+      if (siteOk && !siteOk(slotDirection(sitePoint, frameN, frameE, x, z, slotDir))) return;   // emplacement à l'eau, sur la lave…
+      items.push({n, model, x, y: S.y || 0, z, yaw, sc, ph, outfit, seed8, role: S.role, pose: S.pose || 0, stage: S.stage});
+    });
+    // Foyers : au moins 3 habitants par maison (garde-fou HOUSEHOLDS) ; on retire d'abord les foyers ajoutés par les stades.
+    for (;;){
+      const homes = items.filter(it => it.role === 'foyer').length, people = items.filter(it => it.role === 'habitant').length;
+      if (!homes || people >= 3 * homes) break;
+      let k = -1; items.forEach((it, j) => { if (it.role === 'foyer' && (k < 0 || it.n > items[k].n)) k = j; });
+      items.splice(k, 1);
+    }
+    items.sort((a, b) => a.model - b.model || a.n - b.n);
+    ranges.length = 0; for (let k = 0; k < table.length; k++) ranges.push([0, 0]);
+    let buildings = 0, houses = 0, citizens = 0, mainK = -1;
+    items.forEach((it, k) => {
+      const r = ranges[it.model]; if (!r[1]) r[0] = k; r[1]++;
+      const grows = prev > 0 && it.stage > prev;
+      building[k] = isBuildingRole(it.role) ? 1 : 0;
+      baseY[k] = it.y;
+      rise[k] = grows ? (building[k] ? (table[it.model].max[1] + .3) * it.sc : 1) : 0;
+      P4[k * 4] = it.x; P4[k * 4 + 1] = it.y - (grows ? (building[k] ? rise[k] : 60) : 0); P4[k * 4 + 2] = it.z;
+      P4[k * 4 + 3] = packPosW(it.sc, it.yaw, it.role === 'habitant' || gasMode ? it.ph : 0);
+      const roof = doctrine === 0 ? 2 : it.outfit % 3;
+      M[k] = it.role === 'habitant' ? packInstanceMeta(8, it.outfit, siteFx, doctrine, 0, it.pose, 1, 0, it.seed8)
+        : building[k] ? packInstanceMeta(it.role === 'foyer' ? 1 : it.role === 'atelier' ? 2 : 3, roof, siteFx, doctrine, 0, 0, 2, 0, it.seed8)
+        : packInstanceMeta(12, it.outfit & 3, siteFx, doctrine, 0, 0, 3, 0, it.seed8);
+      if (building[k]) buildings++; if (it.role === 'foyer') houses++; if (it.role === 'habitant') citizens++;
+      if (it.role === 'foyer' && it.stage === 1 && mainK < 0) mainK = k;
+      order[k] = it.n;
+    });
+    objects?.setInstances(P4, M, items.length, ranges);
+    placed = items.length; siteKey = key; builtOnGround = gasMode ? 0 : buildings; census.houses = houses; census.citizens = citizens;
+    growT = prev > 0 && !reducedNow ? 0 : STAGE_GROW_SEC;
+    // Ombres portées (repère du site) : la tranche d'abord (ordre des emplacements), puis le monument ; aucune pour la flotte.
+    G.casterCount = 0;
+    if (!gasMode) [...items.keys()].sort((a, b) => items[a].n - items[b].n).forEach(k => {
+      const it = items[k]; if (G.casterCount >= MAX_CASTERS || !(it.stage === 1 || it.role === 'monument')) return;
+      const t = table[it.model], c = G.casterCount * 4;
+      G.casters[c] = it.x; G.casters[c + 1] = it.z; G.casters[c + 2] = .45 * ((t.max[0] - t.min[0]) + (t.max[2] - t.min[2])) / 2 * it.sc; G.casters[c + 3] = t.max[1] * it.sc;
+      G.casterCount++;
+    });
+    // Lanterne près de la porte du foyer principal (celle de la maison du LOT 2, sinon devant la porte de la maquette du monde).
+    lampOn = false;
+    if (mainK >= 0){
+      const it = items[mainK], t = table[it.model], Lm = t.key === 'maison' ? HOUSE_LAMP : [0, Math.min(2.1, .45 * t.max[1]), t.max[2] + .3];
+      const c = Math.cos(it.yaw), sn = Math.sin(it.yaw), x = Lm[0] * it.sc, z = Lm[2] * it.sc;
+      lampTmp[0] = it.x + c * x + sn * z; lampTmp[1] = Lm[1] * it.sc + .05; lampTmp[2] = it.z - sn * x + c * z; lampOn = true;
+    }
+  }
+  const census = {houses: 0, citizens: 0};
+  let lampOn = false, reducedNow = false;
+  // Croissance d'un stade : les bâtiments nouveaux sortent du sol (1,8 s, départ rapide, arrivée douce), les habitants arrivent ensuite.
+  function growTick(dt) {
+    if (growT >= STAGE_GROW_SEC || !placed) return;
+    growT = Math.min(STAGE_GROW_SEC, growT + dt);
+    const t = growT / STAGE_GROW_SEC, e = 1 - (1 - t) * (1 - t) * (1 - t), P4 = views.instPos;
+    for (let k = 0; k < placed; k++) if (rise[k] > 0) P4[k * 4 + 1] = baseY[k] - (building[k] ? rise[k] * (1 - e) : t < 1 ? 60 : 0);
+    if (t >= 1) rise.fill(0);
+    objects?.updatePositions(P4);
   }
   // Tempo des habitants : intervalles entre kicks (médiane), ramené entre 70 et 135 BPM ; sans musique, battement lent à 0,15 Hz.
   function beat(aud, dt, reduced, time) {
@@ -276,7 +310,7 @@ export function createCosmicLayer({search = '', buildMeshes = defaultMeshes} = {
     const lx = U.light[0] * U.east[0] + U.light[1] * U.east[1] + U.light[2] * U.east[2], lz = U.light[0] * U.north[0] + U.light[1] * U.north[1] + U.light[2] * U.north[2], lh = Math.hypot(lx, lz);
     G.shadow[0] = lh > 1e-4 ? -lx / lh : 0; G.shadow[1] = lh > 1e-4 ? -lz / lh : 1; G.shadow[2] = Math.min(4, lh / Math.max(elev, .06));
     const cap = au ? Math.min(.2, au[7]) : 0, pulse = 1 + Math.min(.12 * (au ? au[0] : 0) + .08 * (au ? au[4] : 0), cap);
-    if (placed){
+    if (placed && lampOn && !gasMode){
       for (let k = 0; k < 3; k++) U.lamp[k] = U.east[k] * lampTmp[0] + U.up[k] * lampTmp[1] + U.north[k] * lampTmp[2];
       U.lamp[3] = 1.7 * U.night * pulse;
     } else U.lamp[3] = 0;
@@ -285,7 +319,8 @@ export function createCosmicLayer({search = '', buildMeshes = defaultMeshes} = {
     U.beat[0] = beatPhase; U.beat[1] = beatAmp * grow; U.beat[2] = turret; U.beat[3] = grow;
     const C = out.eye, cl = Math.hypot(C[0], C[1], C[2]);
     const reach = Math.acos(Math.min(1, 1 / cl)) + Math.acos(Math.max(-1, Math.min(1, (C[0] * s[0] + C[1] * s[1] + C[2] * s[2]) / cl)));
-    const skipBase = patchA >= .999 && reach < .7 * PATCH_RADIUS, groundFirst = patchA >= .999;
+    // Gazeuse : aucun sol ; la planète (fond nuageux) est toujours dessinée derrière la flotte.
+    const skipBase = !gasMode && patchA >= .999 && reach < .7 * PATCH_RADIUS, groundFirst = !gasMode && patchA >= .999;
     fillPack(frame, frame.tier);
     let n = 0;
     const groundPass = blended => {
@@ -298,7 +333,7 @@ export function createCosmicLayer({search = '', buildMeshes = defaultMeshes} = {
       packGpu.bind(); packGpu.upload(views.pack, frameId); packSamplers();
       if (groundFirst) groundPass(false);
       if (!skipBase){ restoreState(); base.draw(p, frame); packSamplers(); }
-      if (!groundFirst) groundPass(true);
+      if (!groundFirst && !gasMode) groundPass(true);
       if (placed && grow > 0){
         gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(ccw ? gl.CW : gl.CCW);
         n += objects.draw(U);
@@ -340,17 +375,28 @@ export function createCosmicLayer({search = '', buildMeshes = defaultMeshes} = {
       const dt = Math.max(0, Math.min(.05, Number(c.delta) || 0));
       t0 += dt;
       if (!enabled || closed) return frame;
-      if (res === 'idle' && c.type === 'earth' && c.tier >= 1 && (c.lod === 2 || c.lod === null) && gl) startResources();
-      const ok = res === 'ready' && c.type === 'earth' && planetType === 'earth' && civ.surfaceCiv && c.tier >= 1 && (c.lod === 2 || c.lod === null);
+      const surface = SURFACE_FAMILIES.includes(c.type), close = c.tier >= 1 && (c.lod === 2 || c.lod === null);
+      if (res === 'idle' && (surface || c.type === 'gas') && close && gl) startResources();
+      // Géante gazeuse : flotte au-dessus des nuages, seulement si ses maquettes sont dans le tampon commun (sinon verrouillée comme au LOT 2).
+      const gas = c.type === 'gas' && planetType === 'gas' && civ.orbitalCiv;
+      if (gas !== gasMode){ gasMode = gas; placed = 0; siteKey = -1; camera.reset(); }
+      const ok = res === 'ready' && c.type === planetType && close && (gas ? fleetReady : surface && civ.surfaceCiv);
       layer.diveable = ok;
-      const target = ok ? diveFromZoom(c.zoom) : 0;
+      reducedNow = !!c.reducedMotion;
+      // Stade : ère V10 de la planète (ou ?cosmicStage) ; un stade de plus fait sortir du sol ses nouveaux bâtiments.
+      if (forcedStage < 0){ if (placed && st.p3 > .5){ demoT += dt; if (demoT >= 7){ demoT = 0; stageWanted = stageWanted % 4 + 1; } } }
+      else stageWanted = forcedStage > 0 ? forcedStage : stageOfEra(frame.fp?.era ?? 5);
+      if (placed && !gasMode && stageWanted !== stage){ const prev = stage; stage = stageWanted; placeLayout(siteKey, stage > prev ? prev : 0); }
+      growTick(dt);
+      const target = ok ? Math.min(gasMode ? DIVE_P3 : 1, diveFromZoom(c.zoom)) : 0;   // gazeuse : pas de ras du sol
       dive += (target - dive) * Math.min(1, dt * 7); if (Math.abs(target - dive) < 1e-4) dive = target;
       palier = palierOf(palier, c.lod, dive);
       hideMaquettes = hideMaquettes ? dive > .06 : dive > .12;
       beat(frame.fp?.aud?.u, dt, !!c.reducedMotion, t0);
-      if (tickRates(clock, dt) & RATE.STATISTIC) health = assertWorldHealth(views, {surfaceCiv: civ.surfaceCiv, surfaceBuildings: placed ? 1 : 0, houses: placed ? 1 : 0, citizens: placed ? 3 : 0,
-        gpuBytes: layer.bytes, budgetBytes: packBudgetBytes(c.tier)});
+      if (tickRates(clock, dt) & RATE.STATISTIC) health = assertWorldHealth(views, {surfaceCiv: civ.surfaceCiv, surfaceBuildings: placed ? builtOnGround : 0,
+        houses: placed ? census.houses : 0, citizens: placed ? census.citizens : 0, gpuBytes: layer.bytes, budgetBytes: packBudgetBytes(c.tier)});
       st.active = false;
+      basisNow = Array.isArray(c.basis) && c.basis.length === 3 ? c.basis : null;
       const out = camera.update({basis: c.basis, win: c.win, dive: ok ? dive : 0, dt, gesture: !!c.gesture, reduced: !!c.reducedMotion, pick: pickSite});
       if (!out || !ok){ frame.cosmic = st; return frame; }
       st.active = true; st.dive = out.dive; st.p3 = out.p3; st.p4 = out.p4; st.out = out; st.hasSite = out.hasSite;
@@ -362,12 +408,13 @@ export function createCosmicLayer({search = '', buildMeshes = defaultMeshes} = {
       return frame;
     },
     diveable: false,
-    minZoom: DIVE_PZ_MIN,
+    get minZoom() { return gasMode ? GAS_PZ_MIN : DIVE_PZ_MIN; },
     get dive() { return dive; },
     get hidesMaquettes() { return hideMaquettes; },
     get bytes() { return (packGpu?.bytes || 0) + (objects?.bytes || 0) + (ground?.bytes || 0); },
     get stats() {
       return {state: closed ? 'closed' : res, palier, dive: Math.round(dive * 1000) / 1000, draws: drawsLast, bytes: layer.bytes, instances: placed, site: siteKey,
+        stage: placed && !gasMode ? stage : 0, growing: growT < STAGE_GROW_SEC, gas: gasMode, fleet: fleetReady, models: table ? table.length : 0, drawnTriangles: objects?.drawnTriangles || 0, drawnModels: objects?.drawnModels || 0,
         triangles: (objects?.triangles || 0) + (ground?.triangles || 0), bpm: Math.round(bpm), health, healthText: res === 'ready' || res === 'loading' ? healthText(health) : res === 'error' ? 'pack en erreur' : 'pack éteint',
         errors: errors.slice(0, 4)};
     },

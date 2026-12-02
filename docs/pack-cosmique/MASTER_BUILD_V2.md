@@ -198,11 +198,21 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
 - Tests : `node --test tests/cosmic-lot2.test.mjs` (11/11 : continuité de la caméra, descente sans passer sous le sol, cadrage portrait, paliers, maquettes orientées et déterministes, sol, bruit, carte cube, site, verrous) ; `node tests/cosmic-lot2-browser.mjs [dossier-captures]` (sans drapeau = V10.0.7, earth : P1 → P4, 5 instances, santé OK, nuit, remontée ; gazeuse : rien). Non-régression : contrats LOT 1, tests V10 (`test.mjs`, `browser-test.mjs`, `app-smoke.mjs`), tests Node existants.
 - iPhone (Guillaume) : lien `index.html?world10=1&cosmic=1&diagnostics=1`, planète earth, pincer au-delà du gros plan ; lire les i/s de la pastille sur 3 planètes (dont une gazeuse) ; écran verrouillé 2 min en musique.
 
-### LOT 3 — Mondes (drapeau `cosmic=1`)
+### LOT 3 — Mondes (drapeau `cosmic=1`) — étape 1 LIVRÉE le 02/12 sur `dev/claude-cosmic-pack`, en attente du test iPhone
 
 - 7 doctrines sur les familles V10 ; 4 stades sur la croissance des villes V10 ; monuments originaux ; flotte gazeuse ; régions = bassins versants et matrice amont → aval ; `applyOfflineStep` O(1) et bouclier familial ; constellation sur `SYS.planets` avec voisines préchauffées.
 - Ces fonctions remplacent les anciens numéros #25 à #53 et #69 à #76, qui ne sont plus utilisés.
 - Test fumée : crêtes visibles en orbite, évolution d'un stade en 1,8 s, changement de planète sans hausse de mémoire, flotte sur fond nuageux seul sur `gas`.
+- Démarré le 02/12 sur instruction de Guillaume (avant l'« OK » du LOT 2). Les fichiers annoncés par ChatGPT (archive LOT 3) ne sont pas arrivés : Claude écrit les maquettes, une étape par message.
+- **Étape 1 (livrée)** :
+  - `src/vbo/geo-primitives.mjs` : boîte (chanfreinée), solide de révolution (cylindre, cône, dôme, orbe), anneau, toit à deux pans, ouverture en retrait de 0,12 u, vitre ; ordre CCW vu de l'extérieur imposé face par face ; occlusion cuite 0,35 à 1. Interface standard : `{positions, normals, ao, partIds, materialIds, indices (Uint16), triCount}` (+ `pivots` des organes animés).
+  - `src/vbo/buildings-7worlds.mjs` : foyer, atelier et monument des 6 mondes à surface (la maison du LOT 2 reste le foyer de la Terre) et la Citadelle d'Anneau de la géante gazeuse (en vol, jamais au sol). 4 704 triangles ; foyers et ateliers ≤ 240, monuments ≤ 430, citadelle ≤ 600. Organe 3 = pièce tournante (ailes, grue, lentilles du phare, couronne, halo, astrolabe).
+  - Tampon commun (`mega-vbo-factory.mjs`, Worker `cosmic-models-worker.mjs`, catalogue `cosmic-world-models.mjs`) : 21 maquettes, 10 652 triangles, 0,43 Mio, indices 16 bits ; un appel de dessin par maquette présente.
+  - Village (`cosmic-village.mjs`, extrait de `cosmic-layer.mjs` qui le réexporte) : stades tirés de l'ère V10 (1 campement 5 emplacements, 2 hameau 10, 3 bourg 16, 4 citadelle 25), croissance d'un stade en 1,8 s ; chaque emplacement est vérifié sur le terrain du monde (terre ferme sur earth, pas de lave…) ; au moins 3 habitants par foyer (garde-fou HOUSEHOLDS). Essai : `?cosmicStage=1..4` ou `?cosmicStage=demo`.
+  - Géante gazeuse : la Citadelle d'Anneau flotte au-dessus des nuages, la plongée s'arrête à la vue 3/4 (plancher du zoom 0,115), aucun sol dessiné.
+  - Fichiers existants modifiés (2, règle B04) : `cosmic-instances.mjs` (un tampon commun, un VAO par maquette, pivots, classe vaisseau, matières des mondes 19 à 31) et `cosmic-layer.mjs` ; l'essai `tests/cosmic-lot2-browser.mjs` suit (stade 1 forcé).
+  - Essais : `node --test tests/cosmic-lot3.test.mjs` (4/4), `node tests/cosmic-lot3-browser.mjs [captures]`.
+- **Étape 2 (prochaine)** : `src/vbo/characters-heroes.mjs` (habitants des mondes et héros). Ensuite : régions, `applyOfflineStep`, constellation, flotte complète (navettes, collecteurs, escorteurs).
 
 ### LOT 4 — Vie et Blitz (drapeaux `cosmicLife=1`, `cosmicBlitz=1`)
 
@@ -214,4 +224,4 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
 - Code-Planète ; « Voyageurs de Piste » V1 par les transmissions existantes ; ambiance « Ocular » étendue ; plans de caméra.
 - Test fumée : laisser une trace (départ 1,6 s) ; l'ouvrir côté propriétaire (arrivée 3,2 s) ; restaurer un Code-Planète dans un onglet privé comme nouvelle planète ; écran verrouillé 2 min sans coupure.
 
-**Les LOT 1 et 2 sont livrés. Commence le LOT 3 seulement après l'« OK » de Guillaume sur le LOT 2, puis attends son « OK » à la fin de chaque lot.**
+**Les LOT 1 et 2 sont livrés, l'étape 1 du LOT 3 aussi (LOT 3 commencé à la demande de Guillaume avant son « OK » sur le LOT 2). Attends son « OK » à la fin de chaque lot.**
