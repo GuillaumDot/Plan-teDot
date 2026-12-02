@@ -4,6 +4,10 @@ Mis à jour le 02/12/2026 à 20 h 30 (Paris) par Claude. Ce haut de fichier fait
 
 **Règle automatique** : chaque mise en ligne ou étape importante met à jour ce fichier dans le même commit (Claude comme ChatGPT), pour que l'autre puisse toujours reprendre à jour.
 
+## Variantes arcade pour Claude · complément du LOT 4
+
+Les quatre générateurs sont disponibles dans `src/vbo/variantes-arcade/` (43 variantes brutes). Dans `cosmic-world-models.mjs`, importer au besoin `buildShip`, `buildBuilding` ou `buildHuman` depuis `../../../src/vbo/variantes-arcade/lot4.mjs`. Exemple de remplacement du seul champ d'un descripteur existant : `build: () => buildShip('navette')`. Même principe avec `buildBuilding('ice', 'atelier')` ou `buildHuman('femme', 'heros', 4)`. Garder la clé, la classe ANIM, le rôle et les règles de placement du descripteur. L'adaptateur traduit les matériaux, les pivots et les groupes d'animation des habitants au format LOT 4. Le catalogue actif reste celui du LOT 4 ; le monde gazeux utilise la flotte.
+
 ## En ligne
 - **V10.0.7 = main 1088fdc**, instantané exact cbb8b781 remis le 01/12 à 10 h 46 (Paris), GitHub Pages déployé à 10 h 47. Balise meta `pd-version` = 10.0.7.
 - Par défaut, l'appli dessine les planètes avec le rendu V9 de index.html. Le moteur V10 (assets/cosmic/world-v10, qui utilise Natural World V2.2) ne s'allume qu'avec `?world10=1`, jusqu'à la parité visuelle ; `world10=0` = secours de session. Les sauvegardes portent `generatorVersion` 10.
