@@ -2,7 +2,7 @@
 import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs';
 import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs';
 import {registrySnapshot} from './resource-registry.mjs';
-import {fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC} from './full-potential.mjs';
+import {fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,visibleWindow} from './full-potential.mjs';
 const NOLIVE=Object.freeze({live:0});
 const TYPES=Object.freeze({0:'rock',1:'aquatic',2:'gas',3:'ice',4:'volcanic',6:'spectralMetallic',9:'spectralMetallic',10:'rock',11:'earth'});
 export function legacyDescriptor(p){
@@ -12,6 +12,8 @@ export function legacyDescriptor(p){
 }
 export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapter,makeCompositor=createSceneCompositor,onFallback=()=>{},search=''}={}){
  const fx=fpFlags(search);let lod=null,lastTier=-1,grow=0,growKey=null,fade=0;
+ // Pack cosmique · LOT 2 : couche chargée seulement sous ?cosmic=1 (import dynamique) ; sans ce drapeau, rien ne change.
+ const cosmicOn=new URLSearchParams(search||'').get('cosmic')==='1';let cosmic=null;
  const aud={},audOpts={reducedMotion:false,reactivity:'full'};   // paquet audio et options réutilisés : aucune allocation par image
  let focusI=-1,focusT=9,cityDirs=null,cityKey=null;const focusOut={city:-1,level:0};   // objets réutilisés : aucune allocation par image ni au tap
  const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
@@ -24,7 +26,9 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   if(closed||failed||!enabled)return false;
   if(initializing)return initializing;
   initializing=(async()=>{try{
-   adapter=makeAdapter({enabled:true,onFallback:fail});
+   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
+   if(closed||failed)return false;
+   adapter=makeAdapter(cosmic?{enabled:true,onFallback:fail,createRenderer:g=>cosmic.wrap(g)}:{enabled:true,onFallback:fail});
    const owner=adapter,ok=await owner.init(gl);
    if(closed||failed||adapter!==owner)return false;
    if(!ok){fail(Error('V10 host initialization failed'));return false;}
@@ -40,7 +44,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   })();
  }
  return {
-  draw({planet,body,basis,light,width,height,audio=0,time=0,delta=0,tier=2,growth=1,appTier,mobile=true,px,gesture=false,era=5,eraPc=1,playing=false,reducedMotion=false,inApp=false,audioIn=null,reactivity}={}){
+  draw({planet,body,basis,light,width,height,audio=0,time=0,delta=0,tier=2,growth=1,appTier,mobile=true,px,gesture=false,era=5,eraPc=1,playing=false,reducedMotion=false,inApp=false,audioIn=null,reactivity,zoom=1}={}){
    if(closed||failed||!enabled)return false;
    let targetCap=0;
    if(fx.lod&&appTier!==undefined){
@@ -63,17 +67,19 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
    // V10fp villes : ère atteinte, croissance pendant l'écoute du morceau de la planète, lumière la nuit suivant la basse.
    if(growKey!==key){growKey=key;grow=0;fade=0;}
    grow=cityGrowth(grow,{floor:.5+.5*(Number.isFinite(eraPc)?eraPc:1),playing,dt:delta,reducedMotion});
-   const wantHouses=lod===null||lod>=2;
+   const wantHouses=(lod===null||lod>=2)&&!cosmic?.hidesMaquettes;   // plongée cosmique : les maquettes de villes s'effacent (fondu existant)
    fade=reducedMotion||!fx.flow?(wantHouses?1:0):fadeStep(fade,wantHouses,delta,CITY_FADE_SEC);
    audOpts.reducedMotion=!!reducedMotion;audOpts.reactivity=reactivity??defaultReactivity(inApp);
    audioPacket(fx.aud?(audioIn??(audio>0?audio:NOLIVE)):NOLIVE,aud,delta,audOpts);
-   fp.part=!!fx.part&&tier>=1;
+   fp.part=!!fx.part&&tier>=1&&!(cosmic&&cosmic.dive>.02);
    fp.living=!!fx.city&&tier>=1;fp.flow=!!fx.flow;fp.reveal=fx.flow?fade:1;fp.era=Math.max(0,Math.min(5,Math.trunc(era)||0));fp.growth=grow;fp.motion=reducedMotion||tier<1?0:1;fp.wind=reducedMotion||tier<2?0:.6+.4*aud.level;fp.gain=fade*cityLightGain(aud,1);fp.draws=0;fp.reduced=!!reducedMotion;fp.traffic=!!fx.act&&tier>=1;fp.trafficDraws=0;
    // Interactions (?v10act=1) : la ville touchée s'illumine 0,5 s, tient 5 s, s'éteint en 1 s ; en « réduire les animations », lumière seule.
    if(fx.act&&focusI>=0){focusT+=gesture?0:Math.max(0,Math.min(.25,delta||0));const f=tier<1||reducedMotion?(focusT<5.5?1:0):focusT<.6?ease(focusT/.6):focusT<5.5?1:ease(1-(focusT-5.5)/1.2);/* palier 0 ou réduire les animations : rien d'animé (allumé puis éteint net) */fp.focusCity=focusI;fp.focus=f;fp.pop=reducedMotion||tier<1?0:f;if(f<=0&&focusT>5.5)focusI=-1;}
    else{fp.focusCity=-1;fp.focus=fp.pop=0;}
    if(readyKey!==key||!adapter?.ready||!compositor||adapter.detailReady===false)return false;
-   try{const ok=compositor.draw(adapter,body,sceneFrame({basis,light,audio,time,delta,tier,growth,sunIntensity:body.sunI??1,sunColor:body.sun??[1,1,1],lod:fx.lod&&lod!==null?lod:2,targetCap,fp,gesture,flow:fx.flow,targetPixels:fx.win&&appTier!==undefined?targetPixelsForTier(tier):0}),width,height);if(!ok)fail(Error('V10 composition failed'));return ok;}
+   try{const fr=sceneFrame({basis,light,audio,time,delta,tier,growth,sunIntensity:body.sunI??1,sunColor:body.sun??[1,1,1],lod:fx.lod&&lod!==null?lod:2,targetCap,fp,gesture,flow:fx.flow,targetPixels:fx.win&&appTier!==undefined?targetPixelsForTier(tier):0});
+    if(cosmic){const w=fr.targetPixels>0?visibleWindow(body,width,height,fr.targetPixels):null;cosmic.prepare(fr,{basis,win:w?w.local:null,zoom,delta,gesture,reducedMotion,tier,lod:fr.lod,type:d.type});}
+    const ok=compositor.draw(adapter,body,fr,width,height);if(!ok)fail(Error('V10 composition failed'));return ok;}
    catch(e){fail(e);return false;}
   },
   // Picking sans hit-testing GPU : direction du point touché (rayon/sphère côté hôte), puis ville la plus proche dans les données CPU.
@@ -88,7 +94,11 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   leave(){focusI=-1;if(requested!==null)stop();},
   contextLost(){fail(Error('V10 context lost'));},
   dispose(){if(closed)return;closed=true;epoch++;requested=readyKey=null;disposeResources();},
-  get stats(){return {bake:adapter?.bake??null,target:compositor?.size??null,targetBytes:compositor?.bytes??0,lod,tier:lastTier,flags:fx,growth:grow,draws:fp.draws,trafficDraws:fp.trafficDraws,focus:{city:focusI,level:fp.focus},audio:{bass:aud.sb,mid:aud.sm,high:aud.sh,level:aud.sl,kick:aud.kick,wave:aud.wave,storm:aud.storm,burstAge:aud.burstAge,cap:aud.cap},gpuBytes:adapter?.gpuBytes??0,cacheBytes:adapter?.cacheBytes??0,registry:registrySnapshot()};},
+  get stats(){return {bake:adapter?.bake??null,target:compositor?.size??null,targetBytes:compositor?.bytes??0,lod,tier:lastTier,flags:fx,growth:grow,draws:fp.draws,trafficDraws:fp.trafficDraws,focus:{city:focusI,level:fp.focus},audio:{bass:aud.sb,mid:aud.sm,high:aud.sh,level:aud.sl,kick:aud.kick,wave:aud.wave,storm:aud.storm,burstAge:aud.burstAge,cap:aud.cap},gpuBytes:(adapter?.gpuBytes??0)+(cosmic?.bytes||0),cacheBytes:adapter?.cacheBytes??0,registry:registrySnapshot(),cosmic:cosmic?cosmic.stats:null};},
+  // Pack cosmique : la plongée sous le gros plan n'est permise que si la couche est prête (planète earth, palier ≥ 1).
+  get diveable(){return !!cosmic&&cosmic.diveable===true&&!failed&&!closed&&enabled;},
+  get diveMinZoom(){return cosmic?cosmic.minZoom:.2;},
+  get dive(){return cosmic&&!failed&&!closed?cosmic.dive:0;},
   get state(){return closed?'closed':failed?'fallback':!enabled?'disabled':readyKey?'ready':requested?'loading':'idle';}
  };
 }

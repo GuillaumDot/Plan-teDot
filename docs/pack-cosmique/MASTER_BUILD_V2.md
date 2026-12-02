@@ -187,11 +187,16 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
 - Tests : Node 12/12 ; navigateur 4/4 (bloc std140 de 384 o, 4 096 instances décodées à l'identique sur GPU, ShaderGuard, appli sans drapeau inchangée, pastille et rapport) ; tests V10 existants verts.
 - iPhone (Guillaume) : ouvrir avec `?diagnostics=1`, lire la pastille sur 3 planètes, verrouiller 2 min en musique, revenir, « Copier le rapport ».
 
-### LOT 2 — Tranche visuelle (drapeau `?world10=1&cosmic=1`)
+### LOT 2 — Tranche visuelle (LIVRÉ le 02/12 sur `dev/claude-cosmic-pack`, en attente du test iPhone)
 
 - Objectif : sur une planète `earth`, passer de l'orbite (P1) à la vue 3/4 (P3) puis au ras du sol (P4) sans coupure, avec 1 maison 3 strates, 1 foyer de 3 habitants et 1 véhicule à 4 organes, éclairés jour et nuit, réagissant à la musique sans toucher au sol.
-- Fichiers existants : `focused-host.mjs` (vues, bloc CosmicPack, remplissage par image), `renderer.mjs` (programme instancié). Nouveau : `cosmic-pack-gpu.mjs` (bloc uniforme, envoi unique), `cosmic-instances.mjs` (géométrie et occlusion cuite).
-- Test fumée : Chromium sans drapeau = V10.0.7 ; avec drapeau, 0 erreur de shader, instances visibles au P3/P4 sur `earth`, aucune sur `gas`, GPU suivi sous le budget du palier ; iPhone : i/s sur 3 planètes et lecture écran verrouillé 2 min.
+- Geste : le même pincement continue sous le gros plan historique (zoom planète 0,2 → 0,08) ; la plongée n'est permise que si la couche est prête (planète `earth`, palier appli ≥ 1, gros plan V10). Sans `?cosmic=1`, le plancher reste 0,2 et aucun fichier du pack n'est chargé.
+- Fichiers existants modifiés (2, règle B04) : `focused-host.mjs` (import dynamique de la couche sous `?cosmic=1`, injection par `createRenderer` de l'adaptateur, `prepare()` après `sceneFrame`, getters `diveable`, `diveMinZoom`, `dive`) et `index.html` (plancher du zoom `pdZoomMin()`, `pdDive()`, étiquettes et satellites effacés pendant la plongée, cartes de la planète masquées au ras du sol, touche sans effet sur les zones en plongée, pastille enrichie). `renderer.mjs` reste intact : la couche enveloppe le rendu planète au lieu de le modifier.
+- Nouveaux : `cosmic-dive.mjs` (caméra de plongée : perspective identique à l'orthographique V10 au départ, repère du site en u = 1/600 du rayon), `cosmic-meshes.mjs` + `cosmic-mesh-worker.mjs` (maquettes procédurales originales, occlusion cuite, construites hors du fil principal), `cosmic-pack-gpu.mjs` (bloc `CosmicPack`, un envoi par image), `cosmic-instances.mjs` (programme instancié : 3 maillages, 5 instances, organes animés selon la doctrine), `cosmic-ground.mjs` (calotte de sol de 0,45 rad reprenant `materials.glsl` et `relief-atmosphere.glsl`, bruit périodique pour le détail au ras du sol, ciel), `cosmic-layer.mjs` (chef d'orchestre : site sur la terre ferme, disposition, lumière jour/nuit, brume dans la couche d'air basse, santé, état WebGL restauré).
+- Musique : seuls l'eau, la lumière (fenêtres, lanterne, phares) et la mécanique (roues, échappement) réagissent ; tempo des habitants tiré des kicks, borné de 70 à 135 BPM, battement lent à 0,15 Hz sans musique ; « réduire les animations » coupe les mouvements.
+- Coût : 13 052 triangles en tout (sol 7 104, maison 4 124, habitant 640, véhicule 1 184), 0,36 Mio de GPU (budget du palier 1 : 1 Mio), 5 appels de dessin au ras du sol ; programmes compilés au premier gros plan sous drapeau, jamais au démarrage.
+- Tests : `node --test tests/cosmic-lot2.test.mjs` (11/11 : continuité de la caméra, descente sans passer sous le sol, cadrage portrait, paliers, maquettes orientées et déterministes, sol, bruit, carte cube, site, verrous) ; `node tests/cosmic-lot2-browser.mjs [dossier-captures]` (sans drapeau = V10.0.7, earth : P1 → P4, 5 instances, santé OK, nuit, remontée ; gazeuse : rien). Non-régression : contrats LOT 1, tests V10 (`test.mjs`, `browser-test.mjs`, `app-smoke.mjs`), tests Node existants.
+- iPhone (Guillaume) : lien `index.html?world10=1&cosmic=1&diagnostics=1`, planète earth, pincer au-delà du gros plan ; lire les i/s de la pastille sur 3 planètes (dont une gazeuse) ; écran verrouillé 2 min en musique.
 
 ### LOT 3 — Mondes (drapeau `cosmic=1`)
 
@@ -209,4 +214,4 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
 - Code-Planète ; « Voyageurs de Piste » V1 par les transmissions existantes ; ambiance « Ocular » étendue ; plans de caméra.
 - Test fumée : laisser une trace (départ 1,6 s) ; l'ouvrir côté propriétaire (arrivée 3,2 s) ; restaurer un Code-Planète dans un onglet privé comme nouvelle planète ; écran verrouillé 2 min sans coupure.
 
-**Le LOT 1 est livré. Commence par le LOT 2 seulement après l'« OK » de Guillaume, puis attends son « OK » à la fin de chaque lot.**
+**Les LOT 1 et 2 sont livrés. Commence le LOT 3 seulement après l'« OK » de Guillaume sur le LOT 2, puis attends son « OK » à la fin de chaque lot.**

@@ -464,6 +464,7 @@ html,body{font-size:12.5px}
 @media (prefers-reduced-motion:reduce){#sbody.swap>*{animation:none}}
 /* v32 */
 body.amb #top,body.amb #dock,body.amb #rail,body.amb #radio,body.amb #labels,body.amb #gp,body.amb #filters,body.amb #sheet,body.amb #card,body.amb #ret,body.amb #cross,body.amb #evo,body.amb #mpanel{opacity:0!important;pointer-events:none!important;transition:opacity .9s}
+body.pdDive #rail{opacity:0!important;pointer-events:none!important;transition:opacity .6s}
 .mpa{display:flex;gap:6px;padding:0 2px 8px}.mpa .btn{flex:1;height:30px;font-size:12px;gap:6px;padding:0 8px}.mpa .btn svg{width:12px;height:12px}
 .mpl .tr .ib{width:30px;height:30px;opacity:.55}.mpl .tr .ib svg{width:15px;height:15px}
 /* v33 */
@@ -4762,7 +4763,8 @@ function frameFocus(p, i){
   const topPad = 70 * RS; const v = 1 - (sh + topPad) / H;
   const fill = mode === 'planet' ? (cine ? .64 : .86) : .7;
   const d = Math.max(reach / (th * fill * v), reach * (H / 2) / (th * (mode === 'planet' ? .46 : .42) * W)) + r;
-  const dz = Math.max(r * 1.12, r * 1.12 + (d - r * 1.12) * pz); cam.g.dist = dz; const off = ((sh - topPad) / H) * th * dz; cam.g.t = [pos[0], pos[1] - off * Math.cos(cam.pitch), pos[2]];
+  if (pz < .2 && pdZoomMin() > pz) pz = .2;   // Pack cosmique · LOT 2 : sous 0,2, seule la plongée V10 avance (caméra de l'appli figée au gros plan)
+  const dz = Math.max(r * 1.12, r * 1.12 + (d - r * 1.12) * Math.max(pz, .2)); cam.g.dist = dz; const off = ((sh - topPad) / H) * th * dz; cam.g.t = [pos[0], pos[1] - off * Math.cos(cam.pitch), pos[2]];
 }
 
 /* ================= planet war table ================= */
@@ -4784,9 +4786,13 @@ const PD10_ENABLED = PD10_QUERY.get('world10') === '1' || PD10_QUERY.get('world1
 const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
+// Pack cosmique · LOT 2 : plancher du zoom planète. 0,2 comme avant ; 0,08 seulement si la plongée V10 est prête (?world10=1&cosmic=1, planète earth).
+function pdZoomMin(){return mode==='planet'&&PD10Host&&!PD10Failed&&PD10Host.diveable?PD10Host.diveMinZoom:.2;}
+function pdDive(){return mode==='planet'&&PD10Host&&!PD10Failed?(PD10Host.dive||0):0;}   // pack cosmique (?cosmic=1) : 0 hors plongée
+let PDDV=false;
 // Pack cosmique · LOT 1 (Claude, 02/12/2026) : diagnostic opt-in ?diagnostics=1 (docs/pack-cosmique). Sans ce paramètre, rien n'est chargé et PDDIAG reste null.
 var PDDIAG = null;
-if (PD10_QUERY.get('diagnostics') === '1') import('./assets/cosmic/world-v10/cosmic-diagnostics.mjs?v=10.0.7-c1').then(m => { PDDIAG = m.mountDiagnostics({version: () => document.querySelector('meta[name="pd-version"]')?.content, engine: pd10Status, mode: () => mode, tier: () => TIER, scale: () => scale, fcap: () => FCAP, host: () => PD10Host && PD10Host.stats, shaderErr: () => PDTX.shaderErr || ''}); }).catch(e => console.warn('[PlanèteDot] diagnostic indisponible :', e && e.message || e));
+if (PD10_QUERY.get('diagnostics') === '1') import('./assets/cosmic/world-v10/cosmic-diagnostics.mjs?v=10.0.7-c1').then(m => { PDDIAG = m.mountDiagnostics({version: () => document.querySelector('meta[name="pd-version"]')?.content, engine: pd10Status, mode: () => { const c = PD10Host && PD10Host.stats.cosmic; return mode + (c && c.state !== 'idle' ? ' · pack ' + c.state + ' · P' + c.palier + ' (plongée ' + c.dive + ', ' + c.instances + ' objets, ' + (c.bytes / 1048576).toFixed(2) + ' Mio)' : ''); }, tier: () => TIER, scale: () => scale, fcap: () => FCAP, host: () => PD10Host && PD10Host.stats, shaderErr: () => PDTX.shaderErr || '', health: () => { const c = PD10Host && PD10Host.stats.cosmic; return c ? c.healthText : 'pack éteint'; }, cosmicErrors: () => { const c = PD10Host && PD10Host.stats.cosmic; return c ? c.errors : null; }}); }).catch(e => console.warn('[PlanèteDot] diagnostic indisponible :', e && e.message || e));
 if(PD10_ENABLED){
   window.__pdWorld10=()=>({state:pd10Status(),preview:PD10_PREVIEW});
   cv.addEventListener('webglcontextlost',()=>{PD10Failed=true;PD10Host?.contextLost();});
@@ -4796,7 +4802,7 @@ function pd10FocusDraw(p,b,dt){
   if(!PD10_ENABLED||PD10Failed||PD10Closed||PD_REC_ACTIVE||!p||b.kind!==0||(!PD10_PREVIEW&&p.generatorVersion!==10))return false;
   if(![0,1,2,3,4,6,9,10,11].includes(p.type))return false;
   if(!PD10Host){
-    if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.0.7').then(m=>{
+    if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.0.7-c2').then(m=>{
       if(PD10Closed||PD10Failed)return;
       PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
     }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);});}
@@ -4807,7 +4813,7 @@ function pd10FocusDraw(p,b,dt){
     const basis=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>viewOf(p,axis));
     const light=Array.from(pdInF(pdFrame(b.x,b.y),b.L||[0,0,1],new Float32Array(3),0));
     glowFlush();
-    const ok=PD10Host.draw({planet:descriptor,body:b,basis,light,width:W,height:H,audio:Math.max(0,Math.min(1,b.lv||0)),time,delta:dt,tier:Math.max(0,Math.min(3,TIER)),growth:1,appTier:TIER,mobile:PD_MOBILE,px:2*b.r/Math.max(RS,.01),gesture:dragging||!!pinch,...pd10Extra(p)});
+    const ok=PD10Host.draw({planet:descriptor,body:b,basis,light,width:W,height:H,audio:Math.max(0,Math.min(1,b.lv||0)),time,delta:dt,tier:Math.max(0,Math.min(3,TIER)),growth:1,appTier:TIER,mobile:PD_MOBILE,px:2*b.r/Math.max(RS,.01),gesture:dragging||!!pinch,zoom:mode==='planet'?pz:1,...pd10Extra(p)});
     if(ok)pd9OccAdd(b);
     if(ok&&b.pd9&&PD10_QUERY.get('v10act')==='1'){const fr=!b.vw&&b.x===b.x&&b.y===b.y?pdFrame(b.x,b.y):null;pd9Seen(b,b.uq?pdVWq(b.uq,fr?PDB_VW:(b.vw||VWM)):(fr?PDB_VW:(b.vw||VWM)));}   // V10fp interactions : les réactions de zone (comète, faisceau, carte) suivent aussi la planète rendue par V10
     if(ok&&!PD10ACT.el&&PD10_QUERY.get('v10act')==='1')pd10ActTag();   // V10fp : panneau créé dès la première image V10, jamais au moment du tap
@@ -4827,18 +4833,18 @@ function renderPlanet(dt){ PASS.clear();
   skyFromCam();
   drawBG(cam.yaw * .06, cam.pitch * .06, speedFx(), null, null, 1.35);
   const pos = planetPos(p, i, time), pr = project(pos); picks = []; labsBegin();
-  const bodies = [];
+  const bodies = [], dv = pdDive(), lf = dv > 0 ? 1 - clamp(dv / .08, 0, 1) : 1;   // pack cosmique : étiquettes et satellites s'effacent dès que la plongée commence
   if (pr){
     const r = pxR(bodyR(p), pr.w); const isP = p.id === playingPlanet();
     const b = planetBody(p, pos, pr, r, isP ? audioLvl * .6 : 0, terrUniforms(p, ease(mapA)));
-    b.alpha = 1; b.rk = null; b.q = 1 + p.atmo * .55 + .12; b.L = PD10_ENABLED ? norm(b.L) : norm(b.L.map((v, k) => v * .9 + [-.55, .42, .72][k] * .18)); b.sunI = 1.1;   /* V10.0.4 : rendu V9 par défaut, la lumière garde son léger biais vers la caméra (V9.6) pour ne jamais atterrir face nuit ; terminateur géométrique de la PR #5 conservé pour ?world10=1 */ bodies.push(b); satellites(p, pos, bodyR(p), bodies); 
+    b.alpha = 1; b.rk = null; b.q = 1 + p.atmo * .55 + .12; b.L = PD10_ENABLED ? norm(b.L) : norm(b.L.map((v, k) => v * .9 + [-.55, .42, .72][k] * .18)); b.sunI = 1.1;   /* V10.0.4 : rendu V9 par défaut, la lumière garde son léger biais vers la caméra (V9.6) pour ne jamais atterrir face nuit ; terminateur géométrique de la PR #5 conservé pour ?world10=1 */  bodies.push(b); if (dv < .02) satellites(p, pos, bodyR(p), bodies); 
     curP = {p, x: pr.x, y: pr.y, r};
     p.terr.slice(0, 12).forEach((t, k) => { const v = viewOf(p, seedDir(t)); if (v[2] < .12) return;
       const x = pr.x + v[0] * r, y = pr.y - v[1] * r; const fl = flagsOn(p, t);
-      place(lab('t' + t.id, `<b>${esc(t.name)}</b>${plural(t.tracks.length, 'morceau', 'morceaux')}${fl ? ' · ' + plural(fl, 'pavillon') : ''}`, 'terr' + (selT >= 0 && k !== selT ? ' dim' : '')), x, y - 10 * RS, clamp((v[2] - .12) * 4, 0, 1) * ease(mapA) * (1 - (b.play || 0) * .9)); });
+      place(lab('t' + t.id, `<b>${esc(t.name)}</b>${plural(t.tracks.length, 'morceau', 'morceaux')}${fl ? ' · ' + plural(fl, 'pavillon') : ''}`, 'terr' + (selT >= 0 && k !== selT ? ' dim' : '')), x, y - 10 * RS, clamp((v[2] - .12) * 4, 0, 1) * ease(mapA) * (1 - (b.play || 0) * .9) * lf); });
     { const cq = conquest(p), la = p._la instanceof Map ? p._la : (p._la = new Map()), pm = b.play || 0;
       cq.items.filter(x => x.g > .001 && x.dir).sort((a, c) => c.share - a.share).slice(0, 10).forEach(x => { const v = viewOf(p, x.dir); if (v[2] < .2) return;
-        const zA = la.get(x.id) || 0, op = clamp((v[2] - .2) * 3, 0, 1) * (1 - pm + pm * zA) * ease(mapA); if (op < .02) return;
+        const zA = la.get(x.id) || 0, op = clamp((v[2] - .2) * 3, 0, 1) * (1 - pm + pm * zA) * ease(mapA) * lf; if (op < .02) return;
         place(lab('z' + x.id, `<b>${esc(x.title || '')}</b>${regName(p, x)}`, 'zn'), pr.x + v[0] * r, pr.y - v[1] * r + 8 * RS, op); }); }
   }
   hlTick(dt);
@@ -4846,7 +4852,7 @@ function renderPlanet(dt){ PASS.clear();
   bodies.sort((a, b) => b.w - a.w); useSP(); bodies.forEach(b=>{if(b.pd9===p&&pd10FocusDraw(p,b,dt))return;drawBody(b);});
 }
 function tapPlanet(x, y){
-  if (!curP) return false; const {p, r} = curP; const dx = (x - curP.x) / r, dy = -(y - curP.y) / r; const d2 = dx * dx + dy * dy; if (d2 > 1) return false;
+  if (!curP || pdDive() > .05) return false; /* en plongée, la vue orbitale n'est plus à l'écran : pas de zone touchée au hasard */ const {p, r} = curP; const dx = (x - curP.x) / r, dy = -(y - curP.y) / r; const d2 = dx * dx + dy * dy; if (d2 > 1) return false;
   const s = surfOf(p, [dx, dy, Math.sqrt(1 - d2)]); let best = -1, bd = -2;
   if (PD10Host && pd10ActTap(p, s)) return true;   // V10fp · interactions (?world10=1&v10act=1) : une ville touchée passe avant la zone ; sinon rien ne change
   p.terr.slice(0, 12).forEach((t, i) => { const d = dot(s, seedDir(t)); if (d > bd){ bd = d; best = i; } });
@@ -5272,7 +5278,7 @@ function frame(now, once){
   if (ECL < .45 && !eclOn){ eclOn = true; POST.flash = Math.max(POST.flash, .1); if (actx && SND.bus && SND.amb){ const t = actx.currentTime; tone(58, t, 3.2, .06, 'sine', true, 44); swell(t, 1.6, .02, 900, 200); } }
   else if (ECL > .8 && eclOn){ eclOn = false; POST.flash = Math.max(POST.flash, .22); if (actx && SND.bus && SND.amb){ const t = actx.currentTime; tone(1568, t, 1.4, .008); tone(2093, t + .05, 1.2, .006); } }
   const AF = !!(cine && cine.album && cine.t > 1.6);
-  if(PD10Host&&(mode!=='planet'||AF))PD10Host.leave();if(PD10ACT.i>=0){if(mode!=='planet'||AF||PD10ACT.miss>2)pd10ActHide();else PD10ACT.miss++;}   // V10fp : panneau retiré si la passe V10 ne l'a pas suivi depuis 3 images
+  if(PD10Host&&(mode!=='planet'||AF))PD10Host.leave();{const dvu=pdDive()>.3;if(dvu!==PDDV){PDDV=dvu;document.body.classList.toggle('pdDive',dvu);}}   /* pack cosmique : cartes de la planète effacées au ras du sol */if(PD10ACT.i>=0){if(mode!=='planet'||AF||PD10ACT.miss>2)pd10ActHide();else PD10ACT.miss++;}   // V10fp : panneau retiré si la passe V10 ne l'a pas suivi depuis 3 images
   if (mode === 'splash'){
     if (warpT >= 0){ warpT += rawDt / 4.2; const f = $('#flash'); f.style.opacity = clamp((warpT - .86) / .14, 0, 1) * .8; }
     if (INTRO.gl) introGL(); else renderSplash(dt); if (warpT < 0) fade(dt);
@@ -5349,14 +5355,14 @@ cv.addEventListener('pointermove', e => {
       cam.g.t = [cam.g.t[0] - CR[0] * dx * k + fx[0] / fl * dy * k, 0, cam.g.t[2] - CR[2] * dx * k + fx[2] / fl * dy * k]; gManual = false; }
     else if (!MENU.open){ cam.g.yaw -= dx * .006; cam.g.pitch = clamp(cam.g.pitch + dy * .004, .02, 1.45); }
   } else if (ptrs.size === 2 && pinch){ const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (mode === 'planet' || (mode === 'system' && focus)) pz = clamp(pinch.pz * pinch.d / Math.max(d, 1), .2, 1.8); else cam.g.dist = clamp(pinch.dist * pinch.d / Math.max(d, 1), 2.5, 600);
+    if (mode === 'planet' || (mode === 'system' && focus)) pz = clamp(pinch.pz * pinch.d / Math.max(d, 1), pdZoomMin(), 1.8); else cam.g.dist = clamp(pinch.dist * pinch.d / Math.max(d, 1), 2.5, 600);
     if (mode === 'planet' && curP){ const an = Math.atan2(b.y - a.y, b.x - a.x), da = wrapA(an - pinch.a, 0); pinch.a = an; if (Math.abs(da) > 1e-4 && Math.abs(da) < .6){ const F = pdFrameW(curP.x, curP.y); pdPivot(curP.p, F[2], -da); } } }
 });
 const endPtr = e => { const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size){ dragging = false; if (performance.now() - PIV.t > 90 || gestureMulti) PIV.w = 0; }
   if (p && !gestureMulti && !ptrs.size && p.moved < 14 && performance.now() - p.t0 < 550) { const r=cv.getBoundingClientRect(); tap((e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height); }
   if (!ptrs.size) gestureMulti = false; if (mode === 'splash'){ tilt.tx = 0; tilt.ty = 0; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch = null; dragging = false; });
-cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'planet' || (mode === 'system' && focus)){ pz = clamp(pz * Math.exp(e.deltaY * .0015), .2, 1.8); return; } if (mode === 'system' || mode === 'galaxy') cam.g.dist = clamp(cam.g.dist * Math.exp(e.deltaY * .0012), 2.5, 600); }, {passive: false});
+cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'planet' || (mode === 'system' && focus)){ pz = clamp(pz * Math.exp(e.deltaY * .0015), pdZoomMin(), 1.8); return; } if (mode === 'system' || mode === 'galaxy') cam.g.dist = clamp(cam.g.dist * Math.exp(e.deltaY * .0012), 2.5, 600); }, {passive: false});
 function tap(x, y){
   if (mode === 'splash'){ if (splashHit && Math.hypot(x - splashHit.x, y - splashHit.y) < splashHit.r) pdSplashGo(); return; }
   if (mode === 'planet'){ const hit = tapPlanet(x, y); if (!hit && sheetOpen) closeSheet(true); return; }
