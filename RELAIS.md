@@ -1,18 +1,18 @@
 # RELAIS PlanèteDot : à lire en premier quand Claude est indisponible
 
-Mis à jour le 27/11/2026 à 3 h 40 (Paris) par Claude. Claude reprend à son retour (quota réinitialisé le mercredi 2/12 à 10 h).
+Mis à jour le 02/12/2026 à 11 h 35 (Paris) par Claude. Ce haut de fichier fait foi ; les sections « Relais » plus bas sont l'historique.
 
 **Règle automatique** : chaque mise en ligne ou étape importante met à jour ce fichier dans le même commit (Claude comme ChatGPT), pour que l'autre puisse toujours reprendre à jour.
 
 ## En ligne
-- **V9.6 = index.html du commit ac887a0**, remis sur main par ChatGPT le 27/11 à 3 h 27 (commit dccf066) après la disparition des planètes sur iPhone. Balise meta `pd-version` = 9.6.
-- V9.7, V9.8 et V9.8.1 (villes dans le shader, b18fd7f) sont suspendues : diagnostic iOS à faire sur une branche avant toute remise en ligne.
-- Retour arrière possible : V9.8.1 = b18fd7f, V9.8 = d0916f8, V9.7 = 0d3e938, V9.6 = ac887a0. Revenir = reprendre index.html d'un de ces commits dans un nouveau commit sur main (jamais de réécriture d'historique).
+- **V10.0.7 = main 1088fdc**, instantané exact cbb8b781 remis le 01/12 à 10 h 46 (Paris), GitHub Pages déployé à 10 h 47. Balise meta `pd-version` = 10.0.7.
+- Par défaut, l'appli dessine les planètes avec le rendu V9 de index.html. Le moteur V10 (assets/cosmic/world-v10, qui utilise Natural World V2.2) ne s'allume qu'avec `?world10=1`, jusqu'à la parité visuelle ; `world10=0` = secours de session. Les sauvegardes portent `generatorVersion` 10.
+- Retour arrière possible : 3d45dec (30/11, diagnostics Safari, non retenu), V10.0.3 = f120720, V10.0.0 = 4427acd, V9.6 = ac887a0. Revenir = reprendre les fichiers d'un de ces commits dans un nouveau commit sur main (jamais de réécriture d'historique).
 
 ## Branches
-- main : version stable publiée + bibliothèque assets/cosmic/ (V1.8 a7d6823, V1.9 9df5744, NATURAL_WORLD_V20.md 4b5d68e, natural-world-v21 de ChatGPT 92004b4, natural-world-v22 de Claude). Aucun de ces modules n'est branché au rendu.
-- dev/claude-v99 : V9.9, en pause, pas encore de code (part de b18fd7f, à refaire depuis la version stable une fois le souci iOS compris).
-- ChatGPT : branches dev/chatgpt-sujet, créées depuis main.
+- main : version publiée + bibliothèque assets/cosmic/ (V1.8, V1.9, NATURAL_WORLD_V20.md, natural-world-v21 de ChatGPT, natural-world-v22 de Claude, world-v10).
+- Chaque agent travaille sur sa branche (dev/chatgpt-sujet, dev/grok-sujet, dev/claude-sujet), créée depuis main.
+- **dev/claude-cosmic-pack** (Claude, 02/12, depuis main 1088fdc) : pack cosmique. Lire `docs/pack-cosmique/MASTER_BUILD_V2.md` (prompt corrigé, source de vérité) et `AUDIT_MASTER_BUILD_V1.md` (77 exigences du Master Build du 01/12 comparées au code). LOT 1 livré : `assets/cosmic/world-v10/cosmic-contracts.mjs` (contrats gelés v1), `cosmic-guard.mjs` (ShaderGuard, santé, rapport assaini), `cosmic-diagnostics.mjs` (pastille `?diagnostics=1`), 3 lignes ajoutées et 1 modifiée dans index.html. Sans `?diagnostics=1`, rien n'est chargé. Tests : `node --test tests/cosmic-contracts.test.mjs`, puis `python3 -m http.server 8080` et `node tests/cosmic-lot1-browser.mjs`. LOT 1 testé par Guillaume sur iPhone le 02/12 à 10 h 54 : 59 i/s au palier 1, rapport de diagnostic sans erreur, son conservé écran verrouillé. LOT 2 en cours depuis son « OK » (même heure) : plongée orbite → vue 3/4 → ras du sol sous `?world10=1&cosmic=1`, une maison, un foyer de 3 habitants et un véhicule. dev/gemini-cosmic-ecosystems reste une source de prototypes, à reprendre module par module.
 
 ## Règles absolues
 1. index.html sur main ne change qu'avec l'accord explicite de Guillaume (il teste sur iPhone). Tout nouveau code passe par une branche labo, derrière un flag désactivé par défaut.
@@ -30,6 +30,7 @@ Mis à jour le 27/11/2026 à 3 h 40 (Paris) par Claude. Claude reprend à son re
 - Test minimal avant toute mise en ligne : aucune erreur console ni WebGL, la musique avance, l'écran verrouillé garde le son.
 
 ## V9.9 « Natural World », étape 1 : décisions moteur (Claude), d'après NATURAL_WORLD_V20.md
+(Historique : la V9.9 a été remplacée par la V10, qui reprend Natural World V2.2 dans assets/cosmic/world-v10.)
 - La surface reste calculée par pixel : sphère continue, sans couture ni saut de LOD.
 - Version de générateur par planète (`uGen`) : 0 = relief actuel, 1 = nouveau. Planètes existantes en 0.
 - Champs planétaires calculés une seule fois par graine dans un Worker, sur une cube-sphère (6 faces × 128²) envoyée au GPU en cube map, cache borné (planète visée + quelques voisines) : altitude grossière, température, humidité (pluies orographiques, ombre pluviométrique), vents par bandes de latitude, drainage jusqu'à la mer, lacs, aptitude à la végétation et aux villes.
