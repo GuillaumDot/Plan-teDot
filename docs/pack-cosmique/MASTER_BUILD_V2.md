@@ -1,0 +1,212 @@
+# PLANÈTEDOT — MASTER BUILD V2 (corrigé et vérifié contre la V10.0.7)
+
+```
+Branche de travail : dev/claude-cosmic-pack (créée depuis main 1088fdc = V10.0.7 validée). Main reste intouchable.
+Source à reprendre : dev/gemini-cosmic-ecosystems (prototypes), module par module, après relecture et tests.
+Moteur            : le moteur existant. Rendu par défaut = V9 de index.html. Le pack étend le moteur V10
+                    (assets/cosmic/world-v10, Natural World V2.2), uniquement sous drapeau.
+Direction         : « Fidélisme Arcade 1:1 » : orbite photoréaliste, diorama en option au palier P3,
+                    matière photoréaliste au palier P4.
+Cible et coût     : Safari iOS (iPhone) en premier, puis Android. 0 €. Zéro allocation dans les chemins chauds du pack.
+Protocole         : 5 lots courts, patch-only, drapeaux éteints par défaut, « OK » de Guillaume entre deux lots,
+                    validation sur son iPhone avant toute fusion.
+Remplace          : Master Build Ultime #1 à #77 du 01/12/2026 (audit : docs/pack-cosmique/AUDIT_MASTER_BUILD_V1.md).
+Date              : 02/12/2026
+```
+
+Bonjour,
+
+Tu développes le pack cosmique de PlanèteDot sur la branche `dev/claude-cosmic-pack`. Ce fichier est ta source de vérité. Il a été vérifié ligne à ligne contre le code réel de la V10.0.7 : chaque contrat ci-dessous existe déjà dans `assets/cosmic/world-v10/cosmic-contracts.mjs` (LOT 1 livré et testé). Les fonctions sont désignées par leur nom, jamais par un numéro.
+
+## 0. Règles du jeu (non négociables)
+
+1. **Lis d'abord** : `docs/pack-cosmique/AUDIT_MASTER_BUILD_V1.md`, le référentiel V10.0.7 (joint par Guillaume), `RELAIS.md` (haut du fichier), `assets/cosmic/world-v10/AGENTS.md`, puis chaque fichier que tu modifies, en entier.
+2. **Interdit** :
+   - modifier `main`, Supabase (schéma, règles d'accès, comptes, données), le stockage audio, les graines et les planètes existantes ;
+   - analyser la musique : aucun `AnalyserNode` ni `createMediaElementSource` sur le lecteur, aucune FFT ; on réutilise le spectre précalculé et le paquet audio existants ;
+   - un second moteur de rendu, de son, de génération de terrain ou de gouvernance des performances ;
+   - une seconde boucle `requestAnimationFrame` (tout passe par `frame()` d'`index.html`) ;
+   - `gl.getError`, `readPixels` ou `finish` à chaque image hors diagnostic ;
+   - un effet global (post-traitement, tone mapping, matériau imposé) sans test isolé et sans drapeau ;
+   - un nom, un personnage, un design ou une silhouette tirés d'une œuvre existante (films, jeux, licences) : toutes les créations sont originales ;
+   - toute ressource artistique inédite de Guillaume dans le dépôt public (dépôt public = tout le monde peut lire).
+3. **Sans drapeau, rien ne change** : même rendu, mêmes sons, mêmes sauvegardes que la V10.0.7. Preuve à chaque lot : tests existants verts et contrôle Chromium sans drapeau.
+4. **Patch-only** : au plus 2 fichiers existants modifiés par lot (la documentation ne compte pas). Les nouveaux modules sont des « feuilles » : pas d'import entre eux, sauf `cosmic-guard.mjs` qui peut être importé par tous.
+5. **Fin de lot** : commits séparés, tests Node + navigateur, `RELAIS.md` mis à jour dans le même commit, rapport de 6 lignes (fichiers, tests, ce qui reste à voir sur iPhone, retour arrière), puis tu attends « OK ».
+6. **Honnêteté** : Chromium avec WebGL logiciel n'est pas un iPhone. N'écris jamais « validé » avant le test de Guillaume sur son iPhone.
+
+## 1. Contrats gelés (version 1, déjà dans `cosmic-contracts.mjs`)
+
+Toute modification d'une taille, d'un bit ou d'un emplacement passe `COSMIC_CONTRACT_VERSION` à 2 et se justifie dans `RELAIS.md`.
+
+### A. Bus mémoire `SharedWorldViews` : un seul ArrayBuffer de 58 832 octets (< 62 Ko)
+
+Alloué une fois par session par `allocateViews()`, appelé par l'hôte V10 seulement quand un drapeau du pack est allumé. Jamais réalloué, même après une perte de contexte WebGL (ce sont des données CPU).
+
+| Vue | Type et taille | Rôle |
+|---|---|---|
+| `cells64` | Float32Array(384) | 64 cellules × 6 : solide, liquide, gaz, affinité, densité, alerte |
+| `regions6` | Float32Array(36) | couplage amont → aval entre 6 régions (bassins versants de Natural World) |
+| `zones6` | Float32Array(48) | 6 zones × 8 : lon, lat, état, alerte, échelle du monument, stade |
+| `citizensPos` | Float32Array(4096) | 512 habitants × 8 : lat, lon, hauteur, cap, cible, vitesse, phase ; 500 à 511 = voyageurs |
+| `citizensMeta` | Uint8Array(16384) | 512 × 32 octets : âge et sexe, métier, faction, 4 besoins, pose, objet, tenue, climat |
+| `heroes` | Float32Array(48) | 6 héros × 8 |
+| `travelers` | Float32Array(96) | 12 capsules × 8 |
+| `constellation` | Float32Array(432) | 6 planètes × 72 flottants (288 o) : état de veille |
+| `instPos` | Float32Array(4096) | 1024 instances × (x, y, z, w) ; w = échelle, cap et phase sur 24 bits (`packPosW`) |
+| `instMeta` | Uint32Array(1024) | 1024 instances × 32 bits (ci-dessous) |
+| `battle` | Float32Array(256) | grille 7 × 5 (35 × 4) + 12 piles × 8 |
+| `pack` | Float32Array(96) | bloc CosmicPack (24 vec4) |
+
+### B. 32 bits par instance (`packInstanceMeta`, jumeau GLSL `COSMIC_DECODE_GLSL`)
+
+| Bits | Champ | Sens |
+|---|---|---|
+| 0–4 | `materialId` | 32 matériaux discrets |
+| 5–8 | `outfitOrRoofId` | tenue ou variante de toit |
+| 9–11 | `climateFXMask` | givre, mouillé, poussière |
+| 12–14 | `factionCampId` | 0 à 6 ; 7 = voyageur |
+| 15–16 | `riposteState` | civil, prêt, brûlé, sélection |
+| 17–20 | `animPoseId` | 16 poses |
+| 21–22 | `circleLodId` | héroïque, ambiance, monument, objet ou véhicule |
+| 23 | `isHero` | échelle ×1,25 et liseré doré |
+| 24–31 | `seedColor8` | 256 teintes déterministes |
+
+L'attribut est un `uint` lu avec `vertexAttribIPointer`. Le décodage GPU est prouvé identique au JS sur 4 096 instances (`tests/cosmic-lot1-browser.mjs`).
+
+### C. Bloc `CosmicPack` : 24 vec4, un seul envoi par image
+
+`layout(std140) uniform CosmicPack { highp vec4 uCosmicPack[24]; };`, partagé par tous les programmes du pack (point de liaison 3), mis à jour par un seul `bufferSubData` par image. Repli si le bloc est refusé : `uniform highp vec4 uCosmicPack[24];`. Le `highp` est obligatoire : sans lui, un vertex shader en highp et un fragment en mediump refusent de se lier (erreur reproduite).
+
+| Emplacement | x | y | z | w |
+|---|---|---|---|---|
+| 0 CAMERA | altitude 0–1 | diorama P3 0–1 | micro-détail P4 0–1 | vague du diorama |
+| 1 FOCUS | lon | lat | rayon de la lentille | fondu de la lentille |
+| 2 STAR | activité solaire | phase orbitale | magnétosphère | verrouillage de marée |
+| 3 AUDIO | basses | médiums | aigus | pic |
+| 4 QUALITY | palier 0–3 | échelle de rendu | force du CAS | temps modulo 3600 s |
+| 5 ARBITER | contemplation | fief | social | affrontement (≥ 0,5 = banque tactique) |
+| 6 CLIMATE | direction de Coriolis | force | densité moyenne | plafond OLED |
+| 7 BODY | géante gazeuse 0/1 | teinte de l'étoile | ombre des anneaux | phase de la lune |
+| 8–13 ZONES | lon | lat | état et alerte | échelle du monument |
+| 14 CLOUD_CONE | origine x | y | z | angle du cône sans nuages |
+| 15 AMBIENT | rebond r | g | b | gain de la face nuit |
+| 16–23 BANK | orbite et loupe (affrontement < 0,5) ou tactique (≥ 0,5) | | | |
+
+L'emplacement AUDIO est une **copie** du paquet audio V10 existant (`uAudA.xyz` = basses, médiums, aigus ; `uAudB.x` = kick) par `writePackAudio`. Les uniforms `uAudA` et `uAudB` gardent leur nom et leur sens.
+
+### D. Énumérations (noms originaux)
+
+- États : `SOLID 0`, `LIQUID 1`, `GAS 2`.
+- Doctrines : `PAIX_NATURE 0` (aucune armée), `ARCANIQUE_SPECTRALE 1`, `OCEANIQUE 2`, `GLACIAIRE 3`, `TEMPEREE_ROYAUME 4`, `GAZEUSE_ANNEAUX 5`, `ROCHEUSE_FERRAILLE 6`.
+- Organes (`partId`) : `BODY 0` (châssis, corps, murs), `WHEELS 1` (roues, nacelles, jambes), `EXHAUST 2` (échappement, prisme, cape, toit), `TURRET 3` (tourelle, objet tenu).
+
+### E. Familles et civilisation (`civRules`)
+
+Le passage « type de planète 0 à 11 → famille » reste à un seul endroit : `TYPES` dans `focused-host.mjs`. La doctrine est **dérivée à l'exécution** (famille + graine), jamais écrite dans la sauvegarde.
+
+| Famille V10 | Types existants | Doctrine par défaut | Sol habitable |
+|---|---|---|---|
+| earth | 11 Terre | TEMPEREE_ROYAUME ou PAIX_NATURE (selon la graine) | oui |
+| aquatic | 1 Océanique | OCEANIQUE | oui (îles, pilotis) |
+| rock | 0 Tellurique, 10 Rocheuse | ROCHEUSE_FERRAILLE | oui |
+| volcanic | 4 Volcanique | ROCHEUSE_FERRAILLE | oui |
+| ice | 3 Glacée | GLACIAIRE | oui |
+| gas | 2 Géante gazeuse | GAZEUSE_ANNEAUX | **non** : anneaux et flotte seulement |
+| spectralMetallic | 6 Spectrale, 9 Métallique | ARCANIQUE_SPECTRALE | oui |
+| (aucune) | 5 Cristalline, 7 Mystique, 8 Étoile | aucune | aucune civilisation |
+
+### F à H. Hasard, cadences, budgets
+
+- Hasard des nouveaux modules : `mulberry32(graine)` ou `rngNext(Uint32Array(1))` dans les boucles chaudes. Le terrain garde le hash entier de Natural World V2.2 (identique en JS et en GLSL). Les tirages existants d'`index.html` ne changent pas.
+- Cadences dans `frame()` : `tickRates(horloge, dt)` renvoie un masque : chaque image (60 Hz), 15 Hz (cercle héroïque, véhicules, Blitz), 2 Hz (cercle d'ambiance, cellules, vents), 0,2 Hz (statistiques, matrice des régions, loyauté, usure).
+- Budget GPU du pack = une **part** du budget V10 du palier (4 / 8 / 16 / 24 Mio, non cumulés) : 0 / 1 / 2 / 3 Mio (`PACK_GPU_BUDGET_MIB`). Palier 0 : aucun rendu du pack.
+
+## 2. Moteur : ce qui existe et ce qu'on étend
+
+| Besoin | Déjà là (on étend, on ne double pas) |
+|---|---|
+| Terrain, eau, climat, biomes, villes, routes | Natural World V2.2 et la cuisson V10 (`bake-worker.mjs`, cube maps 128 à 256 px par palier). Un relief 16 bits supplémentaire se stocke en R16F (filtrable) ou en RG8 lu par `texelFetch` avec interpolation manuelle, jamais en RG8 filtré. |
+| Rendu instancié | `living-cities.mjs` (instanciation existante) et les GLB de la bibliothèque. Les briques procédurales ne servent que là où aucun modèle n'existe (habitants, véhicules). |
+| Résolution dynamique, 60/30 i/s, mode économie iOS | `perf()` d'`index.html`. Ralenti au repos et mode sûr s'y ajoutent ; pas de second gouverneur. |
+| Netteté | CAS en option dans le compositeur V10 (`scene-bridge.mjs`) quand l'échelle de rendu est sous 1. |
+| Shaders | `compileGuarded` pour tout nouveau programme ; compilation à la demande sous drapeau, au premier gros plan ; jamais au démarrage. |
+| Diagnostic | `?diagnostics=1` : pastille i/s, ms, p95, palier, moteur, dessins, GPU suivi, stockage, santé, et « Copier le rapport ». |
+
+Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimination des surfaces cachées des GPU Apple) ; le tramage Bayer 4 × 4 vit dans une variante compilée à part, utilisée seulement pendant un fondu ; positions en highp, couleurs en mediump, uniforms partagés en highp explicite.
+
+### Les 8 verrous (corrigés)
+
+1. **Musique** : lecture native `<audio>` + MediaSession, écran verrouillé compris (existant, intouchable). L'ambiance Web Audio baisse son gain à 0 quand la page est cachée ; une suspension complète n'est adoptée qu'après un test iPhone de reprise sans geste.
+2. **Temps** : `dt = min(rawDt, 0,05)` existe déjà dans `frame()` ; les modules du pack reçoivent ce `dt`.
+3. **Déterminisme** : nouveaux modules sans `Math.random` (`mulberry32`) ; mêmes résultats pour la même graine.
+4. **Verrou gazeuse** : aucune construction au sol sur une géante gazeuse ; anneaux, nacelles et flotte seulement (`civRules`).
+5. **Opacité des solides** : alpha 1, mélange par hauteur, pas de boue entre solide et liquide.
+6. **Plafond OLED** : l'émission (lumières, éclats) est plafonnée en linéaire (`CLIMATE.w`), jamais la couleur de base.
+7. **Hors ligne** : `applyOfflineStep` en O(1) par planète (< 0,5 ms), appuyé sur la croissance V10 existante ; au moins un foyer de 3 survivants garanti.
+8. **Unicité** : un seul moteur tactique, une seule table des 6 zones, un seul chemin d'instanciation, un seul bloc CosmicPack.
+
+## 3. Direction artistique « Fidélisme Arcade 1:1 »
+
+- **Échelle humaine** : adulte 1 u, enfant 0,62 u, porte 1,35 u, étage 1,9 u, caisse 0,42 u, roue de poids lourd 0,75 u. Volumes francs à arêtes chanfreinées, occlusion ambiante cuite dans les sommets.
+- **4 paliers sans coupure** (seuils LOD de `full-potential.mjs`, avec hystérésis) :
+  - P1–P2 orbite et approche : réalisme spatial, crêtes au terminateur, face nuit vivante, aucun habitant dessiné ;
+  - P3 vue 3/4 (42° à 50°) : maquette vivante ; le rendu « diorama voxel » est une **option** (`cosmicVoxel=1`), éteinte par défaut pour rester fidèle à la ligne photoréaliste ;
+  - P4 ras du sol : micro-détail photoréaliste des matières (PBR V10), surfaces mouillées ou givrées selon le climat.
+- **Véhicules** (4 organes) : porte-convoi, buggy, chariot, barge, traîneau, dessins originaux.
+- **Flotte gazeuse** : navette-foyer (~190 triangles), collecteur (~250), escorteur (~220), citadelle d'anneau (~440), dessins originaux, moins de 140 Ko au total.
+- **Bâtiments** : 3 strates (socle ancré dans la pente, ouvertures en retrait éclairées la nuit, toit débordant et objets), 4 stades (campement 3 à 9 habitants, hameau 12 à 36, bourg 39 à 96, citadelle 99 à 512), déclinés pour les 7 doctrines.
+
+## 4. Vie et constellation
+
+- **Habitants (3 cercles)** : héroïque (≤ 24, ~90 à 140 triangles, 15 Hz), ambiance (25 à 80, ~30 triangles, 2 Hz), statistique (~400, aucun triangle, 0,2 Hz). Au moins 3 habitants par maison. 6 métiers, 4 besoins, routines jour et nuit, manifestations sous 0,25 de loyauté.
+- **Héros par strates** (au plus 6) : I à 2 villes (pionnier ou chef de bande), II à 4 villes (héros de doctrine ou jeune dragon), III à 6 villes (légende, dragon ancien ou tyran). Chaque héros prend la palette et le climat de sa planète.
+- **Constellation** : les planètes du **système existant** (`SYS.planets`), pas une structure parallèle. Une planète active en 3D, les autres en veille (`constellation`, 288 o chacune). Changement en moins de 150 ms seulement si la voisine est déjà cuite (cache V10) ; sinon le fondu existant. Expéditions (une famille + un véhicule), routes orbitales visibles.
+- **Régions** : les 6 régions sont les 6 plus grands bassins versants ou masses de terre de Natural World ; la matrice `regions6` suit les rivières et les routes (l'amont influence l'aval).
+
+## 5. Musique, ambiance, social
+
+- **Réaction musicale** : emplacement AUDIO du pack = copie du paquet existant (spectre précalculé, kick). Lissage : attaque rapide, retombée lente (paquet V10 et `audioEnvelope`). En pause, un battement lent à 0,15 Hz. Seuls l'eau, les gaz, la mécanique (organes 1 et 2) et la lumière réagissent ; **le solide ne bouge jamais**. Tempo des habitants borné de 70 à 135 BPM (moitié du tempo si besoin).
+- **Ambiance « Ocular »** : extension du moteur d'ambiance existant (`SND`, `ambUpdate`, `radioSpatial`, spatialisation HRTF dès le palier 1). Au plus 10 voix spatialisées, un lit sonore par doctrine, bruitages au P4. Quand la musique joue, c'est l'ambiance qui baisse de 6 dB. Pendant le Blitz, l'ambiance et les effets descendent à 30 % ; **la musique ne change pas** (sur iPhone, le volume d'un `<audio>` ne se règle pas).
+- **Micro-clics** de confirmation (8 à 12 ms) avec `tone()` existant, là où la vibration n'existe pas.
+- **« Voyageurs de Piste » V1 (sans changer Supabase)** : le bouton « Laisser une trace » (140 caractères) envoie une transmission existante (`galaxy_transmissions`, type `signal`, charge `{t:'trace', track, text, style}` < 4 Ko) au propriétaire du morceau. Seuls l'auteur et le destinataire la lisent (règles actuelles). L'arrivée orbitale (3,2 s) et le départ (1,6 s) animent les emplacements 500 à 511. Une version **publique** (tout auditeur voit les traces) demande une nouvelle table : accord explicite de Guillaume, signalement et blocage (exigés par l'App Store), limite de débit.
+- **Code-Planète** : graine et paramètres seulement, versionné, avec somme de contrôle, en Base64URL < 4 Ko. Jamais `_la`, `_lt`, `_q`, ni compte, ni données privées. Restauré comme une **nouvelle** planète, jamais par écrasement.
+
+## 6. Interface, caméra, Blitz
+
+- **Interface** (nouveaux éléments seulement) : zones sûres, verre fumé `rgba(14,18,24,0.78)` + bordure 1 px, sans `backdrop-filter`, fiches de 3 lignes au plus. L'interface existante ne change pas dans ce pack.
+- **Caméra** : ressort critique (ζ = 1), interruptible au doigt, appuyé sur `camera.mjs` et le glissé V10fp. Six plans en option : plongée orbitale 1,1 s, contre-plongée d'évolution 1,8 s, focus héros 1,2 s, départ de capsule 1,4 s, verrouillage tactique 0,65 s, caméra d'accompagnement sur géante gazeuse.
+- **Blitz 60 s** : grille 7 × 5 posée sur le lieu exact au P3, barre d'action, 5 à 6 s par coup, sélection analytique en O(1) avec aimantation 24 px, aperçu tant que le pouce est posé, validation au relâchement (glisser hors de la grille annule), arrêt sur image 50 ms et petit choc sonore, aucune secousse de caméra. Mode « Tenir 60 s » sur les planètes de paix. Avec « réduire les animations » : ni arrêt sur image ni plans cinématiques.
+
+## 7. Lots
+
+### LOT 1 — Socle sûr (LIVRÉ le 02/12 sur `dev/claude-cosmic-pack`)
+
+- Nouveaux : `cosmic-contracts.mjs`, `cosmic-guard.mjs`, `cosmic-diagnostics.mjs`, `tests/cosmic-contracts.test.mjs`, `tests/cosmic-lot1-browser.mjs`.
+- `index.html` : 3 lignes ajoutées (chargement du diagnostic seulement avec `?diagnostics=1`) et 1 ligne modifiée (`PDDIAG.tick(rawDt)` dans `frame()`).
+- Tests : Node 12/12 ; navigateur 4/4 (bloc std140 de 384 o, 4 096 instances décodées à l'identique sur GPU, ShaderGuard, appli sans drapeau inchangée, pastille et rapport) ; tests V10 existants verts.
+- iPhone (Guillaume) : ouvrir avec `?diagnostics=1`, lire la pastille sur 3 planètes, verrouiller 2 min en musique, revenir, « Copier le rapport ».
+
+### LOT 2 — Tranche visuelle (drapeau `?world10=1&cosmic=1`)
+
+- Objectif : sur une planète `earth`, passer de l'orbite (P1) à la vue 3/4 (P3) puis au ras du sol (P4) sans coupure, avec 1 maison 3 strates, 1 foyer de 3 habitants et 1 véhicule à 4 organes, éclairés jour et nuit, réagissant à la musique sans toucher au sol.
+- Fichiers existants : `focused-host.mjs` (vues, bloc CosmicPack, remplissage par image), `renderer.mjs` (programme instancié). Nouveau : `cosmic-pack-gpu.mjs` (bloc uniforme, envoi unique), `cosmic-instances.mjs` (géométrie et occlusion cuite).
+- Test fumée : Chromium sans drapeau = V10.0.7 ; avec drapeau, 0 erreur de shader, instances visibles au P3/P4 sur `earth`, aucune sur `gas`, GPU suivi sous le budget du palier ; iPhone : i/s sur 3 planètes et lecture écran verrouillé 2 min.
+
+### LOT 3 — Mondes (drapeau `cosmic=1`)
+
+- 7 doctrines sur les familles V10 ; 4 stades sur la croissance des villes V10 ; monuments originaux ; flotte gazeuse ; régions = bassins versants et matrice amont → aval ; `applyOfflineStep` O(1) et bouclier familial ; constellation sur `SYS.planets` avec voisines préchauffées.
+- Ces fonctions remplacent les anciens numéros #25 à #53 et #69 à #76, qui ne sont plus utilisés.
+- Test fumée : crêtes visibles en orbite, évolution d'un stade en 1,8 s, changement de planète sans hausse de mémoire, flotte sur fond nuageux seul sur `gas`.
+
+### LOT 4 — Vie et Blitz (drapeaux `cosmicLife=1`, `cosmicBlitz=1`)
+
+- Habitants (3 cercles), métiers et besoins, tap sur un habitant (fiche et lien familial), héros par strates, Blitz 60 s complet, rébellions. Reprise des prototypes Gemini correspondants après relecture.
+- Test fumée : fiche au tap, héros qui apparaissent à 2, 4 et 6 villes avec la palette de leur planète, Blitz complet au pouce sans erreur de sélection.
+
+### LOT 5 — Social et ambiance (drapeau `cosmicSocial=1`)
+
+- Code-Planète ; « Voyageurs de Piste » V1 par les transmissions existantes ; ambiance « Ocular » étendue ; plans de caméra.
+- Test fumée : laisser une trace (départ 1,6 s) ; l'ouvrir côté propriétaire (arrivée 3,2 s) ; restaurer un Code-Planète dans un onglet privé comme nouvelle planète ; écran verrouillé 2 min sans coupure.
+
+**Le LOT 1 est livré. Commence par le LOT 2 seulement après l'« OK » de Guillaume, puis attends son « OK » à la fin de chaque lot.**
