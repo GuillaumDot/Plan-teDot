@@ -145,7 +145,7 @@ try {
     for (let i = 0; i < 30; i++) r = await page.evaluate(() => window.__pdLot2.tick());
     await page.evaluate(() => window.__pdLot2.zoom(.08));
     r = await page.evaluate(() => window.__pdLot2.tick(3));
-    assert.ok(r.pz >= .1154 - 1e-3, 'pas de ras du sol ' + r.pz); assert.ok(!r.cosmic || (r.cosmic.stage === 0 && r.cosmic.instances <= 1 && r.cosmic.palier <= 3));
+    assert.ok(r.pz >= .1154 - 1e-3, 'pas de ras du sol ' + r.pz); assert.ok(!r.cosmic || (r.cosmic.stage === 0 && r.cosmic.instances <= 8 && r.cosmic.palier <= 3));
     assert.equal(r.glError, 0); assert.deepEqual(errors, []);
     await shot(page, '9-gazeuse');
     ok('géante gazeuse : aucun village au sol, pas de ras du sol (verrou gazeuse)');

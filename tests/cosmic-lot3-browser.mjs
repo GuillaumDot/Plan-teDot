@@ -1,11 +1,11 @@
-// Pack cosmique · LOT 3 · contrôle navigateur (Chromium + WebGL2 logiciel ; ce n'est PAS un test iPhone).
+// Pack cosmique · LOT 3 et LOT 4 · contrôle navigateur (Chromium + WebGL2 logiciel ; ce n'est PAS un test iPhone).
 // Prérequis : Playwright, et le dépôt servi en local :  python3 -m http.server 8080  puis  node tests/cosmic-lot3-browser.mjs [dossier-captures]
 // Vérifie, dans la vraie appli (index.html instrumenté seulement dans ce navigateur de test) :
 //   1) les 6 mondes à surface (earth, aquatic, rock, volcanic, ice, spectralMetallic) : plongée jusqu'au sol, village du stade 4
-//      (au plus 25 instances : 5 foyers, 2 ateliers, 1 monument, 15 habitants, 2 véhicules ; les emplacements sur un terrain interdit
+//      (au plus 36 instances : bâtiments, habitants à leur taille réelle, héros des 3 strates, véhicule du monde ; les emplacements sur un terrain interdit
 //      sont retirés), bâtiments du monde (src/vbo/buildings-7worlds.mjs), santé OK, GPU sous le budget du palier ;
 //   2) croissance d'un stade (?cosmicStage=demo) : le village gagne ses emplacements et la croissance se termine en 1,8 s ;
-//   3) géante gazeuse : Citadelle d'Anneau au-dessus des nuages, plongée arrêtée à la vue 3/4, rien au sol (verrou gazeuse) ;
+//   3) géante gazeuse : Citadelle d'Anneau, flotte et Amiral d'Anneau au-dessus des nuages, plongée arrêtée à la vue 3/4, rien au sol (verrou gazeuse) ;
 //   4) aucune erreur de page, aucune erreur WebGL, aucun avertissement du pack.
 import {createRequire} from 'node:module';
 import {readFileSync, mkdirSync} from 'node:fs';
@@ -85,8 +85,8 @@ try {
     await shot(page, family + '-P4');
     assert.equal(r.cosmic.palier, 4, family + ' : ras du sol');
     // Au plus 25 emplacements au stade 4 (ceux qui tomberaient à l'eau ou sur la lave sont retirés) ; bâtiments du monde dessinés.
-    assert.equal(r.cosmic.stage, 4, family + ' : stade 4'); assert.ok(r.cosmic.instances >= 10 && r.cosmic.instances <= 25, family + ' : instances du stade 4 ' + r.cosmic.instances);
-    assert.equal(r.cosmic.models, 21, family + ' : 21 maquettes dans le tampon commun'); assert.ok(r.cosmic.drawnModels >= 4, family + ' : maquettes dessinées ' + r.cosmic.drawnModels);
+    assert.equal(r.cosmic.stage, 4, family + ' : stade 4'); assert.ok(r.cosmic.instances >= 10 && r.cosmic.instances <= 36, family + ' : instances du stade 4 ' + r.cosmic.instances);
+    assert.equal(r.cosmic.models, 39, family + ' : 39 maquettes dans le tampon commun'); assert.ok(r.cosmic.drawnModels >= 4, family + ' : maquettes dessinées ' + r.cosmic.drawnModels);
     assert.equal(r.cosmic.health, 0, family + ' : santé ' + r.cosmic.healthText);
     assert.ok(r.cosmic.bytes > 0 && r.cosmic.bytes < 1048576, family + ' : GPU du pack ' + r.cosmic.bytes + ' o (budget palier 1 : 1 Mio)');
     assert.equal(r.glError, 0); assert.deepEqual(errors, [], family + ' : erreurs de page');
@@ -129,10 +129,10 @@ try {
     for (let i = 0; i < 60; i++) r = await page.evaluate(() => window.__pdLot3.tick());
     await shot(page, 'gas-P3');
     assert.equal(r.cosmic.gas, true); assert.equal(r.cosmic.fleet, true); assert.equal(r.cosmic.palier, 3, 'gazeuse : vue 3/4 au plus');
-    assert.ok(r.cosmic.dive <= .6001, 'plongée plafonnée ' + r.cosmic.dive); assert.equal(r.cosmic.instances, 1, 'une citadelle');
+    assert.ok(r.cosmic.dive <= .6001, 'plongée plafonnée ' + r.cosmic.dive); assert.equal(r.cosmic.instances, 6, 'citadelle, flotte et amiral');
     assert.equal(r.cosmic.stage, 0); assert.equal(r.cosmic.health, 0, 'santé ' + r.cosmic.healthText);
     assert.equal(r.glError, 0); assert.deepEqual(errors, []); assert.deepEqual(warnings.filter(w => /cosmique|cosmic/i.test(w)), []);
-    ok('géante gazeuse : Citadelle d\'Anneau au-dessus des nuages, vue 3/4 au plus, rien au sol', r.cosmic.draws + ' appels, ' + r.cosmic.drawnTriangles + ' triangles dessinés');
+    ok('géante gazeuse : Citadelle d\'Anneau, flotte et amiral au-dessus des nuages, vue 3/4 au plus, rien au sol', r.cosmic.draws + ' appels, ' + r.cosmic.drawnTriangles + ' triangles dessinés');
     await context.close();
   }
 } finally { await browser.close(); }

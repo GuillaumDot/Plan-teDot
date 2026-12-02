@@ -13,28 +13,41 @@ export const SLICE_LAYOUT = Object.freeze([
   Object.freeze({kind: 2, x: 1.55, z: 1.95, yaw: -2.45, scale: 1, pose: 0})
 ]);
 // Stades (MASTER_BUILD_V2 §3) : 1 campement (la tranche), 2 hameau, 3 bourg, 4 citadelle. Chaque stade ajoute ses emplacements
-// derrière et autour du foyer : au ras du sol on voit le foyer et sa famille, en vue 3/4 tout le village (±13 u, jusqu'à 16 u au nord).
+// derrière et autour du foyer : au ras du sol on voit le foyer et sa famille, en vue 3/4 tout le village (±13 u, jusqu'à 18 u au nord).
+// LOT 4 : un héros par stade à partir du hameau (strates I, II, III), silhouettes d'ambiance au loin (body), véhicule qui manœuvre
+// au bourg (pose 1, aspect 'cargo' sur Terre) ; la strate III (dragon ancien) vole en cercle au-dessus du village (air).
 export const STAGE_SLOTS = Object.freeze([
   {stage: 2, role: 'atelier', x: 7.4, z: 6.8, yaw: Math.PI + .5, scale: 1},
   {stage: 2, role: 'foyer', x: -8, z: 7.6, yaw: Math.PI - .35, scale: .95},
   {stage: 2, role: 'habitant', x: 5.4, z: 3.9, yaw: Math.PI + .9, scale: 1, pose: 0},
   {stage: 2, role: 'habitant', x: -6.1, z: 4.6, yaw: Math.PI - .6, scale: .62, pose: 2},
-  {stage: 2, role: 'habitant', x: -8.6, z: 3.9, yaw: Math.PI - .2, scale: 1, pose: 1},
+  {stage: 2, role: 'habitant', x: -8.6, z: 3.9, yaw: Math.PI - .2, scale: .96, pose: 1},
+  {stage: 2, role: 'heros', strata: 1, x: -4, z: 2.8, yaw: Math.PI + .6, scale: 1, pose: 1},
   {stage: 3, role: 'monument', x: 1.6, z: 16, yaw: Math.PI, scale: 1},
   {stage: 3, role: 'foyer', x: -6.8, z: 14.6, yaw: Math.PI - .15, scale: 1},
-  {stage: 3, role: 'vehicule', x: 4.6, z: 10.4, yaw: 2.2, scale: 1},
-  {stage: 3, role: 'habitant', x: .2, z: 11.4, yaw: Math.PI, scale: 1, pose: 1},
+  {stage: 3, role: 'vehicule', look: 'cargo', x: -.2, z: 9.1, yaw: 1.2, scale: 1, pose: 1},
+  {stage: 3, role: 'habitant', x: .2, z: 11.4, yaw: Math.PI, scale: .96, pose: 1},
   {stage: 3, role: 'habitant', x: 2.9, z: 12, yaw: Math.PI + .4, scale: 1, pose: 0},
   {stage: 3, role: 'habitant', x: -7.6, z: 11.4, yaw: Math.PI + .3, scale: .62, pose: 2},
+  {stage: 3, role: 'heros', strata: 2, x: 2.6, z: 7.5, yaw: Math.PI - .5, scale: 1},
+  {stage: 3, role: 'habitant', body: 'ambiance', x: -3.2, z: 15.2, yaw: Math.PI, scale: 1},
+  {stage: 3, role: 'habitant', body: 'ambiance', x: 6.6, z: 16.2, yaw: Math.PI + .3, scale: 1},
+  {stage: 3, role: 'habitant', body: 'ambiance', x: -10.4, z: 10.6, yaw: Math.PI - .5, scale: 1},
   {stage: 4, role: 'foyer', x: 9.8, z: 14.8, yaw: Math.PI + .55, scale: 1.05},
   {stage: 4, role: 'foyer', x: -12.4, z: 2.2, yaw: Math.PI / 2, scale: .95},
   {stage: 4, role: 'atelier', x: 13, z: 1, yaw: -Math.PI / 2, scale: 1},
-  {stage: 4, role: 'habitant', x: 10.2, z: 4.6, yaw: -1.2, scale: 1, pose: 1},
+  {stage: 4, role: 'habitant', x: 10.2, z: 4.6, yaw: -1.2, scale: .96, pose: 1},
   {stage: 4, role: 'habitant', x: -10.4, z: 5.4, yaw: 1.4, scale: .62, pose: 2},
   {stage: 4, role: 'habitant', x: -3.6, z: 9.8, yaw: Math.PI - .2, scale: 1, pose: 0},
-  {stage: 4, role: 'habitant', x: 9, z: 11.6, yaw: Math.PI + .7, scale: 1, pose: 0},
+  {stage: 4, role: 'habitant', x: 9, z: 11.6, yaw: Math.PI + .7, scale: .96, pose: 0},
   {stage: 4, role: 'habitant', x: 11.2, z: 11.9, yaw: Math.PI + .2, scale: .62, pose: 2},
-  {stage: 4, role: 'habitant', x: -9.6, z: -.4, yaw: 1.9, scale: 1, pose: 1}
+  {stage: 4, role: 'habitant', x: -9.6, z: -.4, yaw: 1.9, scale: 1, pose: 1},
+  {stage: 4, role: 'heros', strata: 3, x: 0, y: 10, z: 8, yaw: 0, scale: 1, pose: 1, air: true},
+  {stage: 4, role: 'habitant', body: 'ambiance', x: 12.4, z: 9.0, yaw: -1.4, scale: 1},
+  {stage: 4, role: 'habitant', body: 'ambiance', x: -12.2, z: 11.6, yaw: 1.2, scale: 1},
+  {stage: 4, role: 'habitant', body: 'ambiance', x: 6.8, z: 18.4, yaw: Math.PI, scale: 1},
+  {stage: 4, role: 'habitant', body: 'ambiance', x: -4.6, z: 18.6, yaw: Math.PI + .2, scale: 1},
+  {stage: 4, role: 'habitant', body: 'ambiance', x: 12.2, z: 17.8, yaw: Math.PI + .6, scale: 1}
 ].map(o => Object.freeze(o)));
 const ROLE_OF_KIND = Object.freeze(['foyer', 'habitant', 'vehicule']);
 // Ère V10 de la planète (0 village … 5 âge spatial) → stade du pack.
@@ -42,7 +55,8 @@ export const stageOfEra = era => { const e = Math.max(0, Math.min(5, Math.trunc(
 export const STAGE_GROW_SEC = 1.8;
 // Emplacements d'un stade (le stade 1 = la tranche du LOT 2, toujours en tête : le foyer principal reste l'instance 0).
 export function stageSlots(stage) {
-  const out = SLICE_LAYOUT.map(L => ({stage: 1, role: ROLE_OF_KIND[L.kind], x: L.x, z: L.z, yaw: L.yaw, scale: L.scale, pose: L.pose}));
+  // La tranche garde son porte-convoi du LOT 2 sur tous les mondes (world '*') : les véhicules des mondes, plus longs, viennent au bourg.
+  const out = SLICE_LAYOUT.map(L => ({stage: 1, role: ROLE_OF_KIND[L.kind], x: L.x, z: L.z, yaw: L.yaw, scale: L.scale, pose: L.pose, ...(L.kind === 2 ? {world: '*'} : {})}));
   for (const S of STAGE_SLOTS) if (S.stage <= stage) out.push({pose: 0, ...S});
   return out;
 }
@@ -53,8 +67,33 @@ export const FLEET_SLOTS = Object.freeze([
   {role: 'navette', x: -7.5, y: 2.0, z: 4.5, yaw: Math.PI - .3, scale: 1},
   {role: 'collecteur', x: 7.8, y: 5.5, z: -3.0, yaw: Math.PI + .6, scale: 1},
   {role: 'escorteur', x: -6.0, y: 7.5, z: -6.5, yaw: Math.PI - .7, scale: 1},
-  {role: 'escorteur', x: 6.5, y: 1.5, z: 7.0, yaw: Math.PI + .2, scale: .9}
+  {role: 'escorteur', x: 6.5, y: 1.5, z: 7.0, yaw: Math.PI + .2, scale: .9},
+  {role: 'heros', strata: 1, x: 0, y: 4.2, z: -5.8, yaw: Math.PI, scale: 1}   // Amiral d'Anneau sur son disque, devant la Citadelle
 ].map(o => Object.freeze(o)));
+// LOT 4 : habitants à leur taille réelle (l'échelle de l'emplacement dit : 1 homme, 0,96 femme, 0,62 enfant ; body = choix explicite).
+export const citizenBody = S => S.body || (S.scale < .8 ? 'enfant' : S.scale < .99 ? 'femme' : 'homme');
+// Véhicule propre à un monde quand il n'est pas au rôle 'vehicule' (le monde spectral prend la navette-foyer, qui vole).
+export const VEHICLE_LOOK = Object.freeze({spectralMetallic: 'navette'});
+// Héros par strates (MASTER_BUILD_V2 §4 : I pionnier ou chef de bande, II héros de doctrine ou jeune dragon, III légende ou dragon ancien).
+// En attendant le décompte des villes (LOT 5), la strate suit le stade du village. La Terre selon sa doctrine (0 paix, sinon royaume).
+export const HEROES_BY_WORLD = Object.freeze({
+  earth: Object.freeze(['chef-brigand', 'heros-royaume', 'dragon-ancien']),
+  earthPaix: Object.freeze(['chef-convoi', 'bebe-dragon', 'dragon-ancien']),
+  aquatic: Object.freeze(['chef-convoi', 'tisseur-brume', 'dragon-ancien']),
+  rock: Object.freeze(['chef-brigand', 'chef-convoi', 'dragon-ancien']),
+  volcanic: Object.freeze(['chef-brigand', 'bebe-dragon', 'dragon-ancien']),
+  ice: Object.freeze(['chef-convoi', 'tisseur-brume', 'dragon-ancien']),
+  spectralMetallic: Object.freeze(['chef-convoi', 'tisseur-brume', 'dragon-ancien']),
+  gas: Object.freeze(['amiral-anneau'])
+});
+export const heroOf = (world, doctrine, strata) => (HEROES_BY_WORLD[world === 'earth' && doctrine === 0 ? 'earthPaix' : world] || [])[(strata || 1) - 1] || null;
+// Rôles de maquette à essayer, dans l'ordre, pour un emplacement (le premier présent dans le tampon commun l'emporte).
+export function slotLooks(S, world, doctrine) {
+  if (S.role === 'heros'){ const h = heroOf(world, doctrine, S.strata); return h ? [h] : []; }
+  if (S.role === 'habitant') return [citizenBody(S), 'habitant'];
+  if (S.role === 'vehicule') return [S.look, VEHICLE_LOOK[world], 'vehicule'].filter(Boolean);
+  return [S.role];
+}
 // Mondes où l'on plonge jusqu'au sol (FAMILY_RULES.surfaceCiv des contrats).
 export const SURFACE_FAMILIES = Object.freeze(['earth', 'aquatic', 'rock', 'volcanic', 'ice', 'spectralMetallic']);
 // Carte cube cuite (faces +X,-X,+Y,-Y,+Z,-Z, comme bake.mjs) : texel sous une direction.
@@ -71,6 +110,8 @@ const isLandAt = (world, d) => {
   const t = cubeTexel(d, world.size), f = Math.floor(t / 1e8), i = t - f * 1e8, a = world.terrain[f];
   return a[i + 1] < 90 && a[i + 2] < 140;
 };
+// Eau sous une direction (la barge ne se pose que là).
+export const isWaterAt = (world, d) => !!world?.terrain?.length && !isLandAt(world, d);
 // Recherche en anneaux autour du point visé (jusqu'à 0,3 rad) : renvoie le premier point accepté par ok(d, t, b).
 function searchSite(P, ok, out) {
   const t = [0, 0, 0], b = [0, 0, 0], q = [0, 0, 0];

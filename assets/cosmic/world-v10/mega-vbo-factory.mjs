@@ -6,7 +6,8 @@
 import {VERTEX_BYTES, sliceMeshes} from './cosmic-meshes.mjs';
 import {AO_MIN} from '../../../src/vbo/geo-primitives.mjs';
 // Classes d'animation du programme instancié (cosmic-instances.mjs). Le solide ne bouge jamais : seuls les organes 1 à 3 bougent.
-export const ANIM = Object.freeze({BUILDING: 0, HUMAN: 1, VEHICLE: 2, SHIP: 3});
+// LOT 4 : CREATURE (dragons : ailes, queue, tête ; vol circulaire en pose 1).
+export const ANIM = Object.freeze({BUILDING: 0, HUMAN: 1, VEHICLE: 2, SHIP: 3, CREATURE: 4});
 // Budget mémoire du tampon commun (moins de 1,6 Mio, indices compris).
 export const MEGA_BUDGET_BYTES = Math.round(1.6 * 1048576);
 // Maquettes de la tranche verticale (LOT 2), toujours aux trois premières places : le LOT 2 continue de fonctionner tel quel.
@@ -81,21 +82,22 @@ export function bakeOcclusion(positions, normals, indices, {length = 1, ground =
 // Géométrie → format 20 octets. src = interface standard {positions, normals, ao (0,35 à 1), partIds, materialIds, indices, triCount}
 // (geo-primitives.mjs), ou ses formes réduites {positions, normals?, parts?, materials?, indices} ; material/part uniques possibles.
 // Sans normales : facettes (un sommet par coin de triangle, normale de la face). Sans occlusion : cuite ici.
+// LOT 4 : hubIds (moyeu propre de chaque sommet, 0 à 5) va dans le 4e octet d'info (jusqu'ici réservé, toujours 0).
 export function encodeGeometry(src, {material = 0, part = 0, length = 1, ground = true} = {}) {
   let pos = Array.from(src.positions), nrm = src.normals ? Array.from(src.normals) : null, idx = Array.from(src.indices);
   const P = src.partIds || src.parts, Mt = src.materialIds || src.materials;
-  let parts = P ? Array.from(P) : null, mats = Mt ? Array.from(Mt) : null, aoIn = src.ao ? Array.from(src.ao) : null;
+  let parts = P ? Array.from(P) : null, mats = Mt ? Array.from(Mt) : null, aoIn = src.ao ? Array.from(src.ao) : null, hubs = src.hubIds ? Array.from(src.hubIds) : null;
   if (pos.length % 3 || idx.length % 3) throw RangeError('géométrie mal formée');
   if (!nrm){
-    const p2 = [], n2 = [], i2 = [], pa2 = parts ? [] : null, m2 = mats ? [] : null, a2 = aoIn ? [] : null;
+    const p2 = [], n2 = [], i2 = [], pa2 = parts ? [] : null, m2 = mats ? [] : null, a2 = aoIn ? [] : null, h2 = hubs ? [] : null;
     for (let t = 0; t < idx.length; t += 3){
       const a = idx[t], b = idx[t + 1], c = idx[t + 2];
       const ux = pos[b * 3] - pos[a * 3], uy = pos[b * 3 + 1] - pos[a * 3 + 1], uz = pos[b * 3 + 2] - pos[a * 3 + 2];
       const vx = pos[c * 3] - pos[a * 3], vy = pos[c * 3 + 1] - pos[a * 3 + 1], vz = pos[c * 3 + 2] - pos[a * 3 + 2];
       const fn = norm3(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
-      for (const v of [a, b, c]){ p2.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); n2.push(...fn); i2.push(i2.length); if (pa2) pa2.push(parts[v]); if (m2) m2.push(mats[v]); if (a2) a2.push(aoIn[v]); }
+      for (const v of [a, b, c]){ p2.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); n2.push(...fn); i2.push(i2.length); if (pa2) pa2.push(parts[v]); if (m2) m2.push(mats[v]); if (a2) a2.push(aoIn[v]); if (h2) h2.push(hubs[v]); }
     }
-    pos = p2; nrm = n2; idx = i2; parts = pa2; mats = m2; aoIn = a2;
+    pos = p2; nrm = n2; idx = i2; parts = pa2; mats = m2; aoIn = a2; hubs = h2;
   }
   const n = pos.length / 3;
   if (n > 65535) throw RangeError('maquette trop grande pour des indices 16 bits');
@@ -107,7 +109,7 @@ export function encodeGeometry(src, {material = 0, part = 0, length = 1, ground 
     const o = i * VERTEX_BYTES;
     for (let k = 0; k < 3; k++){ const v = pos[i * 3 + k]; f[o / 4 + k] = v; if (v < min[k]) min[k] = v; if (v > max[k]) max[k] = v;
       s8[o + 12 + k] = Math.max(-127, Math.min(127, Math.round(nrm[i * 3 + k] * 127))); }
-    u8[o + 16] = mats ? mats[i] & 255 : material & 255; u8[o + 17] = ao[i]; u8[o + 18] = (parts ? parts[i] : part) & 3; u8[o + 19] = 0;
+    u8[o + 16] = mats ? mats[i] & 255 : material & 255; u8[o + 17] = ao[i]; u8[o + 18] = (parts ? parts[i] : part) & 3; u8[o + 19] = hubs ? Math.min(5, hubs[i]) : 0;
   }
   return {vertices: data, indices: new Uint16Array(idx), vertexCount: n, triangles: idx.length / 3, min, max};
 }
@@ -141,25 +143,28 @@ export function mergeModels(models) {
   }
   return {vertices, indices, table, vertexCount: nv, triangles: ni / 3, bytes: vertices.byteLength + indices.byteLength};
 }
-// Fabrique : maquettes du LOT 2 puis maquettes supplémentaires (descripteurs {key, anim, role, world, pivots?, build()}).
+// Fabrique : maquettes du LOT 2 puis maquettes supplémentaires (descripteurs {key, anim, role, world, worlds?, lift?, water?, pivots?, build()}).
 // build() renvoie soit une maquette déjà encodée (vertices de 20 octets), soit une géométrie (interface standard) pour encodeGeometry ;
-// ses pivots (organes 1 à 3) passent dans la table.
+// ses pivots (organes 1 à 3, puis moyeux 1 à 5) passent dans la table, avec worlds (autres mondes servis), lift (hauteur de vol
+// au-dessus d'un emplacement au sol) et water (maquette posée sur l'eau seulement).
 export function buildMegaVBO(extra = []) {
   const slice = sliceMeshes(), models = [], meta = [];
   BASE_MODELS.forEach((d, k) => { models.push(slice[k]); meta.push({key: d.key, anim: d.anim, role: d.role, world: d.world, pivots: null}); });
   for (const d of extra){
     const g = d.build();
     const m = g.vertices instanceof ArrayBuffer ? g : encodeGeometry(g, {material: d.material ?? 0, part: 0, length: d.aoLength ?? 1, ground: d.anim !== ANIM.SHIP});
-    models.push(m); meta.push({key: d.key, anim: d.anim, role: d.role, world: d.world, pivots: d.pivots || g.pivots || null});
+    models.push(m); meta.push({key: d.key, anim: d.anim, role: d.role, world: d.world, worlds: d.worlds || null, lift: d.lift || 0, water: !!d.water,
+      pivots: d.pivots || g.pivots || null});
   }
   const merged = mergeModels(models);
   merged.table.forEach((t, i) => Object.assign(t, meta[i]));
   if (merged.bytes > MEGA_BUDGET_BYTES) throw RangeError('tampon commun au-delà de 1,6 Mio : ' + merged.bytes);
   return merged;
 }
-// Recherche d'une maquette par monde et par rôle ; à défaut, celle valable partout ('*').
+// Recherche d'une maquette par monde et par rôle (monde principal ou liste worlds) ; à défaut, celle valable partout ('*').
 export function findModel(table, world, role) {
   let any = -1;
-  for (let i = 0; i < table.length; i++){ const t = table[i]; if (t.role !== role) continue; if (t.world === world) return i; if (t.world === '*' && any < 0) any = i; }
+  for (let i = 0; i < table.length; i++){ const t = table[i]; if (t.role !== role) continue;
+    if (t.world === world || (t.worlds && t.worlds.includes(world))) return i; if (t.world === '*' && any < 0) any = i; }
   return any;
 }

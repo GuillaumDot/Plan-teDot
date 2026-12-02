@@ -3,10 +3,9 @@
 // Chaque générateur renvoie l'interface standard de geo-primitives.mjs ; il est appelé une seule fois par session (Worker).
 // Cotes communes : porte 1,35 u en retrait de 0,12 u, étage 1,9 u, façade vers +z ; organe 3 = pièce tournante (pivot fourni).
 // Dessins originaux : aucune reprise de jeu, de film ou de marque.
-import {createGeo, box, chamferBox, lathe, cylinder, cone, dome, orb, ring, gable, panel, opening, pane, finish} from './geo-primitives.mjs';
+import {createGeo, box, chamferBox, lathe, cylinder, cone, dome, orb, ring, gable, panel, opening, pane, finish, MAT, SWAY} from './geo-primitives.mjs';
 // Matières : index du tableau MATS du shader des instances (0 à 18 : LOT 2 ; 19 à 31 : matières des mondes).
-export const MAT = Object.freeze({STONE: 0, PLASTER: 1, TIMBER: 2, ROOF: 3, GLASS: 4, DOOR: 5, METAL: 6, LAMP: 7, PAINT: 12, CRATE: 15, BRICK: 16,
-  ICE: 19, SNOW: 20, CORAL: 21, PEARL: 22, BASALT: 23, LAVA: 24, RUST: 25, CRYSTAL: 26, OBSIDIAN: 27, HULL: 28, ENGINE: 29, CANVAS: 30, BRASS: 31});
+export {MAT};
 export const BUILDING_WORLDS = Object.freeze(['earth', 'aquatic', 'rock', 'volcanic', 'ice', 'spectralMetallic']);
 // Budgets (triangles) : foyers et ateliers ≤ 240, monuments ≤ 430, citadelle ≤ 600.
 export const BUILDING_BUDGET = Object.freeze({foyer: 240, atelier: 240, monument: 430, citadelle: 600});
@@ -109,7 +108,7 @@ const ATELIERS = {
     lathe(g, {at: [-1.6, 1.2, 1.3], mat: M.CRATE}, [[.25, 0], [.29, .3], [.25, .6]], 6, {caps: 't'});
     box(g, {at: [2.8, 1.5, 1.0], mat: M.TIMBER}, [.07, 1.5, .07], '-y');
     box(g, {at: [3.3, 2.95, 1.0], mat: M.METAL, part: 3}, [.6, .05, .05]); box(g, {at: [3.82, 2.6, 1.0], mat: M.METAL, part: 3}, [.025, .32, .025]);
-    return [null, null, [2.8, 2.95, 1.0, Y]];
+    return [null, null, [2.8, 2.95, 1.0, Y + SWAY]];   // LOT 4 : la grue se balance (organe 3 = balancement)
   },
   // Rocheuse : ferronnerie, toit de tôle, haute cheminée, enclume et grue de ferraille (organe 3).
   rock(g) {
@@ -123,7 +122,7 @@ const ATELIERS = {
     box(g, {at: [4.3, 2.95, 1.3], mat: M.METAL, part: 3}, [.025, .55, .025]);
     box(g, {at: [-.4, .3, 2.3], mat: M.STONE}, [.25, .3, .2], '-y'); box(g, {at: [-.4, .67, 2.3], mat: M.METAL}, [.38, .07, .14]);
     chamferBox(g, {at: [1.5, .25, 2.4], mat: M.RUST, yaw: .4}, [.5, .25, .35], .15, '-y');
-    return [null, null, [2.6, 3.5, 1.3, Y]];
+    return [null, null, [2.6, 3.5, 1.3, Y + SWAY]];
   },
   // Volcanique : forge, grande cheminée rougeoyante, rigole de lave vers le creuset.
   volcanic(g) {

@@ -4,7 +4,16 @@
 // Facettes : un sommet par coin de face, normale de la face ; ordre des sommets CCW vu de l'extérieur (imposé face par face) ;
 // occlusion ambiante cuite par sommet entre 0,35 et 1. Pur calcul : aucun DOM, aucun GL.
 // Repère d'une maquette : x largeur, y haut (sol en y = 0), z façade (la porte regarde +z) ; 1 u = un adulte.
+// LOT 4 : moyeux par sommet (hubIds, 0 = pivot de l'organe ; 1 à 5 = pivots[3 + k - 1]) pour les roues, ailes et anneaux
+// qui tournent chacun autour de leur propre axe ; pivot [x, y, z, axe] (0 x, 1 y, 2 z), axe + SWAY = balancement aller-retour.
 export const AO_MIN = .35;
+export const SWAY = 4;
+// Matières (index du shader des instances) : 0 à 18 du LOT 2 (cosmic-meshes.mjs), 19 à 31 des mondes (LOT 3).
+export const MAT = Object.freeze({STONE: 0, PLASTER: 1, TIMBER: 2, ROOF: 3, GLASS: 4, DOOR: 5, METAL: 6, LAMP: 7, SKIN: 8, CLOTH_TOP: 9,
+  CLOTH_BOTTOM: 10, HAIR: 11, PAINT: 12, RUBBER: 13, EXHAUST: 14, CRATE: 15, BRICK: 16, SHOE: 17, HEADLIGHT: 18,
+  ICE: 19, SNOW: 20, CORAL: 21, PEARL: 22, BASALT: 23, LAVA: 24, RUST: 25, CRYSTAL: 26, OBSIDIAN: 27, HULL: 28, ENGINE: 29, CANVAS: 30, BRASS: 31});
+// Face seule d'une boîte (vitre, phare, emblème) : quad orienté vers face ('+z', '-x'…), centré en o.at, demi-tailles h.
+export function quad(g, o, h, face) { box(g, o, h, ['+x', '-x', '+y', '-y', '+z', '-z'].filter(f => f !== face).join('')); }
 // Repère d'une pièce : roulis (axe z), tangage (axe x), cap (axe y, même sens que le shader des instances), puis translation.
 export function xform(o = {}) {
   const at = o.at || [0, 0, 0], cr = Math.cos(o.roll || 0), sr = Math.sin(o.roll || 0), cp = Math.cos(o.pitch || 0), sp = Math.sin(o.pitch || 0);
@@ -16,13 +25,13 @@ export function xform(o = {}) {
   };
   return {v, p: q => { const r = v(q); return [r[0] + at[0], r[1] + at[1], r[2] + at[2]]; }};
 }
-export function createGeo() { return {pos: [], nrm: [], part: [], mat: [], idx: [], piece: [], boxes: [], occl: []}; }
+export function createGeo() { return {pos: [], nrm: [], part: [], mat: [], hub: [], idx: [], piece: [], boxes: [], occl: []}; }
 // Une pièce : ses faces convexes sont émises dans son repère. hint = direction extérieure approximative de la face :
 // l'ordre des sommets est retourné s'il le faut pour que la face soit CCW vue de l'extérieur (normale de Newell).
 export function solid(g, o, body) {
   const T = xform(o), id = g.boxes.length, bb = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   g.boxes.push(bb); g.occl.push(o.occlude !== false);
-  const mat = o.mat ?? 0, part = o.part ?? 0;
+  const mat = o.mat ?? 0, part = o.part ?? 0, hub = o.hub ?? 0;
   body((pts, hint) => {
     let P = pts.map(T.p), nx = 0, ny = 0, nz = 0;
     const H = T.v(hint);
@@ -33,7 +42,7 @@ export function solid(g, o, body) {
     if (nx * H[0] + ny * H[1] + nz * H[2] < 0){ P = P.reverse(); nx = -nx; ny = -ny; nz = -nz; }
     const base = g.pos.length / 3;
     for (const p of P){
-      g.pos.push(p[0], p[1], p[2]); g.nrm.push(nx / l, ny / l, nz / l); g.part.push(part); g.mat.push(mat); g.piece.push(id);
+      g.pos.push(p[0], p[1], p[2]); g.nrm.push(nx / l, ny / l, nz / l); g.part.push(part); g.mat.push(mat); g.hub.push(hub); g.piece.push(id);
       for (let k = 0; k < 3; k++){ if (p[k] < bb[k]) bb[k] = p[k]; if (p[k] > bb[k + 3]) bb[k + 3] = p[k]; }
     }
     for (let i = 1; i + 1 < P.length; i++) g.idx.push(base, base + i, base + i + 1);
@@ -169,12 +178,14 @@ export function bakeAO(g, {length = 1.2, ground = true, min = AO_MIN} = {}) {
   }
   return ao;
 }
-// Fin d'une maquette : interface standard (occlusion cuite), pivots facultatifs [[x, y, z, axe], …] des organes 1 à 3.
+// Fin d'une maquette : interface standard (occlusion cuite), pivots facultatifs [[x, y, z, axe], …] des organes 1 à 3
+// puis des moyeux 1 à 5 ; hubIds seulement si un moyeu sert.
 export function finish(g, {ao = {}, pivots = null} = {}) {
   if (g.pos.length / 3 > 65535) throw RangeError('maquette trop grande pour des indices 16 bits');
   const m = {positions: new Float32Array(g.pos), normals: new Float32Array(g.nrm), ao: bakeAO(g, ao), partIds: Uint8Array.from(g.part),
     materialIds: Uint8Array.from(g.mat), indices: Uint16Array.from(g.idx), triCount: g.idx.length / 3};
   if (pivots) m.pivots = pivots;
+  if (g.hub.some(h => h > 0)) m.hubIds = Uint8Array.from(g.hub);
   return m;
 }
 // Assemblage de maquettes à l'interface standard : sommets concaténés, indices recalés.
@@ -183,9 +194,11 @@ export function mergeGeometries(list) {
   if (nv > 65535) throw RangeError('assemblage trop grand pour des indices 16 bits');
   const out = {positions: new Float32Array(nv * 3), normals: new Float32Array(nv * 3), ao: new Float32Array(nv), partIds: new Uint8Array(nv),
     materialIds: new Uint8Array(nv), indices: new Uint16Array(ni), triCount: ni / 3};
+  if (list.some(m => m.hubIds)) out.hubIds = new Uint8Array(nv);
   let v = 0, k = 0;
   for (const m of list){
     out.positions.set(m.positions, v * 3); out.normals.set(m.normals, v * 3); out.ao.set(m.ao, v); out.partIds.set(m.partIds, v); out.materialIds.set(m.materialIds, v);
+    if (m.hubIds) out.hubIds.set(m.hubIds, v);
     for (let i = 0; i < m.indices.length; i++) out.indices[k + i] = m.indices[i] + v;
     v += m.positions.length / 3; k += m.indices.length;
   }

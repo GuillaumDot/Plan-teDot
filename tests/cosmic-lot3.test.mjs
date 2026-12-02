@@ -48,9 +48,9 @@ test('bâtiments des 6 mondes et Citadelle d\'Anneau : interface standard et bud
   assert.deepEqual([...new Set(c.partIds)].sort(), [0, 1, 2, 3]); assert.equal(c.pivots.length, 3);
   assert.throws(() => createFoyer('gas'), /inconnu/, 'verrou gazeuse : aucun foyer au sol');
 });
-test('tampon commun : 21 maquettes, < 1,6 Mio, indices 16 bits, maquettes par monde', () => {
+test('tampon commun : 39 maquettes (LOT 4), < 1,6 Mio, indices 16 bits, maquettes par monde', () => {
   const a = buildMegaVBO(WORLD_MODELS);
-  assert.equal(a.table.length, 21); assert.ok(a.bytes < MEGA_BUDGET_BYTES && a.bytes < 1.6 * 1048576, a.bytes + ' octets');
+  assert.equal(a.table.length, 39); assert.ok(a.bytes < MEGA_BUDGET_BYTES && a.bytes < 1.6 * 1048576, a.bytes + ' octets');
   assert.ok(a.indices instanceof Uint16Array);
   for (const w of BUILDING_WORLDS) for (const r of ['atelier', 'monument']) assert.equal(a.table[findModel(a.table, w, r)].world, w, r + ' ' + w);
   assert.equal(a.table[findModel(a.table, 'earth', 'foyer')].key, 'maison', 'Terre : la maison du LOT 2 reste le foyer');
@@ -68,7 +68,7 @@ function require20(a, key) {
   return {vertices, indices: Uint16Array.from(a.indices.subarray(t.firstIndex, t.firstIndex + t.indexCount), i => i - t.firstVertex)};
 }
 test('village : stades, repère du site, flotte hors de l\'anneau', () => {
-  assert.deepEqual([1, 2, 3, 4].map(s => stageSlots(s).length), [5, 10, 16, 25]);
+  assert.deepEqual([1, 2, 3, 4].map(s => stageSlots(s).length), [5, 11, 21, 36]);   // LOT 4 : héros, véhicule, habitants
   const S = [0, 0, 1], basis = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], N = [0, 0, 0], E = [0, 0, 0], d = [0, 0, 0];
   siteFrame(S, basis, N, E);
   assert.deepEqual(N.map(v => Math.round(v * 1e6) / 1e6), [0, 1, 0], 'nord = haut de l\'écran'); assert.ok(Math.abs(E[0] - 1) < 1e-9, 'est = nord × site');

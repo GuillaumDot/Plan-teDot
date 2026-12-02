@@ -187,7 +187,7 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
 - Tests : Node 12/12 ; navigateur 4/4 (bloc std140 de 384 o, 4 096 instances décodées à l'identique sur GPU, ShaderGuard, appli sans drapeau inchangée, pastille et rapport) ; tests V10 existants verts.
 - iPhone (Guillaume) : ouvrir avec `?diagnostics=1`, lire la pastille sur 3 planètes, verrouiller 2 min en musique, revenir, « Copier le rapport ».
 
-### LOT 2 — Tranche visuelle (LIVRÉ le 02/12 sur `dev/claude-cosmic-pack`, en attente du test iPhone)
+### LOT 2 — Tranche visuelle (LIVRÉ le 02/12 sur `dev/claude-cosmic-pack` ; test iPhone regroupé en fin de pack)
 
 - Objectif : sur une planète `earth`, passer de l'orbite (P1) à la vue 3/4 (P3) puis au ras du sol (P4) sans coupure, avec 1 maison 3 strates, 1 foyer de 3 habitants et 1 véhicule à 4 organes, éclairés jour et nuit, réagissant à la musique sans toucher au sol.
 - Geste : le même pincement continue sous le gros plan historique (zoom planète 0,2 → 0,08) ; la plongée n'est permise que si la couche est prête (planète `earth`, palier appli ≥ 1, gros plan V10). Sans `?cosmic=1`, le plancher reste 0,2 et aucun fichier du pack n'est chargé.
@@ -198,7 +198,7 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
 - Tests : `node --test tests/cosmic-lot2.test.mjs` (11/11 : continuité de la caméra, descente sans passer sous le sol, cadrage portrait, paliers, maquettes orientées et déterministes, sol, bruit, carte cube, site, verrous) ; `node tests/cosmic-lot2-browser.mjs [dossier-captures]` (sans drapeau = V10.0.7, earth : P1 → P4, 5 instances, santé OK, nuit, remontée ; gazeuse : rien). Non-régression : contrats LOT 1, tests V10 (`test.mjs`, `browser-test.mjs`, `app-smoke.mjs`), tests Node existants.
 - iPhone (Guillaume) : lien `index.html?world10=1&cosmic=1&diagnostics=1`, planète earth, pincer au-delà du gros plan ; lire les i/s de la pastille sur 3 planètes (dont une gazeuse) ; écran verrouillé 2 min en musique.
 
-### LOT 3 — Mondes (drapeau `cosmic=1`) — étape 1 LIVRÉE le 02/12 sur `dev/claude-cosmic-pack`, en attente du test iPhone
+### LOT 3 — Mondes (drapeau `cosmic=1`) — étape 1 LIVRÉE le 02/12 sur `dev/claude-cosmic-pack`, acceptée par Guillaume le 02/12 à 17 h 07
 
 - 7 doctrines sur les familles V10 ; 4 stades sur la croissance des villes V10 ; monuments originaux ; flotte gazeuse ; régions = bassins versants et matrice amont → aval ; `applyOfflineStep` O(1) et bouclier familial ; constellation sur `SYS.planets` avec voisines préchauffées.
 - Ces fonctions remplacent les anciens numéros #25 à #53 et #69 à #76, qui ne sont plus utilisés.
@@ -212,16 +212,29 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
   - Géante gazeuse : la Citadelle d'Anneau flotte au-dessus des nuages, la plongée s'arrête à la vue 3/4 (plancher du zoom 0,115), aucun sol dessiné.
   - Fichiers existants modifiés (2, règle B04) : `cosmic-instances.mjs` (un tampon commun, un VAO par maquette, pivots, classe vaisseau, matières des mondes 19 à 31) et `cosmic-layer.mjs` ; l'essai `tests/cosmic-lot2-browser.mjs` suit (stade 1 forcé).
   - Essais : `node --test tests/cosmic-lot3.test.mjs` (4/4), `node tests/cosmic-lot3-browser.mjs [captures]`.
-- **Étape 2 (prochaine)** : `src/vbo/characters-heroes.mjs` (habitants des mondes et héros). Ensuite : régions, `applyOfflineStep`, constellation, flotte complète (navettes, collecteurs, escorteurs).
+- **Étape 2** : reprise dans le LOT 4 (habitants, héros, flotte complète). Restent du LOT 3 : régions, `applyOfflineStep`, constellation.
 
-### LOT 4 — Vie et Blitz (drapeaux `cosmicLife=1`, `cosmicBlitz=1`)
+### LOT 4 — Fin de Phase 2 : véhicules, flotte, habitants, héros, animations `partId` (LIVRÉ le 02/12 sur `dev/claude-cosmic-pack`)
 
-- Habitants (3 cercles), métiers et besoins, tap sur un habitant (fiche et lien familial), héros par strates, Blitz 60 s complet, rébellions. Reprise des prototypes Gemini correspondants après relecture.
+- Redéfini par Guillaume le 02/12 à 17 h 07 (« LOT 4 — Fin de Phase 2 »), avec le **Mode Enchaînement Rapide** : aucun test iPhone intermédiaire, tout le pack sera vérifié sur iPhone à la fin de son installation.
+- `src/vbo/vehicles-fleet.mjs` (dessins originaux) : camion cargo (Terre), porte-guerre de ferraille (Rocheuse et Volcanique), barge océanique (posée seulement sur l'eau), chenillette glaciaire ; flotte : navette-foyer (vole aussi au-dessus du village spectral), collecteur lourd, escorteur Blitz. 192 à 254 triangles, 4 organes : 0 châssis, coque ou cabine fixe ; 1 roues ou nacelles de portance ; 2 échappements ou anneaux-prismes ; 3 tourelle, grue ou bannière. Chaque essieu a son moyeu (octet 19 du sommet, 5 au plus).
+- `src/vbo/characters-heroes.mjs` : homme 1,0 u, femme 0,94 u, enfant 0,62 u (98 à 130 triangles, cercle héroïque), silhouette d'ambiance (28 triangles) ; héros par strates : Héros de Royaume, Chef Brigand, Chef de Convoi, Tisseur de Brume, Amiral d'Anneau, Bébé Dragon, Dragon Ancien (152 à 215 triangles ; bit `isHero` 23 : échelle × 1,25 et liseré doré ; habit teinté par la doctrine).
+- Shader (`cosmic-instances.mjs`) : aucune pièce animée sur le CPU. 8 pivots par maquette (3 organes + 5 moyeux) ; w = axe, + 4 = balancement aller-retour. Véhicule (pose 1 = manœuvre de ± 1,2 u en 16 s) : roues qui tournent de la distance parcourue, échappements qui vibrent et s'étirent au kick, tourelle ou grue qui se balance. Vaisseau : nacelles en bascule douce, anneaux-prismes en rotation continue (sens alternés), fanion ou balise. Créature : ailes en miroir, queue, cou ; le Dragon Ancien tourne au-dessus du village (rayon 7 u, 24 s). Bâtiment : grues en balancement. Périodes diviseurs de 3 600 s (l'horloge du pack boucle à l'heure).
+- Tampon commun : 39 maquettes, 0,57 Mio, indices 16 bits (`mega-vbo-factory.mjs` : moyeux, classe CREATURE, maquettes valables pour plusieurs mondes ou posées sur l'eau).
+- Village (`cosmic-village.mjs`) : stades de 5, 11, 21 et 36 emplacements ; héros de strate I au stade 2, II au stade 3, III au stade 4 (en vol) ; véhicule du monde qui manœuvre au stade 3 (la tranche garde le porte-convoi du LOT 2) ; habitants à leur taille réelle. Gazeuse : flotte de 6 (citadelle, navette, collecteur, 2 escorteurs, Amiral d'Anneau), toujours aucun sol.
+- `cosmic-layer.mjs` ramené sous 350 lignes : tempo, lumière, rayons du ciel et garde de l'état WebGL dans `cosmic-layer-kit.mjs` (aucune allocation par image ; la médiane du tempo est triée en place), chargement du tampon dans `cosmic-world-models.mjs`.
+- Règle B04 dépassée à la demande de Guillaume (diffs du shader et de la fabrique demandés) : 7 fichiers existants du pack modifiés, aucun hors du pack (`index.html`, `renderer.mjs`, `focused-host.mjs` intacts).
+- Essais : `node --test tests/cosmic-lot4.test.mjs` (budgets, 4 organes, roues posées, tailles réelles, moyeux encodés, verrou gazeuse, véhicule et héros de chaque monde) ; `node tests/cosmic-lot3-browser.mjs` (6 mondes, croissance, gazeuse).
+
+### Suite (LOT 5 et suivants : contenu à confirmer par Guillaume)
+
+- Vie : 3 cercles d'habitants, métiers et besoins, tap sur un habitant (fiche et lien familial), héros selon le nombre de villes (2, 4, 6) au lieu du stade, Blitz 60 s complet, rébellions. Reprise des prototypes Gemini correspondants après relecture.
+- Restes du LOT 3 : régions (bassins versants, matrice amont → aval), `applyOfflineStep`, constellation sur `SYS.planets`.
 - Test fumée : fiche au tap, héros qui apparaissent à 2, 4 et 6 villes avec la palette de leur planète, Blitz complet au pouce sans erreur de sélection.
 
-### LOT 5 — Social et ambiance (drapeau `cosmicSocial=1`)
+### Ensuite — Social et ambiance (drapeau `cosmicSocial=1`, numéro de lot à confirmer)
 
 - Code-Planète ; « Voyageurs de Piste » V1 par les transmissions existantes ; ambiance « Ocular » étendue ; plans de caméra.
 - Test fumée : laisser une trace (départ 1,6 s) ; l'ouvrir côté propriétaire (arrivée 3,2 s) ; restaurer un Code-Planète dans un onglet privé comme nouvelle planète ; écran verrouillé 2 min sans coupure.
 
-**Les LOT 1 et 2 sont livrés, l'étape 1 du LOT 3 aussi (LOT 3 commencé à la demande de Guillaume avant son « OK » sur le LOT 2). Attends son « OK » à la fin de chaque lot.**
+**Phase 2 terminée (LOT 1 à 4 livrés). Mode Enchaînement Rapide : on enchaîne les lots, le test iPhone de tout le pack se fait à la fin de son installation.**

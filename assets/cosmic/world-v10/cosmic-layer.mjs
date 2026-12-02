@@ -12,38 +12,21 @@ import {createPackBuffer} from './cosmic-pack-gpu.mjs';
 import {createInstanceRenderer, MAX_INSTANCES} from './cosmic-instances.mjs';
 import {createGroundRenderer, PATCH_RADIUS, MAX_CASTERS} from './cosmic-ground.mjs';
 import {createDiveCamera, diveFromZoom, palierOf, UNIT, DIVE_PZ_MIN, DIVE_PZ_TOP, DIVE_P3} from './cosmic-dive.mjs';
-import {buildMegaVBO, findModel, ANIM} from './mega-vbo-factory.mjs';
+import {findModel} from './mega-vbo-factory.mjs';
 import {HOUSE_LAMP} from './cosmic-meshes.mjs';
-import {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule,
+import {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule, slotLooks, isWaterAt,
   stageParam, siteFrame, slotDirection} from './cosmic-village.mjs';
-import {WORLD_MODELS} from './cosmic-world-models.mjs';
+import {loadWorldAtlas} from './cosmic-world-models.mjs';
+import {smooth, createTempo, siteLighting, skyRays, upFacingIsCCW, createStateGuard} from './cosmic-layer-kit.mjs';
 import {createPlanetRenderer} from './renderer.mjs';
 // Réexport : le village (stades, sites) vit dans cosmic-village.mjs ; les essais du LOT 2 l'importent toujours d'ici.
 export {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule, stageParam};
 export const cosmicFlag = search => { try { return new URLSearchParams(search || '').get('cosmic') === '1'; } catch (_){ return false; } };
-// Teintes d'atmosphère du moteur (tableau privé de renderer.mjs, même ordre de familles), pour le ciel et la brume.
-const TINTS = [[.18, .45, 1], [.12, .65, 1], [.45, .38, .3], [1, .25, .08], [.4, .7, 1], [.9, .65, .4], [.5, .3, 1]];
-const WARM = [1, .62, .32], NIGHT_SKY = [.006, .008, .016], NIGHT_ZENITH = [.0015, .0025, .007], NIGHT_HORIZON = [.008, .01, .02], BOUNCE = [.16, .17, .1], WHITE = [1, 1, 1];
-const clamp01 = x => x > 0 ? (x < 1 ? x : 1) : 0;
-const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 // Brume : seulement dans la couche d'air basse (80 u) ; vue de haut, le rayon n'en traverse qu'une tranche (pas de voile gris en approche).
 const FOG_LAYER = 80, FOG_DENSITY = 1 / 700;
 // Géante gazeuse : la plongée s'arrête à la vue 3/4 (aucun sol sous les nuages) ; plancher du zoom de l'appli correspondant.
 export const GAS_PZ_MIN = DIVE_PZ_TOP * Math.pow(DIVE_PZ_MIN / DIVE_PZ_TOP, DIVE_P3);
-// Fabrique du tampon commun (maquettes du LOT 2 et des 7 mondes) : Worker module (comme la cuisson V10), repli sur le fil principal.
-function defaultAtlas() {
-  return new Promise((resolve, reject) => {
-    let worker = null;
-    const local = () => { try { resolve(buildMegaVBO(WORLD_MODELS)); } catch (e){ reject(e); } };
-    try { worker = new Worker(new URL('./cosmic-models-worker.mjs', import.meta.url), {type: 'module'}); }
-    catch (_){ local(); return; }
-    const done = () => { try { worker.terminate(); } catch (_){ /* rien */ } };
-    worker.onmessage = ({data}) => { done(); if (data?.ok) resolve(data.atlas); else reject(Error(data?.error || 'maquettes indisponibles')); };
-    worker.onerror = e => { done(); local(); e.preventDefault?.(); };
-    worker.postMessage(1);
-  });
-}
-export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}) {
+export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = {}) {
   const enabled = cosmicFlag(search), forcedStage = stageParam(search);
   const views = enabled ? allocateViews() : null;
   const camera = createDiveCamera(), clock = createRateClock(), civ = {doctrine: -1, surfaceCiv: false, orbitalCiv: false};
@@ -53,8 +36,8 @@ export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}
   let table = null, fleetReady = false, gasMode = false, stage = 0, stageWanted = 1, growT = STAGE_GROW_SEC, demoT = 0, builtOnGround = 0;
   const sitePoint = [0, 0, 1];
   const rise = new Float32Array(MAX_INSTANCES), lampModel = [0, 0, 0];
-  let beatPhase = 0, beatAmp = 0, lastKick = 0, kickT = -1, bpm = 96, quietT = 0, turret = 0, t0 = 0;
-  const intervals = new Float32Array(8), sorted = new Float32Array(8); let nInt = 0, iInt = 0, bpmTarget = 0, lastAu = null, auB = null;
+  let t0 = 0, lastAu = null, auB = null;
+  const tempo = createTempo(), guard = createStateGuard();   // tempo des habitants et garde de l'état WebGL (cosmic-layer-kit.mjs)
   const errors = [];
   // État partagé avec la passe (objets et tableaux réutilisés : aucune allocation par image).
   const st = {active: false, dive: 0, p3: 0, p4: 0, out: null, hasSite: false};
@@ -126,15 +109,21 @@ export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}
     const slots = gasMode ? FLEET_SLOTS.map(S => ({stage: 1, pose: 0, ...S})) : stageSlots(stage);
     const doctrine = Math.max(0, civ.doctrine);
     items.length = 0;
+    const W = gasMode ? 'gas' : planetType;
     slots.forEach((S, n) => {
       const human = S.role === 'habitant', j = human ? .15 : 0;
       const x = S.x + (rnd() - .5) * 2 * j, z = S.z + (rnd() - .5) * 2 * j;
-      const yaw = S.yaw + (human ? (rnd() - .5) * .4 : 0), sc = S.scale * (human ? .97 + rnd() * .06 : 1);
+      const yaw = S.yaw + (human ? (rnd() - .5) * .4 : 0), jit = human ? .97 + rnd() * .06 : 1;
       const ph = rnd() * .25, outfit = Math.floor(rnd() * 16), seed8 = Math.floor(rnd() * 256);
-      const model = findModel(table, gasMode ? 'gas' : planetType, S.role);
+      // LOT 4 : maquette selon l'aspect de l'emplacement (habitant à sa taille réelle, héros de la strate, véhicule du monde)
+      let model = -1; for (const r of slotLooks(S, W, doctrine)){ model = findModel(table, S.world || W, r); if (model >= 0) break; }
       if (model < 0 || items.length >= MAX_INSTANCES) return;
-      if (siteOk && !siteOk(slotDirection(sitePoint, frameN, frameE, x, z, slotDir))) return;   // emplacement à l'eau, sur la lave…
-      items.push({n, model, x, y: S.y || 0, z, yaw, sc, ph, outfit, seed8, role: S.role, pose: S.pose || 0, stage: S.stage});
+      const t = table[model], real = t.role !== S.role && (human || S.role === 'heros');   // maquette à sa taille réelle : échelle 1
+      if (siteOk && !S.air && !siteOk(slotDirection(sitePoint, frameN, frameE, x, z, slotDir))) return;   // emplacement à l'eau, sur la lave…
+      if (t.water && siteOk && !isWaterAt(world, slotDirection(sitePoint, frameN, frameE, x, z, slotDir))) return;   // la barge reste sur l'eau
+      const lod = human ? (t.role === 'ambiance' ? 1 : 0) : S.role === 'heros' ? 0 : isBuildingRole(S.role) ? 2 : 3;
+      items.push({n, model, x, y: (S.y || 0) + (gasMode ? 0 : t.lift || 0), z, yaw, sc: (real ? 1 : S.scale) * jit, ph, outfit, seed8, role: S.role,
+        hero: S.role === 'heros', lod, pose: S.pose || 0, stage: S.stage});
     });
     // Foyers : au moins 3 habitants par maison (garde-fou HOUSEHOLDS) ; on retire d'abord les foyers ajoutés par les stades.
     for (;;){
@@ -153,11 +142,12 @@ export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}
       baseY[k] = it.y;
       rise[k] = grows ? (building[k] ? (table[it.model].max[1] + .3) * it.sc : 1) : 0;
       P4[k * 4] = it.x; P4[k * 4 + 1] = it.y - (grows ? (building[k] ? rise[k] : 60) : 0); P4[k * 4 + 2] = it.z;
-      P4[k * 4 + 3] = packPosW(it.sc, it.yaw, it.role === 'habitant' || gasMode ? it.ph : 0);
+      P4[k * 4 + 3] = packPosW(it.sc, it.yaw, building[k] && !gasMode ? 0 : it.ph);
       const roof = doctrine === 0 ? 2 : it.outfit % 3;
-      M[k] = it.role === 'habitant' ? packInstanceMeta(8, it.outfit, siteFx, doctrine, 0, it.pose, 1, 0, it.seed8)
+      // 32 bits par instance (contrat LOT 1) : cercle 0 héroïque, 1 ambiance, 2 monument, 3 véhicule ; bit 23 = héros.
+      M[k] = it.role === 'habitant' || it.hero ? packInstanceMeta(it.hero ? 9 : 8, it.outfit, siteFx, doctrine, 0, it.pose, it.lod, it.hero ? 1 : 0, it.seed8)
         : building[k] ? packInstanceMeta(it.role === 'foyer' ? 1 : it.role === 'atelier' ? 2 : 3, roof, siteFx, doctrine, 0, 0, 2, 0, it.seed8)
-        : packInstanceMeta(12, it.outfit & 3, siteFx, doctrine, 0, 0, 3, 0, it.seed8);
+        : packInstanceMeta(12, it.outfit & 3, siteFx, doctrine, 0, it.pose, 3, 0, it.seed8);
       if (building[k]) buildings++; if (it.role === 'foyer') houses++; if (it.role === 'habitant') citizens++;
       if (it.role === 'foyer' && it.stage === 1 && mainK < 0) mainK = k;
       order[k] = it.n;
@@ -192,59 +182,6 @@ export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}
     if (t >= 1) rise.fill(0);
     objects?.updatePositions(P4);
   }
-  // Tempo des habitants : intervalles entre kicks (médiane), ramené entre 70 et 135 BPM ; sans musique, battement lent à 0,15 Hz.
-  function beat(aud, dt, reduced, time) {
-    const kick = aud ? aud[4] : 0, level = aud ? aud[3] : 0;
-    if (kick > .55 && lastKick <= .35){
-      if (kickT >= 0){ const iv = time - kickT; if (iv > .22 && iv < 1.6){ intervals[iInt] = iv; iInt = (iInt + 1) % 8; nInt = Math.min(8, nInt + 1);
-        // médiane des derniers intervalles (au plus 8), seulement à chaque nouveau kick
-        if (nInt >= 3){ sorted.set(intervals.subarray(0, nInt)); const v = sorted.subarray(0, nInt).sort(); let b = 60 / v[nInt >> 1]; while (b > 135) b /= 2; while (b < 70) b *= 2; bpmTarget = b; } } }
-      kickT = time;
-    }
-    lastKick = kick;
-    if (bpmTarget > 0) bpm += (bpmTarget - bpm) * Math.min(1, dt * 1.5);
-    quietT = level > .02 ? 0 : quietT + dt;
-    const playing = quietT < 1.2, rate = playing ? bpm / 60 : .15;
-    beatPhase = (beatPhase + dt * rate) % 1024;
-    const target = reduced ? 0 : playing ? .35 + .65 * Math.min(1, 1.2 * (aud ? aud[0] : 0) + .5 * kick) : .22;
-    beatAmp += (target - beatAmp) * Math.min(1, dt * 6);
-    if (!reduced) turret = (turret + dt * .35) % (2 * Math.PI);
-  }
-  // Ciel, soleil, brume et lanterne pour l'heure du site (le soleil suit la rotation de la planète).
-  function lighting(frame, family, siteUp) {
-    const L = frame.light, ll = Math.hypot(L[0], L[1], L[2]) || 1;
-    U.light[0] = L[0] / ll; U.light[1] = L[1] / ll; U.light[2] = L[2] / ll;
-    const elev = U.light[0] * siteUp[0] + U.light[1] * siteUp[1] + U.light[2] * siteUp[2];
-    const day = smooth(-.08, .12, elev), night = 1 - smooth(-.15, .05, elev), dusk = Math.exp(-(((elev - .02) / .12) ** 2));
-    const si = Math.max(0, Math.min(3, Number.isFinite(frame.sunIntensity) ? frame.sunIntensity : 1));
-    const sc = frame.sunColor?.length === 3 ? frame.sunColor : WHITE, t = TINTS[family] || TINTS[0];
-    for (let k = 0; k < 3; k++){
-      const s = Math.max(0, Math.min(2, sc[k])) * si, warm = WARM[k];
-      G.sunRad[k] = s; U.sun[k] = s * day * (1 - .35 * dusk + .35 * dusk * warm);
-      U.sky[k] = (t[k] * .16 + .035) * day + NIGHT_SKY[k] * night + .05 * dusk * warm;
-      U.bounce[k] = BOUNCE[k] * s * Math.max(0, elev) * .6;
-      S.zenith[k] = (t[k] * .32 + .015) * day + NIGHT_ZENITH[k] * night;
-      S.horizon[k] = (t[k] * .22 + .26) * day + NIGHT_HORIZON[k] * night + .25 * dusk * warm;
-      S.sunCol[k] = s * (1 - .5 * dusk + .5 * dusk * warm);
-      G.tint[k] = t[k];
-      U.fog[k] = S.horizon[k] * .9;
-    }
-    U.night = night; S.night = night; G.night = night;
-    S.alpha[0] = 1; S.alpha[1] = .35;
-    return elev;
-  }
-  // Rayons du ciel tirés de la matrice finale (fenêtre comprise) : inverse 3×3 des lignes x, y, w de la projection.
-  function skyRays(m) {
-    const a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[3], h = m[7], i = m[11];
-    const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C;
-    if (!Number.isFinite(det) || Math.abs(det) < 1e-12) return false;
-    const k = 1 / det;
-    // colonnes de l'inverse
-    S.rayR[0] = A * k; S.rayR[1] = B * k; S.rayR[2] = C * k;
-    S.rayU[0] = -(b * i - c * h) * k; S.rayU[1] = (a * i - c * g) * k; S.rayU[2] = -(a * h - b * g) * k;
-    S.rayF[0] = (b * f - c * e) * k; S.rayF[1] = -(a * f - c * d) * k; S.rayF[2] = (a * e - b * d) * k;
-    return true;
-  }
   function fillPack(frame, tier) {
     const p = views.pack, au = frame.fp?.aud?.u;
     p.fill(0);
@@ -259,37 +196,13 @@ export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}
     p[PACK.CLOUD_CONE * 4] = s[0]; p[PACK.CLOUD_CONE * 4 + 1] = s[1]; p[PACK.CLOUD_CONE * 4 + 2] = s[2]; p[PACK.CLOUD_CONE * 4 + 3] = PATCH_RADIUS;
     p[PACK.AMBIENT * 4] = U.bounce[0]; p[PACK.AMBIENT * 4 + 1] = U.bounce[1]; p[PACK.AMBIENT * 4 + 2] = U.bounce[2]; p[PACK.AMBIENT * 4 + 3] = U.night;
   }
-  // État WebGL des passes du pack : relevé une seule fois par image (les requêtes d'état coûtent cher sur iPhone), remis tel quel
-  // avant le dessin planète du moteur et à la fin : le compositeur et le moteur V10 ne voient aucune différence.
-  const SV = {program: null, vao: null, array: null, unit: 0, blend: false, cull: false, depth: false, depthMask: true, depthFunc: 0, front: 0, cullMode: 0,
-    srcRGB: 0, dstRGB: 0, srcA: 0, dstA: 0, eqRGB: 0, eqA: 0, tex: new Array(15).fill(null)};
-  const UNITS = 5;
-  function saveState() {
-    SV.program = gl.getParameter(gl.CURRENT_PROGRAM); SV.vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING); SV.array = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
-    SV.unit = gl.getParameter(gl.ACTIVE_TEXTURE); SV.blend = gl.isEnabled(gl.BLEND); SV.cull = gl.isEnabled(gl.CULL_FACE); SV.depth = gl.isEnabled(gl.DEPTH_TEST);
-    SV.depthMask = gl.getParameter(gl.DEPTH_WRITEMASK); SV.depthFunc = gl.getParameter(gl.DEPTH_FUNC); SV.front = gl.getParameter(gl.FRONT_FACE); SV.cullMode = gl.getParameter(gl.CULL_FACE_MODE);
-    SV.srcRGB = gl.getParameter(gl.BLEND_SRC_RGB); SV.dstRGB = gl.getParameter(gl.BLEND_DST_RGB); SV.srcA = gl.getParameter(gl.BLEND_SRC_ALPHA); SV.dstA = gl.getParameter(gl.BLEND_DST_ALPHA);
-    SV.eqRGB = gl.getParameter(gl.BLEND_EQUATION_RGB); SV.eqA = gl.getParameter(gl.BLEND_EQUATION_ALPHA);
-    for (let i = 0; i < UNITS; i++){ gl.activeTexture(gl.TEXTURE0 + i); SV.tex[i * 3] = gl.getParameter(gl.TEXTURE_BINDING_2D); SV.tex[i * 3 + 1] = gl.getParameter(gl.TEXTURE_BINDING_CUBE_MAP); SV.tex[i * 3 + 2] = gl.getParameter(gl.SAMPLER_BINDING); }
-  }
-  function restoreState() {
-    for (let i = 0; i < UNITS; i++){ gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, SV.tex[i * 3]); gl.bindTexture(gl.TEXTURE_CUBE_MAP, SV.tex[i * 3 + 1]); gl.bindSampler(i, SV.tex[i * 3 + 2]); }
-    gl.activeTexture(SV.unit); gl.useProgram(SV.program); gl.bindVertexArray(SV.vao); gl.bindBuffer(gl.ARRAY_BUFFER, SV.array);
-    SV.blend ? gl.enable(gl.BLEND) : gl.disable(gl.BLEND); SV.cull ? gl.enable(gl.CULL_FACE) : gl.disable(gl.CULL_FACE); SV.depth ? gl.enable(gl.DEPTH_TEST) : gl.disable(gl.DEPTH_TEST);
-    gl.depthMask(SV.depthMask); gl.depthFunc(SV.depthFunc); gl.frontFace(SV.front); gl.cullFace(SV.cullMode);
-    gl.blendFuncSeparate(SV.srcRGB, SV.dstRGB, SV.srcA, SV.dstA); gl.blendEquationSeparate(SV.eqRGB, SV.eqA);
-  }
-  // Les passes du pack lisent leurs textures sans objet échantillonneur (ceux de l'appli ou du moteur ne s'appliquent pas).
-  function packSamplers() { for (let i = 0; i < UNITS; i++) gl.bindSampler(i, null); }
-  // Orientation à l'écran d'un triangle tourné vers le haut au site : fixe la face avant (le repère historique peut être miroir).
-  function upFacingIsCCW(m) {
-    // trois points du sol : le site, 1 u à l'est, 1 u au nord (colonnes 0 et 1 de m = est et nord, colonne 3 = site)
-    const aw = m[15], ax = m[12] / aw, ay = m[13] / aw;
-    const bw = m[3] + m[15], bx = (m[0] + m[12]) / bw - ax, by = (m[1] + m[13]) / bw - ay;
-    const cw = m[7] + m[15], cx = (m[4] + m[12]) / cw - ax, cy = (m[5] + m[13]) / cw - ay;
-    return bx * cy - by * cx > 0;
-  }
   const tangent = new Float32Array(16);
+  // Passe du sol (opaque d'abord quand il couvre l'écran, sinon fondue sur la planète) : fonction fixe, aucune fermeture par image.
+  function groundPass(blended, ccw, p) {
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(ccw ? gl.CCW : gl.CW);
+    if (blended){ gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
+    return ground.drawGround(G, p);
+  }
   function drawPasses(base, p, frame) {
     const out = st.out, m = frame.mvp, s = out.site;
     // Matrice du site : axes de la planète, origine au site, unité u (précision float32 gardée au ras du sol).
@@ -298,7 +211,7 @@ export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}
       U.mvp[12 + k] = m[k] * s[0] + m[4 + k] * s[1] + m[8 + k] * s[2] + m[12 + k];
     }
     for (let k = 0; k < 3; k++){ G.site[k] = s[k]; U.up[k] = s[k]; U.east[k] = out.east[k]; U.north[k] = out.north[k]; U.eye[k] = (out.eye[k] - s[k]) / UNIT; }
-    const elev = lighting(frame, p.family, s);
+    const elev = siteLighting(frame, p.family, s, U, G, S);
     // Matrice « plan tangent » pour l'orientation : colonnes est et nord du site.
     for (let k = 0; k < 4; k++){ tangent[k] = U.mvp[k] * U.east[0] + U.mvp[4 + k] * U.east[1] + U.mvp[8 + k] * U.east[2]; tangent[4 + k] = U.mvp[k] * U.north[0] + U.mvp[4 + k] * U.north[1] + U.mvp[8 + k] * U.north[2]; tangent[12 + k] = U.mvp[12 + k]; }
     const ccw = upFacingIsCCW(tangent);
@@ -316,33 +229,28 @@ export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}
     } else U.lamp[3] = 0;
     U.fog[3] = close * FOG_DENSITY * Math.min(1, FOG_LAYER / Math.max(1, out.altitude));
     const grow = smooth(.12, .3, st.dive);
-    U.beat[0] = beatPhase; U.beat[1] = beatAmp * grow; U.beat[2] = turret; U.beat[3] = grow;
+    U.beat[0] = tempo.phase; U.beat[1] = tempo.amp * grow; U.beat[2] = tempo.turret; U.beat[3] = grow;
     const C = out.eye, cl = Math.hypot(C[0], C[1], C[2]);
     const reach = Math.acos(Math.min(1, 1 / cl)) + Math.acos(Math.max(-1, Math.min(1, (C[0] * s[0] + C[1] * s[1] + C[2] * s[2]) / cl)));
     // Gazeuse : aucun sol ; la planète (fond nuageux) est toujours dessinée derrière la flotte.
     const skipBase = !gasMode && patchA >= .999 && reach < .7 * PATCH_RADIUS, groundFirst = !gasMode && patchA >= .999;
     fillPack(frame, frame.tier);
     let n = 0;
-    const groundPass = blended => {
-      gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(ccw ? gl.CCW : gl.CW);
-      if (blended){ gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
-      n += ground.drawGround(G, p);
-    };
-    saveState();
+    guard.save(gl);
     try {
-      packGpu.bind(); packGpu.upload(views.pack, frameId); packSamplers();
-      if (groundFirst) groundPass(false);
-      if (!skipBase){ restoreState(); base.draw(p, frame); packSamplers(); }
-      if (!groundFirst && !gasMode) groundPass(true);
+      packGpu.bind(); packGpu.upload(views.pack, frameId); guard.samplers(gl);
+      if (groundFirst) n += groundPass(false, ccw, p);
+      if (!skipBase){ guard.restore(gl); base.draw(p, frame); guard.samplers(gl); }
+      if (!groundFirst && !gasMode) n += groundPass(true, ccw, p);
       if (placed && grow > 0){
         gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(ccw ? gl.CW : gl.CCW);
         n += objects.draw(U);
       }
-      if (st.dive > .35 && skyRays(m)){
+      if (st.dive > .35 && skyRays(m, S)){
         gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
         n += ground.drawSky(S);
       }
-    } finally { packGpu.unbind(); restoreState(); }
+    } finally { packGpu.unbind(); guard.restore(gl); }
     drawsLast = n;
     if (frame.fp) frame.fp.draws = (frame.fp.draws || 0) + n;
   }
@@ -392,7 +300,7 @@ export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}
       dive += (target - dive) * Math.min(1, dt * 7); if (Math.abs(target - dive) < 1e-4) dive = target;
       palier = palierOf(palier, c.lod, dive);
       hideMaquettes = hideMaquettes ? dive > .06 : dive > .12;
-      beat(frame.fp?.aud?.u, dt, !!c.reducedMotion, t0);
+      tempo.update(frame.fp?.aud?.u, dt, !!c.reducedMotion, t0);
       if (tickRates(clock, dt) & RATE.STATISTIC) health = assertWorldHealth(views, {surfaceCiv: civ.surfaceCiv, surfaceBuildings: placed ? builtOnGround : 0,
         houses: placed ? census.houses : 0, citizens: placed ? census.citizens : 0, gpuBytes: layer.bytes, budgetBytes: packBudgetBytes(c.tier)});
       st.active = false;
@@ -415,7 +323,7 @@ export function createCosmicLayer({search = '', buildMeshes = defaultAtlas} = {}
     get stats() {
       return {state: closed ? 'closed' : res, palier, dive: Math.round(dive * 1000) / 1000, draws: drawsLast, bytes: layer.bytes, instances: placed, site: siteKey,
         stage: placed && !gasMode ? stage : 0, growing: growT < STAGE_GROW_SEC, gas: gasMode, fleet: fleetReady, models: table ? table.length : 0, drawnTriangles: objects?.drawnTriangles || 0, drawnModels: objects?.drawnModels || 0,
-        triangles: (objects?.triangles || 0) + (ground?.triangles || 0), bpm: Math.round(bpm), health, healthText: res === 'ready' || res === 'loading' ? healthText(health) : res === 'error' ? 'pack en erreur' : 'pack éteint',
+        triangles: (objects?.triangles || 0) + (ground?.triangles || 0), bpm: Math.round(tempo.bpm), health, healthText: res === 'ready' || res === 'loading' ? healthText(health) : res === 'error' ? 'pack en erreur' : 'pack éteint',
         errors: errors.slice(0, 4)};
     },
     contextLost() { res = 'error'; objects = ground = packGpu = null; layer.diveable = false; dive = 0; },

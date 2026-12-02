@@ -5,6 +5,8 @@
 // les instances lues dans les vues partagées du LOT 1 (instPos : x est, y haut, z nord en u + échelle|cap|phase ; instMeta : 32 bits).
 // Aucun objet créé par image. Le solide ne bouge jamais : seuls les organes 1 à 3
 // (jambes, roues, échappement, cheveux, nacelles, modules) et la lumière suivent la musique ; les mâts et anneaux tournent lentement, sans le son.
+// LOT 4 : toute l'animation des pièces est dans ce vertex shader (partId 0 à 3, moyeu propre par sommet dans aInfo.w,
+// 8 pivots par maquette) ; classe CREATURE (dragons) ; héros (bit isHero) agrandis de 1,25 et cerclés d'or.
 import {COSMIC_PACK_UBO_GLSL, COSMIC_DECODE_GLSL} from './cosmic-contracts.mjs';
 import {compileGuarded} from './cosmic-guard.mjs';
 import {VERTEX_BYTES, HOUSE_LAMP, VEHICLE_PIVOT} from './cosmic-meshes.mjs';
@@ -20,38 +22,51 @@ layout(location=3) in vec4 aInst;
 layout(location=4) in uint aMeta;
 uniform mat4 uMVP;
 uniform vec3 uEast, uUp, uNorth;
-uniform int uKind;    // classe d'animation (ANIM de mega-vbo-factory.mjs) : 0 bâtiment, 1 habitant, 2 véhicule, 3 vaisseau
-uniform vec4 uPivots[3];   // pivots des organes 1 à 3 (repère de la maquette) ; w = axe 0 x, 1 y, 2 z ; w < 0 : organe fixe
+uniform int uKind;    // classe d'animation (ANIM de mega-vbo-factory.mjs) : 0 bâtiment, 1 personnage, 2 véhicule, 3 vaisseau, 4 créature
+// Pivots (repère de la maquette) : 0 à 2 = organes 1 à 3 ; 3 à 7 = moyeux 1 à 5 désignés par le sommet (aInfo.w : roues, ailes).
+// w = axe (0 x, 1 y, 2 z) ; + 4 : balancement aller-retour au lieu d'une rotation continue ; w < 0 : organe fixe.
+uniform vec4 uPivots[8];
 uniform vec4 uBeat;   // phase du battement (tours), amplitude 0..1, angle lent, croissance
 out vec3 vPos;
 out vec3 vNrm;
 out vec3 vInfo;
 flat out uint vMeta;
 vec2 rot2(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+// Pivot d'un sommet : son moyeu propre s'il en a un, sinon celui de son organe.
+vec4 pivotOf(int part, int hub){ return hub > 0 ? uPivots[clamp(hub + 2, 3, 7)] : uPivots[clamp(part - 1, 0, 2)]; }
 // Rotation d'un organe autour de son pivot (axe x, y ou z) ; la normale tourne avec lui.
-void spin(inout vec3 p, inout vec3 n, vec4 pv, float a){
+void turn(inout vec3 p, inout vec3 n, vec4 pv, float a){
   if (pv.w < -.5) return;
+  float ax = mod(pv.w, 4.);
   vec3 q = p - pv.xyz;
-  if (pv.w < .5){ q.yz = rot2(q.yz, a); n.yz = rot2(n.yz, a); }
-  else if (pv.w < 1.5){ q.xz = rot2(q.xz, a); n.xz = rot2(n.xz, a); }
+  if (ax < .5){ q.yz = rot2(q.yz, a); n.yz = rot2(n.yz, a); }
+  else if (ax < 1.5){ q.xz = rot2(q.xz, a); n.xz = rot2(n.xz, a); }
   else { q.xy = rot2(q.xy, a); n.xy = rot2(n.xy, a); }
   p = q + pv.xyz;
 }
+// Angle d'un organe : rotation continue, ou balancement si son pivot le demande (w ≥ 4).
+float organ(vec4 pv, float spinA, float swayA){ return pv.w > 3.5 ? swayA : spinA; }
 void main(){
   vec3 sw = cpPosW(aInst.w);
-  int part = int(aInfo.z * 255. + .5);
-  vec3 p = aPos, n = aNrm;
-  float amp = uBeat.y, beat = uBeat.x + sw.z;
+  int part = int(aInfo.z * 255. + .5), hub = int(aInfo.w * 255. + .5);
+  vec3 p = aPos, n = aNrm, off = vec3(0.);
+  float amp = uBeat.y, beat = uBeat.x + sw.z, t = uCosmicPack[4].w, yaw = sw.y;
   vec4 A = uCosmicPack[3];
+  uint pose = cpPose(aMeta);
   if (uKind == 1){
-    // Habitants : rebond des genoux au tempo (borné 70 à 135 BPM côté CPU), cheveux qui suivent, salut de la pose 1.
-    uint pose = cpPose(aMeta);
+    // Personnages : genoux au tempo (organe 1 = jambes), cheveux, cape et pans de manteau (2) qui flottent,
+    // bras droit et objet tenu (3) qui se balancent autour de l'épaule ; pose 1 : salut ; pose 2 : petits sauts.
     float bounce = .5 - .5 * cos(6.2831853 * beat);
     float knee = amp * bounce * (pose == 2u ? .09 : .05);
-    if (part == 1) p.y *= 1. - knee; else p.y -= .47 * knee;
+    vec4 hip = uPivots[0], arm = uPivots[2];
+    float hipY = hip.w < -.5 ? .47 : hip.y;
+    if (part == 1) p.y *= 1. - knee; else p.y -= hipY * knee;
     if (pose == 2u && part != 1) p.y += amp * .06 * max(0., sin(3.1415927 * fract(beat)));
     if (part == 2) p.x += .012 * amp * sin(6.2831853 * beat + p.y * 9.) * (1. + A.y);
-    if (pose == 1u && aPos.x > .14 && aPos.y > .42 && aPos.y < .83){
+    if (arm.w > -.5){
+      if (part == 3) turn(p, n, arm, pose == 1u ? 2.35 + .35 * sin(3.1415927 * beat) : .1 * sin(3.1415927 * beat + 6.2831853 * sw.z) + .06 * amp * A.w);
+    } else if (pose == 1u && aPos.x > .14 && aPos.y > .42 && aPos.y < .83){
+      // habitant du LOT 2 (maquette sans pivots) : bras levé repéré par sa position
       float a = 2.35 + .35 * sin(6.2831853 * beat * .5);
       vec2 q = rot2(p.xy - vec2(.185, .80), a); p.xy = q + vec2(.185, .80);
       n.xy = rot2(n.xy, a);
@@ -59,26 +74,49 @@ void main(){
     float sway = .1 * amp * sin(3.1415927 * beat);
     p.xz = rot2(p.xz, sway); n.xz = rot2(n.xz, sway);
   } else if (uKind == 2){
-    // Véhicule : mât capteur (organe 3) en rotation lente ; roues (1) au ralenti du moteur ; échappement (2) qui respire au kick.
-    if (part == 3) spin(p, n, uPivots[2], uBeat.z);
-    if (part == 1) p.y += .012 * A.x * sin(uCosmicPack[4].w * 31. + p.z * 3.);
-    if (part == 2) p.y = 1.1 + (p.y - 1.1) * (1. + .12 * A.w);
+    // Véhicule : châssis fixe (0). Pose 1 = manœuvre (aller-retour de ±1,2 u sur son axe) : chaque roue (1) tourne autour
+    // de son essieu de la distance parcourue ; échappements (2) qui vibrent et s'étirent au kick ; tourelle, grue (3) qui se balancent.
+    float d = pose == 1u ? 1.2 * sin(6.2831853 * (t / 16. + sw.z)) : 0.;
+    if (part == 1){ vec4 pv = pivotOf(1, hub); if (pv.w < -.5) p.y += .012 * A.x * sin(t * 31. + p.z * 3.); else turn(p, n, pv, d / max(pv.y, .2)); }   // sans moyeu (porte-convoi du LOT 2) : roues au ralenti du moteur
+    if (part == 2){
+      vec4 pv = pivotOf(2, hub);
+      p.xz += .006 * (1. + 2. * A.w) * vec2(sin(t * 61. + p.y * 13.), cos(t * 53. + p.y * 11.));
+      if (pv.w > -.5) p.y = pv.y + (p.y - pv.y) * (1. + .12 * A.w);
+    }
+    if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z, .28 * sin(6.2831853 * (t / 7.2 + sw.z)) + .12 * amp * A.x)); }
+    p.z += d;
   } else if (uKind == 3){
-    // Vaisseau (flotte gazeuse) : nacelles (1) qui s'inclinent au kick, module métier (2) qui tourne lentement,
-    // organe actif (3) qui tourne plus vite avec les basses ; la coque flotte doucement (elle ne touche aucun sol).
+    // Vaisseau (verrou gazeuse : rien ne touche un sol) : coque fixe (0) qui flotte ; nacelles de portance (1) en bascule douce
+    // et au kick ; anneaux-prismes (2) en rotation continue (sens alternés d'un moyeu à l'autre) ; tourelle, grue, fanion (3)
+    // qui se balancent, ou balise qui tourne avec les basses (Citadelle).
     float ph = 6.2831853 * (uBeat.x * .25 + sw.z);
-    if (part == 1) spin(p, n, uPivots[0], .12 * sin(ph) + .18 * amp * A.w);
-    if (part == 2) spin(p, n, uPivots[1], uBeat.z * .5);
-    if (part == 3) spin(p, n, uPivots[2], uBeat.z * 2. + 1.5 * amp * A.x);
+    if (part == 1) turn(p, n, pivotOf(1, hub), .12 * sin(ph) + .18 * amp * A.w);
+    if (part == 2) turn(p, n, pivotOf(2, hub), uBeat.z * (hub == 0 ? .5 : hub == 2 || hub == 4 ? -1.3 : .9));
+    if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z * 2. + 1.5 * amp * A.x, .3 * sin(ph * .5) + .15 * amp * A.x)); }
     p.y += .06 * sin(ph * .5);
+  } else if (uKind == 4){
+    // Créature (dragons) : corps fixe (0) ; ailes (1) qui battent en miroir autour de leur moyeu ; queue (2) qui ondule ;
+    // cou et tête (3) qui se balancent. Pose 1 : vol circulaire au-dessus du village (rayon 7 u, un tour en 24 s, incliné).
+    bool fly = pose == 1u;
+    float ph = 6.2831853 * (t * (fly ? .45 : .3) + sw.z);
+    if (part == 1) turn(p, n, pivotOf(1, hub), ((fly ? .55 : .22) * sin(ph) + .1 * amp * A.w) * (aPos.x < 0. ? -1. : 1.));
+    if (part == 2) turn(p, n, pivotOf(2, hub), .3 * sin(ph * .5));
+    if (part == 3) turn(p, n, pivotOf(3, hub), .12 * sin(ph * .25) + .1 * amp * A.x);
+    p.y += (fly ? .2 : .02) * sin(ph);
+    if (fly){
+      float th = 6.2831853 * (t / 24. + sw.z);
+      p.xy = rot2(p.xy, .28); n.xy = rot2(n.xy, .28);
+      yaw = -th; off = vec3(7. * cos(th), 0., 7. * sin(th));
+    }
   } else {
-    // Bâtiment : seul l'organe 3 (phare, astrolabe, éolienne…) tourne lentement s'il a un pivot ; les murs ne bougent jamais.
-    if (part == 3) spin(p, n, uPivots[2], uBeat.z * .6);
+    // Bâtiment : murs fixes ; l'organe 3 (ailes, lentilles, anneaux) tourne lentement, ou se balance (grues).
+    if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z * .6, .35 * sin(6.2831853 * (t / 9. + sw.z)))); }
   }
-  float s = sw.x, yaw = sw.y;
+  if (cpIsHero(aMeta)) p *= 1.25;   // héros : échelle × 1,25 (bit isHero), liseré doré dans le fragment
+  float s = sw.x;
   p *= s;
   vec2 h = rot2(p.xz, -yaw); n.xz = rot2(n.xz, -yaw);
-  vec3 local = aInst.xyz + vec3(h.x, p.y, h.y);   // aInst.y < 0 : bâtiment encore sous terre (croissance d'un stade, 1,8 s)
+  vec3 local = aInst.xyz + off + vec3(h.x, p.y, h.y);   // aInst.y < 0 : bâtiment encore sous terre (croissance d'un stade, 1,8 s)
   vPos = uEast * local.x + uUp * local.y + uNorth * local.z;
   vNrm = uEast * n.x + uUp * n.y + uNorth * n.z;
   vInfo = aInfo.xyz;
@@ -115,6 +153,8 @@ const vec3 BOTTOMS[4] = vec3[4](vec3(.1,.11,.15), vec3(.2,.16,.12), vec3(.08,.14
 const vec3 HAIRS[5] = vec3[5](vec3(.03,.02,.015), vec3(.1,.06,.03), vec3(.3,.18,.08), vec3(.45,.35,.18), vec3(.2,.2,.2));
 const vec3 PAINTS[4] = vec3[4](vec3(.66,.4,.06), vec3(.12,.3,.55), vec3(.55,.1,.07), vec3(.2,.35,.18));
 const vec3 ROOFS[3] = vec3[3](vec3(.42,.15,.09), vec3(.15,.16,.18), vec3(.25,.3,.27));
+// Héros (bit isHero) : tenue et écailles (CLOTH_TOP) aux couleurs de la doctrine de leur planète (0 à 6, MASTER_BUILD_V2 §D).
+const vec3 DOCTRINE[7] = vec3[7](vec3(.22,.42,.18), vec3(.36,.2,.6), vec3(.06,.33,.42), vec3(.6,.72,.84), vec3(.55,.08,.08), vec3(.75,.58,.22), vec3(.45,.26,.14));
 void main(){
   int mat = int(vInfo.x * 255. + .5);
   float ao = vInfo.y;
@@ -127,7 +167,16 @@ void main(){
   else if (mat == 11) albedo = HAIRS[int((seed * 3u + 1u) % 5u)];
   else if (mat == 12) albedo = PAINTS[int(outfit % 4u)];
   else if (mat == 3) albedo = ROOFS[int(outfit % 3u)];
+  bool hero = cpIsHero(vMeta);
+  if (hero && mat == 9) albedo = DOCTRINE[int(min(cpFaction(vMeta), 6u))];
   vec3 N = normalize(vNrm), V = normalize(uEye - vPos), L = normalize(uLight);
+  if (uKind > 0){
+    // Climat du site (bits givre, mouillé, poussière) sur les personnages, véhicules et créatures.
+    uint fx = cpClimateFx(vMeta); float upF = max(dot(N, uUp), 0.);
+    if ((fx & 1u) != 0u) albedo = mix(albedo, vec3(.86, .9, .95), .35 * upF);
+    if ((fx & 2u) != 0u){ albedo *= .82; rough *= .6; }
+    if ((fx & 4u) != 0u) albedo = mix(albedo, vec3(.62, .5, .36), .18 * (.4 + .6 * upF));
+  }
   float nl = max(dot(N, L), 0.), up = dot(N, uUp);
   vec3 H = normalize(L + V);
   float fres = .04 + .96 * pow(1. - max(dot(H, V), 0.), 5.);
@@ -152,6 +201,7 @@ void main(){
   if (mat == 18) emit = vec3(.95, .93, .85) * 2.2 * uNight;                             // phares
   if (mat == 14) emit = vec3(1., .42, .12) * (.05 + .55 * Au.w);                      // échappement qui rougeoie au kick
   if (mat == 4 && uKind == 2) emit = vec3(.08, .1, .12) * uNight;
+  if (hero) emit += vec3(1., .74, .28) * pow(1. - max(dot(N, V), 0.), 3.) * (.5 + .5 * uNight) * pulse;   // liseré doré des héros
   vec3 c = direct + ambient + lamp + emit;
   float dist = length(uEye - vPos);
   c = mix(c, uFog.rgb, 1. - exp(-dist * uFog.w));
@@ -163,7 +213,8 @@ export const SLICE_RANGES = Object.freeze([Object.freeze([0, 1]), Object.freeze(
 export const SLICE_INSTANCES = 5;
 // Instances au plus (tranches de toutes les maquettes) : 64 × 20 octets.
 export const MAX_INSTANCES = 64;
-const NO_PIVOTS = new Float32Array([0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 0, -1]);
+// 8 pivots par maquette (organes 1 à 3, moyeux 1 à 5), tous fixes par défaut (w = -1).
+const PIVOT_SLOTS = 8, NO_PIVOTS = new Float32Array(PIVOT_SLOTS * 4).map((v, i) => i % 4 === 3 ? -1 : 0);
 export function createInstanceRenderer(gl, packGpu) {
   const built = compileGuarded(gl, VS, FS, 'cosmic-objets');
   if (built.error) return {error: built.error, ready: false, dispose() {}, bytes: 0};
@@ -204,8 +255,10 @@ export function createInstanceRenderer(gl, packGpu) {
         gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.BYTE, true, VERTEX_BYTES, 12);
         gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, VERTEX_BYTES, 16);
         const m = {vao, first: 0, count: t.indexCount, offset: t.firstIndex * indexBytes, n: 0, kind: t.anim | 0, pivots: NO_PIVOTS, triangles: t.triangles};
-        if (t.pivots){ const pv = new Float32Array(NO_PIVOTS); t.pivots.forEach((q, k) => { if (q && k < 3) pv.set([q[0], q[1], q[2], q[3] ?? 1], k * 4); }); m.pivots = pv; }
-        else if (t.anim === 2) m.pivots = new Float32Array([0, 0, 0, -1, 0, 0, 0, -1, VEHICLE_PIVOT[0], VEHICLE_PIVOT[1], VEHICLE_PIVOT[2], 1]);
+        if (t.pivots){ const pv = new Float32Array(NO_PIVOTS); t.pivots.forEach((q, k) => { if (q && k < PIVOT_SLOTS) pv.set([q[0], q[1], q[2], q[3] ?? 1], k * 4); }); m.pivots = pv; }
+        else if (t.anim === 2){   // porte-convoi du LOT 2 : échappement qui respire autour de y = 1,1, mât capteur qui tourne
+          m.pivots = new Float32Array(NO_PIVOTS); m.pivots.set([0, 1.1, 0, 1, VEHICLE_PIVOT[0], VEHICLE_PIVOT[1], VEHICLE_PIVOT[2], 1], 4);
+        }
         pointInstances(m, 0);
         // Tampon d'indices commun, lié et rempli seulement à l'intérieur de nos VAO : le VAO par défaut de l'appli n'est jamais touché.
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
