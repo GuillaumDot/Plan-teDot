@@ -30,15 +30,21 @@ export const WORLD_MODELS = Object.freeze([
   ...Object.entries(HEROES).map(([k, h]) => entry(k, '*', h.creature ? ANIM.CREATURE : ANIM.HUMAN, h.build, {key: k}))
 ]);
 // Fabrique du tampon commun (maquettes du LOT 2 et des 7 mondes) : Worker module (comme la cuisson V10), repli sur le fil principal.
-export function loadWorldAtlas() {
+export async function buildWorldAtlas(arcade = false) {
+  if (!arcade) return buildMegaVBO(WORLD_MODELS);
+  const {arcadeCatalogue} = await import('../../../src/vbo/variantes-arcade/catalogue.mjs');
+  return buildMegaVBO(arcadeCatalogue(WORLD_MODELS));
+}
+
+export function loadWorldAtlas(arcade = new URLSearchParams(globalThis.location?.search).get('cosmicArcade') === '1') {
   return new Promise((resolve, reject) => {
     let worker = null;
-    const local = () => { try { resolve(buildMegaVBO(WORLD_MODELS)); } catch (e){ reject(e); } };
+    const local = () => buildWorldAtlas(arcade).then(resolve, reject);
     try { worker = new Worker(new URL('./cosmic-models-worker.mjs', import.meta.url), {type: 'module'}); }
     catch (_){ local(); return; }
     const done = () => { try { worker.terminate(); } catch (_){ /* rien */ } };
     worker.onmessage = ({data}) => { done(); if (data?.ok) resolve(data.atlas); else reject(Error(data?.error || 'maquettes indisponibles')); };
     worker.onerror = e => { done(); local(); e.preventDefault?.(); };
-    worker.postMessage(1);
+    worker.postMessage({arcade});
   });
 }

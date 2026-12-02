@@ -6,7 +6,11 @@ Mis à jour le 02/12/2026 à 20 h 30 (Paris) par Claude. Ce haut de fichier fait
 
 ## Variantes arcade pour Claude · complément du LOT 4
 
-Les quatre générateurs sont disponibles dans `src/vbo/variantes-arcade/` (43 variantes brutes). Dans `cosmic-world-models.mjs`, importer au besoin `buildShip`, `buildBuilding` ou `buildHuman` depuis `../../../src/vbo/variantes-arcade/lot4.mjs`. Exemple de remplacement du seul champ d'un descripteur existant : `build: () => buildShip('navette')`. Même principe avec `buildBuilding('ice', 'atelier')` ou `buildHuman('femme', 'heros', 4)`. Garder la clé, la classe ANIM, le rôle et les règles de placement du descripteur. L'adaptateur traduit les matériaux, les pivots et les groupes d'animation des habitants au format LOT 4. Le catalogue actif reste celui du LOT 4 ; le monde gazeux utilise la flotte.
+Sur la branche de la PR #8, ouvrir `index.html?advanced=1&world10=1&cosmic=1&cosmicArcade=1&cosmicStage=4` puis descendre au niveau du village. Le Worker et son repli local construisent le même atlas. Le paramètre `cosmicArcade=1` sélectionne le catalogue alternatif ; sans ce paramètre, le catalogue LOT 4 reste actif.
+
+- Trois véhicules procéduraux originaux dans `src/vbo/variantes-arcade/vehicles-ground.mjs` : buggy terrestre (235 triangles), chariot rocheux (218), traîneau glaciaire (238). Les roues ont un moyeu par essieu ; les patins du traîneau restent fixes et son hélice tourne. Le porte-convoi, la barge, le véhicule volcanique, les héros nommés et les dragons conservent leurs rôles.
+- Le catalogue arcade sélectionne les maquettes à la construction, via `src/vbo/variantes-arcade/catalogue.mjs`. Atlas complet : 41 entrées, 14 878 triangles, 644 668 octets attributs et indices compris. Les trois bâtiments gazeux bruts restent des études ; le moteur place uniquement la flotte sur ce monde. Les variantes supplémentaires de héros sont accessibles via `buildHuman('femme', 'heros', 4)`.
+- Vérification : `node --test tests/cosmic-arcade-models.test.mjs tests/cosmic-contracts.test.mjs tests/cosmic-lot{2,3,4}.test.mjs` sous Bash. Navigateur : servir la racine en local puis lancer `PD_ARCADE=1 node tests/cosmic-lot3-browser.mjs`.
 
 ## En ligne
 - **V10.0.7 = main 1088fdc**, instantané exact cbb8b781 remis le 01/12 à 10 h 46 (Paris), GitHub Pages déployé à 10 h 47. Balise meta `pd-version` = 10.0.7.
