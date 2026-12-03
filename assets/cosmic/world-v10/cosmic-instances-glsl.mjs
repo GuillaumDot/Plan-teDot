@@ -1,6 +1,7 @@
 // Pack cosmique · LOT 5 (Claude, 02/12/2026) : programme GLSL ES 3.00 des objets instanciés, sorti de cosmic-instances.mjs
 // (verrou : fichiers ≤ 350 lignes). Vertex : animation des organes par partId (LOT 4) et poses des habitants (LOT 5 : marche,
 // travail, feu, abri, manifestation) ; fragment : matières, 4 couches de tenue des habitants, feuillage des props, héros.
+// LOT 6 : piles du Blitz (banque tactique) : couleurs de la doctrine au village, Dissonants sourds, liseré de faction plafonné.
 import {COSMIC_PACK_UBO_GLSL, COSMIC_DECODE_GLSL} from './cosmic-contracts.mjs';
 export const VS = `#version 300 es
 precision highp float;
@@ -179,15 +180,19 @@ void main(){
   else if (mat == 12) albedo = PAINTS[int(outfit % 4u)];
   else if (mat == 3) albedo = ROOFS[int(outfit % 3u)];
   if (imat == 16u && mat == 9) albedo = FOLIAGE[int(min(outfit, 6u))] * (.85 + .3 * cpSeedColor(vMeta));   // feuillage des props
+  // LOT 6 · Blitz (banque tactique : ARBITER.w ≥ 0,5) : les habitants sont à l'abri ; les bits de riposte des piles ne disent plus la
+  // loyauté. Le village porte les couleurs de sa doctrine, les Dissonants (matière d'instance 21) une teinte sourde.
+  bool tactical = uCosmicPack[5].w >= .5;
   if (citizen && (mat == 9 || mat == 10)){
     // 4 couches de tenue : métier (couleur ci-dessus), loyauté (riposteState : 0 fidèle aux couleurs de la doctrine, 2 terne,
     // 3 brassard rouge des manifestants), climat (givre, pluie, poussière, plus bas), usure (2 bits hauts de la graine).
-    uint band = cpRiposte(vMeta), wear = seed >> 6u;
-    if (band == 0u && mat == 9) albedo = mix(albedo, DOCTRINE[int(min(cpFaction(vMeta), 6u))], .35);
+    uint band = tactical ? 0u : cpRiposte(vMeta), wear = seed >> 6u;
+    if (band == 0u && mat == 9) albedo = mix(albedo, DOCTRINE[int(min(cpFaction(vMeta), 6u))], tactical ? .6 : .35);
     if (band == 2u) albedo = mix(albedo, vec3(dot(albedo, vec3(.3, .59, .11))), .45);
     if (band == 3u && mat == 9) albedo = mix(albedo, vec3(.62, .06, .04), .55);
     albedo *= 1. - .1 * float(wear); rough = min(1., rough + .05 * float(wear));
   }
+  if (imat == 21u && (mat == 3 || mat == 9 || mat == 10 || mat == 12)) albedo = vec3(.2, .16, .24) * (mat == 10 ? .65 : 1.);
   bool hero = cpIsHero(vMeta);
   if (hero && mat == 9) albedo = mix(DOCTRINE[int(min(cpFaction(vMeta), 6u))], BIOME[int(min(outfit, 6u))], .3);   // biome d'évolution
   if (hero && mat == 10) albedo = BIOME[int(min(outfit, 6u))] * .8;
@@ -224,6 +229,13 @@ void main(){
   if (mat == 14) emit = vec3(1., .42, .12) * (.05 + .55 * Au.w);                      // échappement qui rougeoie au kick
   if (mat == 4 && uKind == 2) emit = vec3(.08, .1, .12) * uNight;
   if (hero) emit += vec3(1., .74, .28) * pow(1. - max(dot(N, V), 0.), 3.) * (.5 + .5 * uNight) * pulse;   // liseré doré des héros
+  // Blitz : liseré de faction (banque 16 village, 17 Dissonants : couleur, force), plus vif sur la pile active (riposte 3), terne
+  // après sa riposte (2) ; émission plafonnée en linéaire (verrou OLED, CLIMATE.w), jamais la couleur de base.
+  if (tactical && (citizen || hero || imat >= 20u)){
+    uint rp = cpRiposte(vMeta); vec4 R = imat == 21u ? uCosmicPack[17] : uCosmicPack[16];
+    float rim = pow(1. - max(dot(N, V), 0.), 2.) * R.w * (rp == 3u ? 1.8 : rp == 2u ? .45 : 1.) * uCosmicPack[5].w;
+    emit += min(R.rgb * rim, vec3(.32 * clamp(uCosmicPack[6].w, .35, 1.)));
+  }
   vec3 c = direct + ambient + lamp + emit;
   float dist = length(uEye - vPos);
   c = mix(c, uFog.rgb, 1. - exp(-dist * uFog.w));

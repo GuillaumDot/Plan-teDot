@@ -1,6 +1,8 @@
 // Pack cosmique · LOT 4 (Claude, 02/12/2026) : outils de la couche cosmique, sortis de cosmic-layer.mjs (verrou : fichiers ≤ 350 lignes).
 // Tempo des habitants, lumière du site, rayons du ciel, garde de l'état WebGL, orientation des faces : aucune allocation par image
 // (tampons et objets créés une seule fois, puis réécrits en place).
+// LOT 6 : remplissage du CosmicPack (createPackFiller) sorti à son tour de la couche.
+import {PACK, writePackAudio} from './cosmic-contracts.mjs';
 // Teintes d'atmosphère du moteur (tableau privé de renderer.mjs, même ordre de familles), pour le ciel et la brume.
 const TINTS = [[.18, .45, 1], [.12, .65, 1], [.45, .38, .3], [1, .25, .08], [.4, .7, 1], [.9, .65, .4], [.5, .3, 1]];
 const WARM = [1, .62, .32], NIGHT_SKY = [.006, .008, .016], NIGHT_ZENITH = [.0015, .0025, .007], NIGHT_HORIZON = [.008, .01, .02], BOUNCE = [.16, .17, .1], WHITE = [1, 1, 1];
@@ -103,5 +105,23 @@ export function createStateGuard() {
     },
     // Les passes du pack lisent leurs textures sans objet échantillonneur (ceux de l'appli ou du moteur ne s'appliquent pas).
     samplers(gl) { for (let i = 0; i < UNITS; i++) gl.bindSampler(i, null); }
+  };
+}
+// CosmicPack de l'image (un seul envoi, bloc uniforme du LOT 1) : caméra, foyer, audio recopié, qualité, arbitre, climat, corps,
+// cône sans nuages, ambiance. La banque tactique (16..23) et l'arbitre du Blitz sont ajoutés ensuite par cosmic-blitz.mjs.
+export function createPackFiller() {
+  let lastAu = null, auB = null;
+  return function fillPack(p, frame, st, G, U, gas, patchRadius) {
+    const au = frame.fp?.aud?.u, s = G.site;
+    p.fill(0);
+    p[PACK.CAMERA * 4] = 1 - st.dive; p[PACK.CAMERA * 4 + 1] = st.p3; p[PACK.CAMERA * 4 + 2] = st.p4;
+    p[PACK.FOCUS * 4] = Math.atan2(s[2], s[0]); p[PACK.FOCUS * 4 + 1] = Math.asin(Math.max(-1, Math.min(1, s[1]))); p[PACK.FOCUS * 4 + 2] = patchRadius; p[PACK.FOCUS * 4 + 3] = G.view[2];
+    if (au){ if (au !== lastAu){ lastAu = au; auB = au.subarray(4); } writePackAudio(p, au, auB); }
+    p[PACK.QUALITY * 4] = frame.tier; p[PACK.QUALITY * 4 + 1] = 1; p[PACK.QUALITY * 4 + 3] = (frame.time || 0) % 3600;
+    p[PACK.ARBITER * 4] = 1;
+    p[PACK.CLIMATE * 4] = s[1] >= 0 ? 1 : -1; p[PACK.CLIMATE * 4 + 3] = au ? au[7] : 0;
+    p[PACK.BODY * 4] = gas ? 1 : 0;
+    p[PACK.CLOUD_CONE * 4] = s[0]; p[PACK.CLOUD_CONE * 4 + 1] = s[1]; p[PACK.CLOUD_CONE * 4 + 2] = s[2]; p[PACK.CLOUD_CONE * 4 + 3] = patchRadius;
+    p[PACK.AMBIENT * 4] = U.bounce[0]; p[PACK.AMBIENT * 4 + 1] = U.bounce[1]; p[PACK.AMBIENT * 4 + 2] = U.bounce[2]; p[PACK.AMBIENT * 4 + 3] = U.night;
   };
 }

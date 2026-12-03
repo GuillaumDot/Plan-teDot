@@ -87,7 +87,7 @@ uniform float uAtmosphereDensity, uRelief, uTexel, uShadowQuality, uTime, uUnit;
 uniform vec4 uAudA, uAudB;
 uniform vec4 uView;            // proche (P3), ras du sol (P4), opacité de la calotte, rayon de la calotte (rad)
 uniform vec3 uSky, uBounce;
-uniform float uNight;
+uniform float uNight, uClear;  // LOT 6 : écartement des nuages sous le Diorama Nord du Blitz (0 → 1)
 uniform vec4 uLamp, uFog;
 uniform vec4 uCasters[${MAX_CASTERS}];
 uniform int uCasterCount;
@@ -196,7 +196,7 @@ void main(){
  if(uFamily==0||uFamily==1){
   float a=uTime*(.015+.008*cos(n.y*6.));
   vec3 q=rotateAtmosphere(n,a);
-  color*=mix(worldCloudShadow(uClimate,q,l,.7),1.,.6*close);
+  color*=mix(worldCloudShadow(uClimate,q,l,.7),1.,min(1.,.6*close+.4*uClear));
   // Nuages peints de la vue orbitale : ils se dissipent tôt dans la descente (on passe sous la couche, sans brouillard gris).
   float cloud=smoothstep(.48,.82,textureCube(uClimate,q).b)*(1.-smoothstep(.05,.4,close));
   color=mix(color,vec3(.85)*(.08+.92*max(dot(n,l),0.)),cloud*(.55+.06*mid));
@@ -255,7 +255,7 @@ export async function createGroundRenderer(gl, packGpu) {
   const gp = ground.program, sp = sky.program, gl_ = {}, sl = {};
   for (const n of ['uMVP', 'uSite', 'uEast', 'uNorth', 'uUnit', 'uTerrain', 'uClimate', 'uDetail', 'uHeight', 'uDetailAtlas', 'uDetailInset', 'uDetailStrength',
     'uMicroStrength', 'uNoise', 'uFamily', 'uLight', 'uSunRad', 'uEyeObj', 'uEyeU', 'uAtmosphereTint', 'uAtmosphereDensity', 'uRelief', 'uTexel', 'uShadowQuality', 'uTime',
-    'uAudA', 'uAudB', 'uView', 'uSky', 'uBounce', 'uNight', 'uLamp', 'uFog', 'uCasters', 'uCasterCount', 'uShadow']) gl_[n] = gl.getUniformLocation(gp, n);
+    'uAudA', 'uAudB', 'uView', 'uSky', 'uBounce', 'uNight', 'uClear', 'uLamp', 'uFog', 'uCasters', 'uCasterCount', 'uShadow']) gl_[n] = gl.getUniformLocation(gp, n);
   for (const n of ['uRayR', 'uRayU', 'uRayF', 'uUp', 'uLight', 'uZenith', 'uHorizon', 'uSunCol', 'uAlpha', 'uNight']) sl[n] = gl.getUniformLocation(sp, n);
   const {verts, idx} = patchGrid();
   const vao = gl.createVertexArray(), vbo = gl.createBuffer(), ibo = gl.createBuffer(), skyVao = gl.createVertexArray(), neutral = gl.createTexture(), noise = gl.createTexture();
@@ -300,7 +300,7 @@ export async function createGroundRenderer(gl, packGpu) {
       gl.uniform1f(gl_.uAtmosphereDensity, planet.profile.base.atmosphere); gl.uniform1f(gl_.uRelief, planet.profile.base.relief * .12);
       gl.uniform1f(gl_.uTexel, 2 / planet.size); gl.uniform1f(gl_.uShadowQuality, g.shadowQuality); gl.uniform1f(gl_.uTime, g.time);
       gl.uniform4fv(gl_.uAudA, g.audA); gl.uniform4fv(gl_.uAudB, g.audB); gl.uniform4fv(gl_.uView, g.view);
-      gl.uniform3fv(gl_.uSky, g.sky); gl.uniform3fv(gl_.uBounce, g.bounce); gl.uniform1f(gl_.uNight, g.night);
+      gl.uniform3fv(gl_.uSky, g.sky); gl.uniform3fv(gl_.uBounce, g.bounce); gl.uniform1f(gl_.uNight, g.night); gl.uniform1f(gl_.uClear, g.clear || 0);
       gl.uniform4fv(gl_.uLamp, g.lamp); gl.uniform4fv(gl_.uFog, g.fog);
       gl.uniform4fv(gl_.uCasters, g.casters); gl.uniform1i(gl_.uCasterCount, g.casterCount); gl.uniform3fv(gl_.uShadow, g.shadow);
       gl.bindVertexArray(vao);

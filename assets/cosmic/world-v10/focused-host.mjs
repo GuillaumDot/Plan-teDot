@@ -57,6 +57,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
      const d0=legacyDescriptor(planet),warm=fx.flow&&shouldWarmHost(px)&&d0;
      if(warm){const key=JSON.stringify([d0.type,d0.seed,d0.generatorVersion]);if(requested!==key)request(d0,key);}
      else if(requested!==null)stop();
+     cosmic?.away();   // planète réduite (V9 à l'écran) : HUD du Blitz caché
      return false;
     }
    }
@@ -78,7 +79,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
    else{fp.focusCity=-1;fp.focus=fp.pop=0;}
    if(readyKey!==key||!adapter?.ready||!compositor||adapter.detailReady===false)return false;
    try{const fr=sceneFrame({basis,light,audio,time,delta,tier,growth,sunIntensity:body.sunI??1,sunColor:body.sun??[1,1,1],lod:fx.lod&&lod!==null?lod:2,targetCap,fp,gesture,flow:fx.flow,targetPixels:fx.win&&appTier!==undefined?targetPixelsForTier(tier):0});
-    if(cosmic){const w=fr.targetPixels>0?visibleWindow(body,width,height,fr.targetPixels):null;cosmic.prepare(fr,{basis,win:w?w.local:null,zoom,delta,gesture,reducedMotion,tier,lod:fr.lod,type:d.type});}
+    if(cosmic){const w=fr.targetPixels>0?visibleWindow(body,width,height,fr.targetPixels):null;cosmic.prepare(fr,{basis,win:w?w.local:null,zoom,delta,gesture,reducedMotion,tier,lod:fr.lod,type:d.type,body,width,height});}
     const ok=compositor.draw(adapter,body,fr,width,height);if(!ok)fail(Error('V10 composition failed'));return ok;}
    catch(e){fail(e);return false;}
   },
@@ -91,7 +92,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   focusCity(i){if(!fx.act)return false;focusI=Number.isInteger(i)?i:-1;focusT=0;return focusI>=0;},
   get cities(){if(!adapter?.ready)return [];if(cityKey!==adapter.cities){cityKey=adapter.cities;cityDirs=cityKey.map(c=>c.dir);}return cityDirs;},
   get focus(){focusOut.city=focusI;focusOut.level=fp.focus;return focusOut;},
-  leave(){focusI=-1;if(requested!==null)stop();},
+  leave(){focusI=-1;if(requested!==null)stop();cosmic?.away();},
   contextLost(){fail(Error('V10 context lost'));},
   dispose(){if(closed)return;closed=true;epoch++;requested=readyKey=null;disposeResources();},
   get stats(){return {bake:adapter?.bake??null,target:compositor?.size??null,targetBytes:compositor?.bytes??0,lod,tier:lastTier,flags:fx,growth:grow,draws:fp.draws,trafficDraws:fp.trafficDraws,focus:{city:focusI,level:fp.focus},audio:{bass:aud.sb,mid:aud.sm,high:aud.sh,level:aud.sl,kick:aud.kick,wave:aud.wave,storm:aud.storm,burstAge:aud.burstAge,cap:aud.cap},gpuBytes:(adapter?.gpuBytes??0)+(cosmic?.bytes||0),cacheBytes:adapter?.cacheBytes??0,registry:registrySnapshot(),cosmic:cosmic?cosmic.stats:null};},
