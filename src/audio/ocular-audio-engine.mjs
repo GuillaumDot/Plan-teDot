@@ -255,7 +255,7 @@ export function createAmbienceToggle(doc, engine, onTap) {
   const sync = () => {
     const m = engine.muted ? 1 : 0; if (m === state) return;
     state = m; btn.className = 'pdOcBtn' + (shown ? ' on' : '') + (m ? ' m' : '');
-    btn.setAttribute('aria-pressed', m ? 'true' : 'false'); btn.setAttribute('aria-label', m ? 'Ambiance du diorama coupée' : 'Ambiance du diorama active');
+    btn.setAttribute('aria-pressed', m ? 'true' : 'false'); btn.setAttribute('aria-label', m ? 'Ambiance spatiale, désactivée' : 'Ambiance spatiale, activée');
   };
   btn.addEventListener('click', () => { engine.toggle(); sync(); try { onTap?.(); } catch (_){ /* rien */ } });
   sync();

@@ -313,7 +313,8 @@ test('pont de la vie : startBlitzBattle / exitBlitzBattle, piles dans le bloc dy
     assert.ok(life.exitBlitzBattle()); assert.equal(life.battle, false);
     const after = layout(life, w, doctrine, ctx);
     assert.equal(after.items.length, before.items.length); assert.equal(after.total, before.total, 'habitants non revenus');
-    for (let f = 0; f < 60; f++) life.blitzStep(DT, tickRates(clock, DT), false);
+    // Phase 5 (Dot Visuels) : retour du Diorama Nord plus doux (ω 4,5 au lieu de 9) : 98 % en ≈ 1,3 s au lieu de 0,65 s.
+    for (let f = 0; f < 80; f++) life.blitzStep(DT, tickRates(clock, DT), false);
     assert.ok(life.lock.w < .02);
   }
 });
