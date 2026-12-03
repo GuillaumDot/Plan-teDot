@@ -6,6 +6,7 @@
 //   (tickRates) : 15 Hz recensement, positions et bruitages ; 2 Hz musique, volume et garde-fou ; eau au changement de site ; aucun minuteur,
 //   aucune boucle d'images.
 // - Sons du Blitz : impact → sub-thump, visée et pouvoir → micro-clics de 10 ms ; les autres restent ceux de l'appli (sfx).
+// - LOT 8 : sub-thump panoramique des capsules qui se posent et des impacts de météores (thumpAt).
 // - Bouton « Ambiance » au diorama (hors Blitz), indépendant du lecteur.
 // Lecture seule de l'appli par window.PDAudio (index.html : son script est un bloc, ses const ne sont pas des globales) : contexte audio,
 // master (limiteur), bus des sons d'interface, réglages (SND), spectre rejoué du morceau (fbuf quand SPEC.live), musique en cours.
@@ -131,6 +132,11 @@ export function createAudioLink({views, life, host = readHost(), doc = globalThi
         place(VOICE.WATER, water); place(VOICE.CITY, city); place(VOICE.ENGINE, engine); place(VOICE.FORGE, forge); place(VOICE.STEPS, step);
       }
       ocular.frame(mask);
+    },
+    // LOT 8 : sub-thump d'un atterrissage de capsule ou d'un impact au point p du site (x, y, z en u), panoramique selon la droite de l'écoute.
+    thumpAt(p, strength) {
+      const dx = p[0] - E[0], dy = p[1] - E[1], dz = p[2] - E[2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      return ocular.thump(strength, (dx * Rr[0] + dy * Rr[1] + dz * Rr[2]) / l);
     },
     // Sons du HUD du Blitz : true si l'ambiance les a joués (sinon l'appli joue les siens).
     sfx(name) {

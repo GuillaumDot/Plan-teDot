@@ -9,6 +9,8 @@
 // tournent avec elle) et sur le pont de la navette-foyer, qui flottent tous deux au tempo.
 // LOT 6 : Blitz 60 s branché ici (startBlitzBattle / exitBlitzBattle) : moteur src/combat/blitz-60s-engine.mjs (tick tactique à 15 Hz
 // sur la cadence HEROIC), piles dessinées dans le bloc dynamique pendant que les habitants s'abritent, verrou Diorama Nord de la caméra.
+// LOT 8 : visiteurs des Voyageurs de Piste (slots 500..511, src/social/track-travelers.mjs, attach) dessinés au cercle héroïque avec les
+// habitants (homme, femme) ; croissance de la constellation (c.growth) pour la cible de population ; coursive et cap de la Citadelle (fleet).
 import {createDemographics, SPOT, CM, FLAG, loyaltyBase} from '../../../src/sim/demographics-512.mjs';
 import {createHeroes, cityCount, HERO_KINDS} from '../../../src/sim/heroes-strata.mjs';
 import {PROP_INSTANCE_MAT, biomeIndex} from '../../../src/vbo/micro-props.mjs';
@@ -47,7 +49,7 @@ export function createLife(views) {
   const demo = createDemographics(views), heroes = createHeroes(views);
   const P = views.citizensPos, CMETA = views.citizensMeta;
   const env = {night: 0, storm: 0, eyeX: 0, eyeZ: -8, climate: 0, aura: heroes.aura}, v3 = new Float64Array(3), cit = new Int16Array(4).fill(-1);
-  const fleet = new Float64Array(6), bx = new Float64Array(4);   // Citadelle : centre x, z, échelle, phase ; navette : échelle, phase (flottaison au tempo)
+  const fleet = new Float64Array(8), bx = new Float64Array(4);   // Citadelle : centre x, z, échelle, phase ; navette : échelle, phase ; dessus de la coursive, cap
   const lifeIn = {night: 0, eyeX: 0, eyeZ: -8, phase: 0, turret: 0};   // entrée de tick() remplie par frame()
   let foot = null;   // emprises au sol des maquettes (x0, z0, x1, z1), mesurées une fois au chargement du tampon commun
   let site = -1, world = '', fresh = true, gas = false, ring = false, fx = 0, doctrine = 0, seedN = 0, cities = 0, first = 0, count = 0, rg = null;
@@ -57,7 +59,7 @@ export function createLife(views) {
   const blitz = createBlitzEngine(views), dio = createDioramaLock(), terrain = new Int8Array(CELLS), ca = new Float64Array(2), cb = new Float64Array(2), pt = new Float64Array(2);
   const bModel = new Int16Array(STACKS).fill(-1), bSlot = new Int16Array(STACKS), bFigs = new Int8Array(STACKS), bScale = new Float32Array(STACKS),
     bLift = new Float32Array(STACKS), bMeta = new Uint32Array(STACKS);
-  let battle = false;
+  let battle = false, vis = null;   // LOT 8 : visiteurs (vue des Voyageurs de Piste : counts homme/femme, order des slots, dirty)
   // Point (mx, mz) d'une maquette posée (repère de la maquette, u) → repère du site.
   function at(it, mx, mz, k = 1) {
     const c = Math.cos(it.yaw), s = Math.sin(it.yaw), sc = it.sc * k;
@@ -137,7 +139,7 @@ export function createLife(views) {
     demo.setSite(c.site, c.east, c.north); demo.clear(); ring = false; homes = 0;
     if (gas) fleetSpots(items);
     else groundSpots(items, c);
-    demo.populate({seed: seedN, stage: c.stage, doctrine, growth: 1, climate: fx, grow: !fresh, env});
+    demo.populate({seed: seedN, stage: c.stage, doctrine, growth: c.growth ?? 1, climate: fx, grow: !fresh, env});   // LOT 8 : croissance de la constellation
     fresh = false;
     write(); return count;
   }
@@ -147,7 +149,7 @@ export function createLife(views) {
     const it = items.find(o => o.role === 'citadelle'), nv = items.find(o => o.role === 'navette');
     fleet.fill(0); if (!it) return;
     ring = true; homes = 4; fleet[0] = it.x; fleet[1] = it.z; fleet[2] = it.sc; fleet[3] = Math.round(it.ph * 255) / 255;
-    const y = it.y + RING_TOP * it.sc;
+    const y = it.y + RING_TOP * it.sc; fleet[6] = y; fleet[7] = it.yaw;
     for (let k = 0; k < 4; k++) for (const [deg, tag] of [[0, -1], ...RING_STEPS]){
       const a = k * Math.PI / 2 + deg * Math.PI / 180; at(it, RING_R * Math.cos(a), RING_R * Math.sin(a));
       demo.addSpot(tag < 0 ? SPOT.HOME : SPOT.RING, v3[0], y, v3[2], Math.atan2(v3[0] - it.x, v3[2] - it.z), tag < 0 ? 3 : 2, tag < 0 ? .4 : .25, k, tag);   // regard vers le large
@@ -184,26 +186,28 @@ export function createLife(views) {
   }
   // Bloc dynamique : habitants dessinés (regroupés par maquette), positions locales, cap, pas, 32 bits ; sur la coursive, rotation
   // de l'anneau autour du centre de la Citadelle (angle lent du tempo × 0,5) et flottaison de la coque (comme le vertex shader).
+  // LOT 8 : les visiteurs (vis.order, hommes puis femmes) suivent les habitants de leur tranche (homme, femme).
   function write() {
-    const P4 = views.instPos, M = views.instMeta, n = Math.max(0, Math.min(demo.shownCount, MAX_INSTANCES - first));
-    for (let b = 0, o = first; b < 4; b++){
-      const c = Math.max(0, Math.min(demo.counts[b], first + n - o));
-      if (cit[b] >= 0 && rg[cit[b]]){ rg[cit[b]][0] = o; rg[cit[b]][1] = c; }
-      o += c;
-    }
+    const P4 = views.instPos, M = views.instMeta;
     const th = turret * .5, ct = Math.cos(th), st = Math.sin(th);
     const hr = .06 * fleet[2] * Math.sin(Math.PI * (beat * .25 + fleet[3])), hd = .06 * fleet[4] * Math.sin(Math.PI * (beat * .25 + fleet[5]));
-    for (let k = 0; k < n; k++){
-      const i = demo.shown[k], q = (first + k) * 4, f = CMETA[i * 32 + CM.FLAGS];
-      demo.localOf(i, v3);
-      let x = v3[0], z = v3[2], y = v3[1], yaw = P[i * 8 + 3];
-      if (f & FLAG.RING){ const dx = x - fleet[0], dz = z - fleet[1]; x = fleet[0] + ct * dx - st * dz; z = fleet[1] + st * dx + ct * dz; yaw -= th; y += hr; }
-      else if (f & FLAG.DECK) y += hd;
-      P4[q] = x; P4[q + 1] = y; P4[q + 2] = z;
-      P4[q + 3] = packPosW(demo.scaleOf(i), yaw, f & FLAG.MOVING ? P[i * 8 + 7] : CMETA[i * 32 + CM.SEED] / 255);
-      M[first + k] = demo.metaOf(i);
+    let o = first, s = 0, w = 0;
+    for (let b = 0; b < 4; b++){
+      const c = Math.max(0, Math.min(demo.counts[b], MAX_INSTANCES - o)), e = b < 2 && vis ? Math.max(0, Math.min(vis.counts[b], MAX_INSTANCES - o - c)) : 0;
+      if (cit[b] >= 0 && rg[cit[b]]){ rg[cit[b]][0] = o; rg[cit[b]][1] = c + e; }
+      for (let k = 0; k < c + e; k++, o++){
+        const i = k < c ? demo.shown[s + k] : vis.order[w + k - c], q = o * 4, f = CMETA[i * 32 + CM.FLAGS];
+        demo.localOf(i, v3);
+        let x = v3[0], z = v3[2], y = v3[1], yaw = P[i * 8 + 3];
+        if (f & FLAG.RING){ const dx = x - fleet[0], dz = z - fleet[1]; x = fleet[0] + ct * dx - st * dz; z = fleet[1] + st * dx + ct * dz; yaw -= th; y += hr; }
+        else if (f & FLAG.DECK) y += hd;
+        P4[q] = x; P4[q + 1] = y; P4[q + 2] = z;
+        P4[q + 3] = packPosW(demo.scaleOf(i), yaw, f & FLAG.MOVING ? P[i * 8 + 7] : CMETA[i * 32 + CM.SEED] / 255);
+        M[o] = demo.metaOf(i);
+      }
+      s += demo.counts[b]; if (b < 2 && vis) w += vis.counts[b];
     }
-    count = first + n;
+    count = o;
   }
   // --- Boucle (après la caméra) : o = {night, eyeX, eyeZ, phase, turret} (objet de la couche, réutilisé). Renvoie 1 = bloc dynamique
   // à renvoyer, 4 = tranches des habitants changées (renvoi complet), 8 = un héros émerge ou s'éteint (nouvelle disposition). ---
@@ -217,6 +221,7 @@ export function createLife(views) {
     let code = demo.tick(dt, mask, env);
     if (mask & RATE.STATISTIC && heroes.update(cities, demo.stats.loyalty)) code |= 8;
     if (gas && demo.shownCount) code |= 1;
+    if (vis && vis.dirty){ code |= vis.dirty & 5; vis.dirty = 0; }   // LOT 8 : visiteurs posés, en marche ou partis
     if (code & 5) write();
     return code;
   }
@@ -230,7 +235,7 @@ export function createLife(views) {
   // Ombres portées (x, z, rayon, hauteur) des habitants du cercle héroïque les plus proches de l'œil, après les from ombres fixes ;
   // renvoie le nouveau compte (aucune sur la géante gazeuse : pas de sol).
   function casters(C, from, max) {
-    const P4 = views.instPos, heroic = battle ? count - first : demo.counts[0] + demo.counts[1] + demo.counts[2];
+    const P4 = views.instPos, heroic = battle ? count - first : demo.counts[0] + demo.counts[1] + demo.counts[2] + (vis ? vis.counts[0] + vis.counts[1] : 0);
     let n = from, last = -1;
     for (; !gas && n < max; n++){
       let best = -1, bd = Infinity;
@@ -303,7 +308,8 @@ export function createLife(views) {
     }
   }
   function reset() { site = -1; world = ''; rg = null; first = count = 0; fresh = true; fleet.fill(0); battle = false; blitz.exit(); dio.lock.w = dio.lock.v = 0; }
-  return {measure, extras, populate, tick, frame, casters, reset, write, demo, heroes, env, blitz, lock: dio.lock, startBlitzBattle, exitBlitzBattle, blitzStep,
+  return {measure, extras, populate, tick, frame, casters, reset, write, demo, heroes, env, blitz, lock: dio.lock, startBlitzBattle, exitBlitzBattle, blitzStep, fleet,
+    attach(v) { vis = v; },   // LOT 8 : vue des visiteurs (track-travelers.mjs)
     get battle() { return battle; }, get gas() { return gas; }, get peace() { return !gas && doctrine === DOCTRINE.PAIX_NATURE; },
     get first() { return first; }, get count() { return count; }, get homes() { return homes; }, get cities() { return cities; },
     get blitzStats() {   // diagnostic (hors boucle)

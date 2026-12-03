@@ -327,7 +327,8 @@ export function createDemographics(views) {
   const scaleOf = i => (M[i * 32 + CM.CIRCLE] === CIRCLE.HEROIC ? 1 : BODY_HEIGHT[M[i * 32 + CM.BODY]]) * (.97 + .06 * M[i * 32 + CM.SEED] / 255);
   const metaOf = (i, m = i * 32) => packInstanceMeta(8, M[m + CM.OUTFIT], M[m + CM.CLIMATE], M[m + CM.FACTION], M[m + CM.BAND], M[m + CM.POSE],
     M[m + CM.CIRCLE] === CIRCLE.HEROIC ? 0 : 1, 0, (M[m + CM.WEAR] & 3) << 6 | M[m + CM.SEED] & 63);
-  return {setSite, clear, addSpot, addObstacle, populate, tick, localOf, scaleOf, metaOf, stats, counts, shown, get shownCount() { return nShown; },
+  // LOT 8 : toLatLon (repère du site → slot de citizensPos) et clearAt (point hors des obstacles) servent aussi aux Voyageurs de Piste (slots 500..511).
+  return {setSite, clear, addSpot, addObstacle, populate, tick, localOf, scaleOf, metaOf, toLatLon, clearAt, stats, counts, shown, get shownCount() { return nShown; },
     get spotCount() { return nSpots; }, get obstacleCount() { return nOb; }, get residents() { return residents; }, get homes() { return homes; }, get townStart() { return townStart; },
     spotTarget(s, j, out) { slotPos(s, j); out[0] = tg[0]; out[1] = tg[1]; out[2] = tg[2]; return out; },
     spot: s => sp.subarray(s * SPOT_F, s * SPOT_F + SPOT_F), obstacle: k => ob.subarray(k * OB_F, k * OB_F + OB_F),

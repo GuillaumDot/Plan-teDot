@@ -6,6 +6,7 @@
 // - grille 7 × 5 et anneaux (programme compilé au premier Blitz), banque tactique du CosmicPack (16..23), arbitre ARBITER.w ;
 // - réactivité musicale à 30 % (paquet audio V10 de l'image, avant toute lecture : planète, sol, objets, tempo des habitants).
 // Les demandes du HUD (lancer, quitter) s'appliquent à l'image suivante, dans la boucle existante (aucune seconde boucle de rendu).
+// LOT 8 : le même programme d'anneaux dessine les ondes de choc et de contact (waves), compilé à la première onde si aucun Blitz n'a eu lieu.
 // Garde-fou : quand l'appli ne dessine plus la planète en gros plan (retour au système, planète réduite, repli V9), l'hôte appelle away() :
 // le HUD se cache et le Blitz s'arrête à la prochaine image de la planète. Aucun minuteur ni boucle d'images (écran verrouillé : la partie attend).
 import {PACK} from './cosmic-contracts.mjs';
@@ -84,6 +85,14 @@ export function createBlitzLink(life, views, relayout, onSfx = null) {   // LOT 
       writeRings(E, battle, rings);
       look[0] = U.night; look[1] = reduced ? 0 : 1; look[2] = (time || 0) % 3600;
       return grid.draw(U, battle, rings, look, life.gas ? 0 : .035);
+    },
+    // LOT 8 : ondes (orbital-events-vbo.mjs : writeWaves), dans la passe du pack après les objets opaques ; g = contexte de la couche.
+    waves(g, U, data, n, time, lift) {
+      if (!(n > 0) || failed) return 0;
+      if (!gl) gl = g;
+      if (!gridReady()) return 0;
+      look[0] = U.night; look[1] = reduced ? 0 : 1; look[2] = (time || 0) % 3600;
+      return grid.drawWaves(U, data, n, look, lift);
     },
     // Après le remplissage du pack : arbitre (contemplation → affrontement) et banque tactique tant que le Blitz est en cours ;
     // G.clear : ombres des nuages écartées sous le Diorama Nord (bascule et retour suivent le ressort de la caméra).

@@ -199,9 +199,12 @@ export function createOcularEngine({getContext = () => null, output = null, uiOu
       mix(c, mask);
     },
     away() { if (g) halt(false); },
-    thump(strength = 1) {
+    // LOT 8 : pan (−1 gauche … 1 droite) pour l'atterrissage d'une capsule ou un impact hors de l'axe de l'écoute (panoramique d'un seul événement).
+    thump(strength = 1, pan = 0) {
       const c = fxReady(); if (!c) return false;
-      const t = c.currentTime + .005, k = .4 + .6 * clamp01(strength), out = node(uiOutput, c) || node(output, c) || c.destination;
+      const t = c.currentTime + .005, k = .4 + .6 * clamp01(strength), bus = node(uiOutput, c) || node(output, c) || c.destination;
+      const sp = Number.isFinite(pan) && Math.abs(pan) > .05 && c.createStereoPanner ? c.createStereoPanner() : null, out = sp || bus;
+      if (sp){ sp.pan.value = Math.max(-1, Math.min(1, pan)); sp.connect(bus); }
       const o = c.createOscillator(), og = c.createGain(), n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain();
       o.frequency.setValueAtTime(92, t); o.frequency.exponentialRampToValueAtTime(36, t + .26);
       og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(.55 * k, t + .006); og.gain.setTargetAtTime(0, t + .006, .09);

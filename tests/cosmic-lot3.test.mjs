@@ -48,9 +48,9 @@ test('bâtiments des 6 mondes et Citadelle d\'Anneau : interface standard et bud
   assert.deepEqual([...new Set(c.partIds)].sort(), [0, 1, 2, 3]); assert.equal(c.pivots.length, 3);
   assert.throws(() => createFoyer('gas'), /inconnu/, 'verrou gazeuse : aucun foyer au sol');
 });
-test('tampon commun : 55 maquettes (LOT 5 : 16 micro-props), < 1,6 Mio, indices 16 bits, maquettes par monde', () => {
+test('tampon commun : 60 maquettes (LOT 5 : 16 micro-props ; LOT 8 : 5 événements), < 1,6 Mio, indices 16 bits, maquettes par monde', () => {
   const a = buildMegaVBO(WORLD_MODELS);
-  assert.equal(a.table.length, 55); assert.ok(a.bytes < MEGA_BUDGET_BYTES && a.bytes < 1.6 * 1048576, a.bytes + ' octets');
+  assert.equal(a.table.length, 60); assert.ok(a.bytes < MEGA_BUDGET_BYTES && a.bytes < 1.6 * 1048576, a.bytes + ' octets');
   assert.ok(a.indices instanceof Uint16Array);
   for (const w of BUILDING_WORLDS) for (const r of ['atelier', 'monument']) assert.equal(a.table[findModel(a.table, w, r)].world, w, r + ' ' + w);
   assert.equal(a.table[findModel(a.table, 'earth', 'foyer')].key, 'maison', 'Terre : la maison du LOT 2 reste le foyer');

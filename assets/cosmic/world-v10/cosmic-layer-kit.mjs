@@ -1,8 +1,9 @@
 // Pack cosmique · LOT 4 (Claude, 02/12/2026) : outils de la couche cosmique, sortis de cosmic-layer.mjs (verrou : fichiers ≤ 350 lignes).
 // Tempo des habitants, lumière du site, rayons du ciel, garde de l'état WebGL, orientation des faces : aucune allocation par image
 // (tampons et objets créés une seule fois, puis réécrits en place).
-// LOT 6 : remplissage du CosmicPack (createPackFiller) sorti à son tour de la couche.
+// LOT 6 : remplissage du CosmicPack (createPackFiller) sorti à son tour de la couche. LOT 8 : ombres portées et lanterne (placeLights).
 import {PACK, writePackAudio} from './cosmic-contracts.mjs';
+import {HOUSE_LAMP} from './cosmic-meshes.mjs';
 // Teintes d'atmosphère du moteur (tableau privé de renderer.mjs, même ordre de familles), pour le ciel et la brume.
 const TINTS = [[.18, .45, 1], [.12, .65, 1], [.45, .38, .3], [1, .25, .08], [.4, .7, 1], [.9, .65, .4], [.5, .3, 1]];
 const WARM = [1, .62, .32], NIGHT_SKY = [.006, .008, .016], NIGHT_ZENITH = [.0015, .0025, .007], NIGHT_HORIZON = [.008, .01, .02], BOUNCE = [.16, .17, .1], WHITE = [1, 1, 1];
@@ -126,4 +127,21 @@ export function createPackFiller() {
     p[PACK.CLOUD_CONE * 4] = s[0]; p[PACK.CLOUD_CONE * 4 + 1] = s[1]; p[PACK.CLOUD_CONE * 4 + 2] = s[2]; p[PACK.CLOUD_CONE * 4 + 3] = patchRadius;
     p[PACK.AMBIENT * 4] = U.bounce[0]; p[PACK.AMBIENT * 4 + 1] = U.bounce[1]; p[PACK.AMBIENT * 4 + 2] = U.bounce[2]; p[PACK.AMBIENT * 4 + 3] = U.night;
   };
+}
+// LOT 8 (sorti de cosmic-layer.mjs, placeLayout) : ombres portées de la tranche (ordre des emplacements) puis du monument, aucune pour la
+// flotte ; lanterne près de la porte du foyer principal (celle de la maison du LOT 2, sinon devant la porte de la maquette du monde).
+// À la disposition seulement (jamais par image). Renvoie true si la lanterne est posée (lamp = x, y, z dans le repère du site).
+export function placeLights(items, table, G, gasMode, mainK, lamp, maxCasters) {
+  G.casterCount = 0;
+  if (!gasMode) [...items.keys()].sort((a, b) => items[a].n - items[b].n).forEach(k => {
+    const it = items[k]; if (G.casterCount >= maxCasters || !(it.stage === 1 || it.role === 'monument') || it.role === 'prop') return;
+    const t = table[it.model], c = G.casterCount * 4;
+    G.casters[c] = it.x; G.casters[c + 1] = it.z; G.casters[c + 2] = .45 * ((t.max[0] - t.min[0]) + (t.max[2] - t.min[2])) / 2 * it.sc; G.casters[c + 3] = t.max[1] * it.sc;
+    G.casterCount++;
+  });
+  if (mainK < 0) return false;
+  const it = items[mainK], t = table[it.model], Lm = t.key === 'maison' ? HOUSE_LAMP : [0, Math.min(2.1, .45 * t.max[1]), t.max[2] + .3];
+  const c = Math.cos(it.yaw), sn = Math.sin(it.yaw), x = Lm[0] * it.sc, z = Lm[2] * it.sc;
+  lamp[0] = it.x + c * x + sn * z; lamp[1] = Lm[1] * it.sc + .05; lamp[2] = it.z - sn * x + c * z;
+  return true;
 }

@@ -5,7 +5,11 @@
 // LOT 7 : 4 signaux musicaux (cpAudB basses, cpAudM médiums, cpAudA aigus, cpAudDrop) : échappements, flotte, feux et forges aux basses ;
 // tissus, fanions, queues et brume aux médiums ; fenêtres, hublots et prismes qui scintillent aux aigus ; drop bref sur les prismes.
 // Le solide ne bouge jamais : seuls les organes, les tissus, la lumière et l'air réagissent ; toute émission reste plafonnée (CLIMATE.w).
+// LOT 8 : classe ROCK (5) : ceinture d'astéroïdes (échelle non uniforme et culbute lente tirées de la graine), météores (culbute rapide),
+// traînées d'entrée (étirées par la phase, inclinées à l'angle d'entrée), roches refroidies ; capsules-émissaires (bande peinte au biome
+// d'origine) ; Voyageurs de Piste (faction 7) vêtus aux couleurs de leur planète d'origine ; chaleur ambre plafonnée (verrou OLED #5B).
 import {COSMIC_PACK_UBO_GLSL, COSMIC_AUDIO_GLSL, COSMIC_DECODE_GLSL} from './cosmic-contracts.mjs';
+import {ENTRY_PITCH} from '../../../src/vbo/orbital-events-vbo.mjs';
 export const VS = `#version 300 es
 precision highp float;
 precision highp int;
@@ -19,7 +23,7 @@ layout(location=3) in vec4 aInst;
 layout(location=4) in uint aMeta;
 uniform mat4 uMVP;
 uniform vec3 uEast, uUp, uNorth;
-uniform int uKind;    // classe d'animation (ANIM de mega-vbo-factory.mjs) : 0 bâtiment, 1 personnage, 2 véhicule, 3 vaisseau, 4 créature
+uniform int uKind;    // classe d'animation (ANIM de mega-vbo-factory.mjs) : 0 bâtiment, 1 personnage, 2 véhicule, 3 vaisseau, 4 créature, 5 roche
 // Pivots (repère de la maquette) : 0 à 2 = organes 1 à 3 ; 3 à 7 = moyeux 1 à 5 désignés par le sommet (aInfo.w : roues, ailes).
 // w = axe (0 x, 1 y, 2 z) ; + 4 : balancement aller-retour au lieu d'une rotation continue ; w < 0 : organe fixe.
 uniform vec4 uPivots[8];
@@ -114,6 +118,22 @@ void main(){
       p.xy = rot2(p.xy, .28); n.xy = rot2(n.xy, .28);
       yaw = -th; off = vec3(7. * cos(th), 0., 7. * sin(th));
     }
+  } else if (uKind == 5){
+    // LOT 8 · roches (orbital-events-vbo.mjs) : pose 0 ceinture (culbute lente), 1 météore (culbute rapide), 2 traînée (étirée par la
+    // phase, +y du modèle couché à l'angle d'entrée vers l'arrière de la trajectoire), 3 roche refroidie (immobile). Échelle non uniforme
+    // (3 axes, ×1 à ×1,55) et axe de culbute tirés de la graine : une seule maquette, autant de formes et d'allures que de roches.
+    uint sd = cpBits(aMeta, 24u, 8u);
+    if (pose == 2u){ p.y *= .15 + .85 * sw.z; p.yz = rot2(p.yz, ${ENTRY_PITCH.toFixed(5)}); n.yz = rot2(n.yz, ${ENTRY_PITCH.toFixed(5)}); }
+    else {
+      vec3 k = 1. + .55 * vec3(float(sd & 3u), float((sd >> 2u) & 3u), float((sd >> 4u) & 3u)) / 3.;
+      p *= k; n /= k;
+      if (pose < 2u){
+        float a = t * (pose == 1u ? 2.4 : .05 + .07 * float(sd >> 6u)) + 6.2831853 * sw.z, c = cos(a), s = sin(a);
+        vec3 ax = normalize(vec3(float(sd & 7u) - 3.5, 2.5, float((sd >> 3u) & 7u) - 3.5));
+        p = p * c + cross(ax, p) * s + ax * dot(ax, p) * (1. - c);
+        n = n * c + cross(ax, n) * s + ax * dot(ax, n) * (1. - c);
+      }
+    }
   } else {
     // Bâtiment : murs fixes ; l'organe 3 (ailes, lentilles, anneaux) tourne lentement, ou se balance (grues).
     if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z * .6, .35 * sin(6.2831853 * (t / 9. + sw.z)) * (1. + .5 * cpAudM))); }
@@ -190,25 +210,29 @@ void main(){
   if (citizen && (mat == 9 || mat == 10)){
     // 4 couches de tenue : métier (couleur ci-dessus), loyauté (riposteState : 0 fidèle aux couleurs de la doctrine, 2 terne,
     // 3 brassard rouge des manifestants), climat (givre, pluie, poussière, plus bas), usure (2 bits hauts de la graine).
-    uint band = tactical ? 0u : cpRiposte(vMeta), wear = seed >> 6u;
-    if (band == 0u && mat == 9) albedo = mix(albedo, DOCTRINE[int(min(cpFaction(vMeta), 6u))], tactical ? .6 : .35);
+    uint band = tactical || cpFaction(vMeta) == 7u ? 0u : cpRiposte(vMeta), wear = seed >> 6u;
+    if (band == 0u && mat == 9 && cpFaction(vMeta) != 7u) albedo = mix(albedo, DOCTRINE[int(min(cpFaction(vMeta), 6u))], tactical ? .6 : .35);
     if (band == 2u) albedo = mix(albedo, vec3(dot(albedo, vec3(.3, .59, .11))), .45);
     if (band == 3u && mat == 9) albedo = mix(albedo, vec3(.62, .06, .04), .55);
     albedo *= 1. - .1 * float(wear); rough = min(1., rough + .05 * float(wear));
   }
   if (imat == 21u && (mat == 3 || mat == 9 || mat == 10 || mat == 12)) albedo = vec3(.2, .16, .24) * (mat == 10 ? .65 : 1.);
+  // LOT 8 : bande peinte de la capsule-émissaire et tenue des Voyageurs de Piste (faction 7) : biome de leur planète d'origine (tenue).
+  if (imat == 22u && mat == 12) albedo = BIOME[int(min(outfit, 6u))] * .85;
+  if (citizen && cpFaction(vMeta) == 7u && (mat == 9 || mat == 10)) albedo = BIOME[int(min(outfit, 6u))] * (mat == 9 ? .92 : .42);
   bool hero = cpIsHero(vMeta);
   if (hero && mat == 9) albedo = mix(DOCTRINE[int(min(cpFaction(vMeta), 6u))], BIOME[int(min(outfit, 6u))], .3);   // biome d'évolution
   if (hero && mat == 10) albedo = BIOME[int(min(outfit, 6u))] * .8;
   vec3 N = normalize(vNrm), V = normalize(uEye - vPos), L = normalize(uLight);
-  if (uKind > 0){
+  if (uKind > 0 && uKind < 5){
     // Climat du site (bits givre, mouillé, poussière) sur les personnages, véhicules et créatures.
     uint fx = cpClimateFx(vMeta); float upF = max(dot(N, uUp), 0.);
     if ((fx & 1u) != 0u) albedo = mix(albedo, vec3(.86, .9, .95), .35 * upF);
     if ((fx & 2u) != 0u){ albedo *= .82; rough *= .6; }
     if ((fx & 4u) != 0u) albedo = mix(albedo, vec3(.62, .5, .36), .18 * (.4 + .6 * upF));
   }
-  float nl = max(dot(N, L), 0.), up = dot(N, uUp);
+  // LOT 8 : roche de la ceinture dans l'ombre de la planète (bit 0 de la tenue, posé par le CPU) : plus de soleil direct.
+  float nl = uKind == 5 && (outfit & 1u) == 1u ? 0. : max(dot(N, L), 0.), up = dot(N, uUp);
   vec3 H = normalize(L + V);
   float fres = .04 + .96 * pow(1. - max(dot(H, V), 0.), 5.);
   vec3 f0 = mix(vec3(.04), albedo, metal);
@@ -237,6 +261,10 @@ void main(){
   if (mat == 18) emit = vec3(.95, .93, .85) * 2.2 * uNight;                             // phares
   if (mat == 14) emit = vec3(1., .42, .12) * (.05 + .55 * cpAudB);                    // échappement qui rougeoie aux basses
   if (mat == 4 && uKind == 2) emit = vec3(.08, .1, .12) * uNight;
+  // LOT 8 : traînée d'entrée et faces chaudes du météore (chaleur dans l'occlusion : tête 1, queue 0,35) ; roche refroidie (pose 3) presque
+  // éteinte ; ambre-orangé plafonné en linéaire (verrou OLED #5B : CLIMATE.w), jamais la couleur de base.
+  if (uKind == 5 && mat == 24) emit = min(vec3(1., .5, .16) * (.35 + .65 * ao) * (cpPose(vMeta) == 3u ? .16 : 1.) * (1. + .25 * cpAudB),
+    vec3(.9 * clamp(uCosmicPack[6].w, .35, 1.)));
   if (hero) emit += vec3(1., .74, .28) * pow(1. - max(dot(N, V), 0.), 3.) * (.5 + .5 * uNight) * pulse;   // liseré doré des héros
   // Blitz : liseré de faction (banque 16 village, 17 Dissonants : couleur, force), plus vif sur la pile active (riposte 3), terne
   // après sa riposte (2) ; émission plafonnée en linéaire (verrou OLED, CLIMATE.w), jamais la couleur de base.

@@ -7626,6 +7626,30 @@ body:has(#sheet:not(.off)) #pd-audio-test{opacity:0;pointer-events:none}
     // Pack cosmique · LOT 7 (?cosmic=1) : lecture seule pour l'ambiance du diorama (même contexte, même limiteur, mêmes réglages) et le spectre rejoué du morceau.
     get ctx(){ return actx; }, get master(){ return PDA.S.ok ? PDA.master : null; }, get ui(){ return SND.bus; }, get snd(){ return SND; }, get spec(){ return SPEC.live ? fbuf : null; }, get music(){ return PDA.S.music; }};
 })();
+/* Pack cosmique · LOT 8 (?cosmic=1) : pont social des Voyageurs de Piste et du Code-Planète (inerte tant que le pack ne le lit pas).
+   Aucune table ni colonne nouvelle : une trace est un signal existant (galaxy_transmissions, kind signal, payload.lt = 1) envoyé au propriétaire
+   de la planète visitée par pushSignal ; sa propre planète, invité ou hors ligne : la trace reste locale (le pack la garde sur l'appareil).
+   La réception passe par la mémoire sociale déjà relue (INBOX, MYSIG). importPlanet : Code-Planète → nouvelle planète, mêmes bornes que sanitize. */
+window.PDSocial = {
+  get online(){ return !!(sb && authUser && !guestMode && navigator.onLine !== false); },
+  get dest(){ return readonly && authUser && !guestMode && pdUuid(ownerId) && ownerId !== authUser.id ? ownerId : ''; },
+  get name(){ return SYS ? String(SYS.user || '').slice(0, 30) : ''; }, get sys(){ return SYS ? String(SYS.name || '').slice(0, 40) : ''; },
+  get inbox(){ return INBOX; }, get sent(){ return MYSIG; }, get mine(){ return !readonly; },
+  now(){ const n = nowInfo(), p = n && SYS ? SYS.planets.find(x => x.id === n.pid) : null; return n ? {t: n.t, a: n.a, src: n.src, type: p ? p.type : 0} : null; },
+  send(t){ return pushSignal({id: uid(), type: 'signal', to: t.to, n: String(t.n || '').slice(0, 40), lt: 1, msg: String(t.msg || '').slice(0, 140),
+    track: Array.isArray(t.track) ? t.track.slice(0, 3).map(x => String(x || '').slice(0, 80)) : null, planet: String(t.planet || '').slice(0, 40), planetName: String(t.planetName || '').slice(0, 40),
+    look: Array.isArray(t.look) ? [t.look[0] | 0, t.look[1] | 0] : [0, 0], fromName: SYS.user, fromSys: SYS.name, ts: Date.now()}); },
+  clean(s){ return pd9Clean(s); },
+  importPlanet(d){
+    if (guestMode || !SYS || readonly) return {ok: false, msg: 'Ouvre ton propre système pour y ajouter une planète.'};
+    if (SYS.planets.length >= slots(SYS)) return {ok: false, msg: `Toutes tes orbites sont occupées. Ton étoile en ouvrira une nouvelle au niveau ${level(SYS.xp) + 1}.`};
+    const v = sanitize({planets: [d]}), p = v && v.planets[0]; if (!p) return {ok: false, msg: 'Code-Planète illisible.'};
+    const np = makePlanet(p.name, p.type, {generatorVersion: p.generatorVersion, size: p.size, c1: p.c1, c2: p.c2, atH: p.atH, atmo: p.atmo, ring: p.ring, ringH: p.ringH, ringTilt: p.ringTilt,
+      ringRoll: p.ringRoll, moons: p.moons, clouds: p.clouds, spin: p.spin, tilt: p.tilt, seed: p.seed, emo: p.emo, auto: false, org: 'manual', xp: 0});
+    np.from = {user: 'Code-Planète', sys: ''}; SYS.planets.push(np); save();
+    return {ok: true, id: np.id, msg: `${np.name} rejoint ton système : même graine, même monde.`};
+  }
+};
 /* ================= V6.9 · partage automatique fiable, liens directs, mot de passe oublié, mesure de fluidité ================= */
 var PDRT = {ok: false, full: 0};   // the realtime channel replaces the full map download while it is connected
 /* ---------- public music: shared by the owner's device, in the background ---------- */

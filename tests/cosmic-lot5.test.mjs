@@ -1,7 +1,7 @@
 // Pack cosmique · LOT 5 · essais unitaires (Node, sans navigateur) : node --test tests/cosmic-lot5.test.mjs
 // Démographie des 512 PNJ (zéro maison vide, 3 cercles, slots 500..511 libres, verrou gazeuse, 4 couches de tenue), héros par
 // strates (2 / 4 / 6 villes, bit 23, heroStateBuf, fiche du Blitz), micro-props (12 à 30 triangles, sens trigo, occlusion cuite,
-// caisse de 0,42 u), tampon commun (55 maquettes < 1,6 Mio), marche autour des obstacles (aucun PNJ coincé, aucun saut).
+// caisse de 0,42 u), tampon commun (60 maquettes depuis le LOT 8, < 1,6 Mio), marche autour des obstacles (aucun PNJ coincé, aucun saut).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {allocateViews, VIEW_BYTES, VIEW_BYTES_LIMIT, TRAVELER_SLOT_FIRST, createRateClock, tickRates, unpackInstanceMeta, seedHash, mulberry32} from '../assets/cosmic/world-v10/cosmic-contracts.mjs';
@@ -68,8 +68,8 @@ test('micro-props : 12 à 30 triangles, sens trigo, occlusion cuite, ancrés au 
   const c = PROP_MODELS.find(p => p.key === 'caisse').build(), ext = [0, 1, 2].map(k => { let lo = Infinity, hi = -Infinity; for (let i = k; i < c.positions.length; i += 3){ lo = Math.min(lo, c.positions[i]); hi = Math.max(hi, c.positions[i]); } return hi - lo; });
   assert.ok(Math.abs(ext[1] - CRATE_SIZE) < 1e-6 && ext[0] < CRATE_SIZE + .02 && ext[0] > CRATE_SIZE - 1e-6, 'caisse : ' + ext.map(v => v.toFixed(3)).join(' × '));
 });
-test('tampon commun : 55 maquettes (16 micro-props), < 1,6 Mio, indices 16 bits, props de chaque monde', () => {
-  assert.equal(T.length, 55); assert.ok(A.bytes < MEGA_BUDGET_BYTES && A.bytes < 1.6 * 1048576, A.bytes + ' octets');
+test('tampon commun : 60 maquettes (16 micro-props, LOT 8 : 5 événements), < 1,6 Mio, indices 16 bits, props de chaque monde', () => {
+  assert.equal(T.length, 60); assert.ok(A.bytes < MEGA_BUDGET_BYTES && A.bytes < 1.6 * 1048576, A.bytes + ' octets');
   assert.ok(A.indices instanceof Uint16Array && A.vertexCount < 65536);
   for (const w of SURFACE) for (const r of ['arbre', 'rocher', 'feu', 'caisse']) assert.ok(findModel(T, w, r) >= 0, w + ' : ' + r);
   assert.ok(findModel(T, 'aquatic', 'pont') >= 0);

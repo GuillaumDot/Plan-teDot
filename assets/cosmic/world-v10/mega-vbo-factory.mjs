@@ -7,7 +7,8 @@ import {VERTEX_BYTES, sliceMeshes} from './cosmic-meshes.mjs';
 import {AO_MIN} from '../../../src/vbo/geo-primitives.mjs';
 // Classes d'animation du programme instancié (cosmic-instances.mjs). Le solide ne bouge jamais : seuls les organes 1 à 3 bougent.
 // LOT 4 : CREATURE (dragons : ailes, queue, tête ; vol circulaire en pose 1).
-export const ANIM = Object.freeze({BUILDING: 0, HUMAN: 1, VEHICLE: 2, SHIP: 3, CREATURE: 4});
+// LOT 8 : ROCK (astéroïdes, météores, traînées : échelle non uniforme et culbute tirées de la graine, traînée étirée par la phase).
+export const ANIM = Object.freeze({BUILDING: 0, HUMAN: 1, VEHICLE: 2, SHIP: 3, CREATURE: 4, ROCK: 5});
 // Budget mémoire du tampon commun (moins de 1,6 Mio, indices compris).
 export const MEGA_BUDGET_BYTES = Math.round(1.6 * 1048576);
 // Maquettes de la tranche verticale (LOT 2), toujours aux trois premières places : le LOT 2 continue de fonctionner tel quel.
@@ -154,7 +155,7 @@ export function buildMegaVBO(extra = []) {
     const g = d.build();
     const m = g.vertices instanceof ArrayBuffer ? g : encodeGeometry(g, {material: d.material ?? 0, part: 0, length: d.aoLength ?? 1, ground: d.anim !== ANIM.SHIP});
     models.push(m); meta.push({key: d.key, anim: d.anim, role: d.role, world: d.world, worlds: d.worlds || null, lift: d.lift || 0, water: !!d.water,
-      pivots: d.pivots || g.pivots || null});
+      pivots: d.pivots || g.pivots || null, events: !!d.events, orbit: !!d.orbit});   // LOT 8 : tranche « événements » ; orbit = ceinture (repère de la planète)
   }
   const merged = mergeModels(models);
   merged.table.forEach((t, i) => Object.assign(t, meta[i]));

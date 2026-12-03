@@ -6,6 +6,8 @@
 //    2 appels de dessin instanciés (35 cases, 12 anneaux), 48 octets de sommets ; données lues dans views.battle par uniform4fv
 //    (aucune copie, aucun tampon par image). Teintes sourdes, alpha plafonné, atténuées la nuit (verrou anti-néon « #5B » :
 //    plafond OLED, aucune lueur additive, aucun discard).
+//    LOT 8 : passe 2 du même programme = anneaux concentriques des ondes de choc (impacts d'astéroïdes, souffle dans les nuages) et de
+//    contact (atterrissage des capsules), partagés : drawWaves, au plus 6 ondes, 1 appel instancié (orbital-events-vbo.mjs, SHOCK).
 // 3. HUD OLED minimaliste (DOM) : chrono 60 s, remparts, barre ATB en bas, bouton Pouvoir du héros, aperçu du pouce, bilan ; verre
 //    fumé rgba(14,18,24,.78) + bordure 1 px, AUCUN backdrop-filter ; zones sûres ; le lecteur (dock) reste accessible dessous.
 //    Aucune chaîne créée par image : chiffres, positions et échelles viennent de tables figées ; textes refaits au geste seulement.
@@ -37,14 +39,15 @@ uniform mat4 uMVP;
 uniform vec3 uEast, uUp, uNorth;
 uniform vec4 uGrid;        // centre de la grille (repère du site, u), décollement au-dessus du sol (u)
 uniform vec4 uUnits[12];   // x, z (repère de la grille, u), camp × 4 + riposte, éclat du coup reçu ; w < 0 : pile absente
-uniform int uPass;         // 0 : cases ; 1 : anneaux des piles
+uniform int uPass;         // 0 : cases ; 1 : anneaux des piles ; 2 : ondes (x, y, z du site, rayon × 512 + type + alpha × 0,95)
 out vec2 vQ;
 flat out int vI;
 void main(){
   int i = gl_InstanceID; vec2 c; float r = ${HEX.toFixed(4)};
   if (uPass == 0){ int row = i / 7, col = i - row * 7; c = vec2((float(col) + .5 * float(row & 1) - 3.25) * ${HEX_W.toFixed(6)}, (float(row) - 2.) * ${ROW_H.toFixed(4)}); }
-  else { c = uUnits[i].xy; r = uUnits[i].w < 0. ? 0. : r * .8; }
-  vec3 g = uGrid.xyz + vec3(c.x + aCorner.x * r * 1.02, 0., c.y + aCorner.y * r * 1.02);
+  else if (uPass == 1){ c = uUnits[i].xy; r = uUnits[i].w < 0. ? 0. : r * .8; }
+  else { c = uUnits[i].xz; r = floor(floor(uUnits[i].w) / 8.) / 64.; }
+  vec3 g = (uPass == 2 ? vec3(0., uUnits[i].y, 0.) : uGrid.xyz) + vec3(c.x + aCorner.x * r * 1.02, 0., c.y + aCorner.y * r * 1.02);
   float y = g.y - (g.x * g.x + g.z * g.z) / 1200. + uGrid.w;   // le sol suit la sphère (rayon 600 u)
   vQ = aCorner * 1.02; vI = i;
   gl_Position = uMVP * vec4(uEast * g.x + uUp * y + uNorth * g.z, 1.);
@@ -74,6 +77,13 @@ void main(){
     float al = inside * (.06 + mk.a) + edge * (.2 + .45 * mk.a + (m == 3 || m == 4 ? .2 : 0.));
     col = mix(col, vec3(.93, .91, .86), C.w * .6); al += inside * C.w * .4;
     outColor = vec4(min(col, vec3(.88)), min(al, .6) * dim);
+  } else if (uPass == 2){
+    // Onde : front au rayon, second anneau à 70 %, voile de poussière au centre ; sol (poussière), eau, nuages, contact ; alpha ≤ 0,55.
+    vec4 W = uUnits[vI];
+    float q = floor(W.w), kind = mod(q, 8.), a = (W.w - q) / .95, d = length(vQ);
+    float front = 1. - smoothstep(0., .07, abs(d - .96)), inner = (1. - smoothstep(0., .05, abs(d - .7))) * .45, veil = (1. - smoothstep(.15, .96, d)) * .16;
+    vec3 col = kind < .5 ? vec3(.8, .72, .58) : kind < 1.5 ? vec3(.66, .8, .88) : kind < 2.5 ? vec3(.88, .74, .52) : vec3(.74, .84, .96);
+    outColor = vec4(min(col, vec3(.9)), min((front + inner + veil) * a, .55) * dim);
   } else {
     vec4 U = uUnits[vI];
     float side = floor(U.z / 4. + .01), rs = U.z - side * 4., d = length(vQ);
@@ -110,6 +120,18 @@ export function createBlitzGridRenderer(gl) {
       gl.uniform1i(loc.uPass, 1); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, STACKS);
       gl.bindVertexArray(null);
       return 2;
+    },
+    // LOT 8 : ondes (passe 2) ; waves = (x, y, z, rayon|type|alpha) × n (writeWaves d'orbital-events-vbo.mjs) ; profondeur lue, non écrite.
+    drawWaves(U, waves, n, look, lift) {
+      if (closed || !(n > 0)) return 0;
+      gl.useProgram(program); gl.bindVertexArray(vao);
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniformMatrix4fv(loc.uMVP, false, U.mvp); gl.uniform3fv(loc.uEast, U.east); gl.uniform3fv(loc.uUp, U.up); gl.uniform3fv(loc.uNorth, U.north);
+      gl.uniform4f(loc.uGrid, 0, 0, 0, lift); gl.uniform4fv(loc.uUnits, waves, 0, n * 4); gl.uniform3fv(loc.uLook, look);
+      gl.uniform1i(loc.uPass, 2); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
+      gl.bindVertexArray(null);
+      return 1;
     },
     dispose() { if (closed) return; closed = true; gl.deleteVertexArray(vao); gl.deleteBuffer(vbo); gl.deleteProgram(program); }};
 }

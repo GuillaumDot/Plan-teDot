@@ -79,7 +79,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
    else{fp.focusCity=-1;fp.focus=fp.pop=0;}
    if(readyKey!==key||!adapter?.ready||!compositor||adapter.detailReady===false)return false;
    try{const fr=sceneFrame({basis,light,audio,time,delta,tier,growth,sunIntensity:body.sunI??1,sunColor:body.sun??[1,1,1],lod:fx.lod&&lod!==null?lod:2,targetCap,fp,gesture,flow:fx.flow,targetPixels:fx.win&&appTier!==undefined?targetPixelsForTier(tier):0});
-    if(cosmic){const w=fr.targetPixels>0?visibleWindow(body,width,height,fr.targetPixels):null;cosmic.prepare(fr,{basis,win:w?w.local:null,zoom,delta,gesture,reducedMotion,tier,lod:fr.lod,type:d.type,body,width,height,music:!!(audioIn?.live||playing),react:audOpts.reactivity});}
+    if(cosmic){const w=fr.targetPixels>0?visibleWindow(body,width,height,fr.targetPixels):null;cosmic.prepare(fr,{basis,win:w?w.local:null,zoom,delta,gesture,reducedMotion,tier,lod:fr.lod,type:d.type,body,width,height,music:!!(audioIn?.live||playing),react:audOpts.reactivity,planet});}   // LOT 8 : planète de l'appli (traces, constellation, Code-Planète)
     const ok=compositor.draw(adapter,body,fr,width,height);if(!ok)fail(Error('V10 composition failed'));return ok;}
    catch(e){fail(e);return false;}
   },
