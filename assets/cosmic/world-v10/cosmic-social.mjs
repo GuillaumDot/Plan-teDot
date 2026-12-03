@@ -138,7 +138,7 @@ export function createSocialLink({views, life, audio = null, blitz = null, host 
       }
       const diorama = !!out && !!site && out.p3 > .5 && !life.battle;
       if (!hud && diorama) makeHud();
-      if (hud){ hud.show(diorama); hud.frame(time); }
+      if (hud){ hud.show(diorama); hud.frame(time); if (diorama) hud.star(stars.count); }
     },
     // Passe d'orbite (gros plan sans plongée) : bloc minimal du CosmicPack (signaux, temps, plafond OLED), puis la ceinture.
     orbit(fr, frameId) {
@@ -174,6 +174,7 @@ export function createSocialLink({views, life, audio = null, blitz = null, host 
     contextLost() { gl = objects = packGpu = guard = null; },
     dispose() { hud?.dispose(); hud = null; stars.sleep(live); travelers.reset(); gl = objects = packGpu = guard = null; },
     get bytes() { return travelers.bytes; },
+    get hudShown() { return !!hud && hud.shown; }, get sheetOpen() { return !!hud && hud.open; },   // Phase 5 : Pochette Vivante
     get stats() {   // diagnostic (hors boucle)
       return {pads: travelers.pads, flying: travelers.flying, visitors: travelers.visitors, landings: travelers.landings, impacts: travelers.impacts, falling: travelers.falling,
         belt: {on: beltOn, rocks: travelers.belt, shown: travelers.beltShown, draws: orbitDraws, fade: Math.round(cam.belt * 100) / 100}, events: shown,

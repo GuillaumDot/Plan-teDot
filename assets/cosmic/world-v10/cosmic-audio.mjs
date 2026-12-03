@@ -40,6 +40,9 @@ export function createAudioLink({views, life, host = readHost(), doc = globalThi
   const city = new Float64Array(3), forge = new Float64Array(3), water = new Float64Array(3), engine = new Float64Array(3), step = new Float64Array(3);
   const look = new Float64Array(3), census = new Float64Array(5);   // point regardé au sol ; foyers, ateliers, véhicules, eau (0..1), marcheurs
   let toggle = null, lastKey = -2, disarm = null;
+  // Phase 5 (note Dot Son & Com, A5) : spectre précalculé → sans son, la scène « danserait » en silence. Ambiance coupée : la réactivité
+  // descend au repos en 0,5 s, puis remonte en 2,5 s (même fondu que le retour de l'appli). Mêmes forces que le HUD soit visible ou caché.
+  const quiet = Float64Array.of(1);
   if (doc) disarm = armAudioUnlock(doc, host.ctx, null);
   // Point du site (tableau x, y, z) → repère de l'écoute, écrit dans pos (voix v). Aucun nombre décimal passé en argument.
   function place(v, p) {
@@ -96,6 +99,9 @@ export function createAudioLink({views, life, host = readHost(), doc = globalThi
       rio[IO.DT] = dt; rio[IO.DUCK] = life ? life.blitz.duck : 1; rio[IO.CAP] = au ? au[7] : 1; rio[IO.REDUCED] = c && c.reducedMotion ? 1 : 0;
       const r = c ? c.react : undefined;
       rio[IO.GAIN] = typeof r === 'number' ? clamp01(r) : r === undefined ? 1 : REACT[r] ?? 1;
+      const q = quiet[0], d = dt > 0 ? (dt < .25 ? dt : .25) : 0;
+      quiet[0] = ocular.muted ? (q - d / .5 > 0 ? q - d / .5 : 0) : (q + d / 2.5 < 1 ? q + d / 2.5 : 1);
+      rio[IO.GAIN] *= quiet[0];
       const spec = host.spec();   // spectre rejoué (fftSize 256) tant qu'un morceau joue, sinon null : paquet V10 de l'image
       react.update(spec && spec.length >= 128 ? spec : null, au || null);
     },
