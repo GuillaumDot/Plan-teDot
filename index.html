@@ -648,6 +648,12 @@ body.pd93z #card,body.pd93z #gp{opacity:.12}body.pd93z #dock{opacity:.28}body.pd
 .mc{width:min(224px,64vw);padding:10px 12px;gap:6px;border-radius:16px;border:.5px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(18,22,40,.06),rgba(8,10,22,.24))}
 .mc.sel{border-color:rgba(255,255,255,.34)}.mc h4{font-size:14px}.mc .k{font-size:10.5px;gap:6px}.mc .k i{width:8px;height:8px}.mc .meta{font-size:11px;gap:8px}.mc .lib{height:3px}.mc .btn{height:28px;font-size:11.5px}.mc .acts{gap:6px}
 @media (prefers-reduced-motion:reduce){#top,#dock,#card,#filters,#rail,#gp,#labels{transition:none}}
+/* Phase 5 · pack cosmique avec HUD à une main (html.pdThumb, ?world10=1&cosmic=1) : verrou OLED, aucun flou d'arrière-plan (fond plein de .lowfx) ;
+   au repos (une seule horloge de 4 s, src/ui/thumb-hud.mjs), tout s'efface sauf le lecteur (dock à 50 %, jamais masqué). Sans le pack : V9.3 inchangée. */
+html.pdThumb .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,14,28,.8)}
+html.pdThumb *,html.pdThumb *::before,html.pdThumb *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.pdThumb body.pd93z #top,html.pdThumb body.pd93z #filters,html.pdThumb body.pd93z #rail,html.pdThumb body.pd93z #accountBtn,html.pdThumb body.pd93z #guestExit,html.pdThumb body.pd93z #card,html.pdThumb body.pd93z #gp,html.pdThumb body.pd93z #labels{opacity:0}
+html.pdThumb body.pd93z #dock{opacity:.5}
 </style>
 <link rel="stylesheet" href="pd-cinematic.css?v=85-preview">
 </head>
@@ -4829,7 +4835,7 @@ function renderPlanet(dt){ PASS.clear();
   mapA = Math.min(1, mapA + dt * 1.2);
   if (angT !== null){ p._ang = lerp(p._ang || 0, angT, 1 - Math.exp(-dt * 4)); if (Math.abs(p._ang - angT) < .002) angT = null; }
   else if (!dragging) p._ang = (p._ang || 0) + dt * .03;
-  if (!dragging && PIV.w > .015 && PIV.p === p){ pdPivot(p, PIV.ax, PIV.w * Math.min(dt, .05)); PIV.w *= Math.exp(-Math.min(dt, .05) * 3); } else if (!dragging) PIV.w = 0;   // V9 : élan du doigt
+  if (!dragging && PIV.w > .015 && PIV.p === p){ pdPivot(p, PIV.ax, PIV.w * Math.min(dt, .05)); PIV.w *= Math.exp(-Math.min(dt, .05) * (PIV.ext ? 2.4 : 3)); } else if (!dragging) PIV.w = 0;   // V9 : élan du doigt (Phase 5, pack : frottement 2,4 /s)
   skyFromCam();
   drawBG(cam.yaw * .06, cam.pitch * .06, speedFx(), null, null, 1.35);
   const pos = planetPos(p, i, time), pr = project(pos); picks = []; labsBegin();
@@ -5254,19 +5260,26 @@ $('#cineCatch').addEventListener('pointerdown', e => { e.preventDefault(); exitC
 addEventListener('keydown', () => { if (cine) exitCine(); }, true);
 document.addEventListener('pointerdown', () => { lastInteract = performance.now(); }, true);
 /* V9.3 · au repos, l'interface s'efface presque ; elle revient au premier toucher (rien ne change pendant une saisie, un menu, une fiche ou le guide) */
-const PD93Z = {t: performance.now() + 5000, on: false, sw: 0};   // 1er effacement plus tardif à l'ouverture
-function pd93Wake(e){ PD93Z.t = performance.now(); if (!PD93Z.on) return; PD93Z.on = false; document.body.classList.remove('pd93z');
+const PD93Z = {t: performance.now() + 5000, on: false, sw: 0, ext: false, w: -1e9};   // 1er effacement plus tardif à l'ouverture ; ext : horloge tenue par le pack (Phase 5)
+function pd93Wake(e){ PD93Z.t = performance.now(); if (!PD93Z.on) return; PD93Z.on = false; PD93Z.w = PD93Z.t; document.body.classList.remove('pd93z');
   const h = e && e.type === 'pointerdown' && e.target && e.target.closest ? e.target.closest('#top,#filters,#rail,#accountBtn,#guestExit,#card,#gp') : null;
   if (h) PD93Z.sw = performance.now(); }   // toucher sur l'interface presque invisible : il la fait revenir sans appuyer sur un bouton qu'on ne voyait pas
 ['pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, pd93Wake, {capture: true, passive: true}));
 addEventListener('click', e => { const s = PD93Z.sw; PD93Z.sw = 0; if (s && performance.now() - s < 900){ e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-setInterval(() => { if (PD93Z.on || performance.now() - PD93Z.t < 4200) return; const b = document.body, ae = document.activeElement;
-  try { if (sheetOpen || MENU.open || tutoI >= 0 || b.classList.contains('menu') || b.classList.contains('kbt')) return; } catch(e){ return; }
-  if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
-  const g = document.getElementById('authGate'); if (g && !g.hidden && !g.classList.contains('pdi')) return;
-  for (const id of ['mpanel', 'tuto', 'evo']){ const el = document.getElementById(id); if (el && !el.classList.contains('off')) return; }
-  const m = document.getElementById('rx9m'); if (m && m.classList.contains('on')) return;
-  PD93Z.on = true; b.classList.add('pd93z'); }, 700);
+// Conditions qui empêchent l'effacement (feuille, menu, guide, clavier, champ actif, porte de connexion, panneaux) : partagées avec le pack.
+function pd93Blocked(){ const b = document.body, ae = document.activeElement;
+  try { if (sheetOpen || MENU.open || tutoI >= 0 || b.classList.contains('menu') || b.classList.contains('kbt')) return true; } catch(e){ return true; }
+  if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return true;
+  const g = document.getElementById('authGate'); if (g && !g.hidden && !g.classList.contains('pdi')) return true;
+  for (const id of ['mpanel', 'tuto', 'evo']){ const el = document.getElementById(id); if (el && !el.classList.contains('off')) return true; }
+  const m = document.getElementById('rx9m'); if (m && m.classList.contains('on')) return true;
+  return false; }
+setInterval(() => { if (PD93Z.ext || PD93Z.on || performance.now() - PD93Z.t < 4200) return; if (pd93Blocked()) return;
+  PD93Z.on = true; document.body.classList.add('pd93z'); }, 700);
+/* Phase 5 · pack cosmique (?cosmic=1) : une seule horloge de masquage. Le HUD à une main (src/ui/thumb-hud.mjs) la prend (own) : 4 s après
+   le dernier relâché, mêmes conditions (blocked), jamais pendant un geste ni lecteur en pause ; il pose et retire body.pd93z lui-même. */
+window.PD93 = {own(v){ PD93Z.ext = PIV.ext = !!v; }, blocked: pd93Blocked, get paused(){ return au.paused; }, get on(){ return PD93Z.on; },
+  set(v){ v = !!v; if (v === PD93Z.on) return; PD93Z.on = v; if (!v){ PD93Z.t = performance.now(); PD93Z.w = PD93Z.t; } document.body.classList.toggle('pd93z', v); }};
 function fade(dt){ const f = $('#flash'); const fo = parseFloat(f.style.opacity || 0); if (fo > 0) f.style.opacity = Math.max(0, fo - dt * 1.6); }
 function frame(now, once){
   if (!running && !once) return;
@@ -5322,7 +5335,7 @@ function arrive(){ setTimeout(() => document.body.classList.remove('pdT'), 380);
 function pdPivot(p, ax, an){ if (!p || !(Math.abs(an) > 1e-6)) return; const q = qMul(p._q || [0, 0, 0, 1], qAx(ax, -an)), l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; p._q = [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; }
 function pdDragPivot(dx, dy){ const p = curP && curP.p; if (!p) return; const an = Math.hypot(dx, dy) * clamp(1.15 / Math.max(60, (curP.r || 120) / Math.max(RS, .2)), .004, .012); if (an < 1e-5) return;
   const F = pdFrameW(curP.x, curP.y), ax = [F[0][0] * dy + F[1][0] * dx, F[0][1] * dy + F[1][1] * dx, F[0][2] * dy + F[1][2] * dx]; pdPivot(p, ax, an);
-  const now = performance.now(), dts = clamp((now - (PIV.t || now - 16)) / 1000, .008, .1), w = Math.min(an / dts, 6); PIV.t = now;
+  const now = performance.now(), dts = clamp((now - (PIV.t || now - 16)) / 1000, .008, .1), w = PIV.ext ? (PD10_RED ? 0 : Math.min(an / dts, 4.5)) : Math.min(an / dts, 6); PIV.t = now;   // Phase 5, pack : 4,5 rad/s, aucun élan en « réduire les animations »
   PIV.w = PIV.p === p ? PIV.w * .45 + w * .55 : w; PIV.p = p; const l = Math.hypot(ax[0], ax[1], ax[2]) || 1; PIV.ax = [ax[0] / l, ax[1] / l, ax[2] / l]; }
 function pdPivotHeld(p){ return !!(cine && PDPIV.on && PDPIV.pid === p.id); }   // un plan cinématique tient la pose de sa planète
 /* V9 · plans qui font pivoter la planète comme au doigt : « tournant » (un tour complet sur un axe incliné, pôles compris)
@@ -5359,7 +5372,7 @@ cv.addEventListener('pointermove', e => {
     if (mode === 'planet' && curP){ const an = Math.atan2(b.y - a.y, b.x - a.x), da = wrapA(an - pinch.a, 0); pinch.a = an; if (Math.abs(da) > 1e-4 && Math.abs(da) < .6){ const F = pdFrameW(curP.x, curP.y); pdPivot(curP.p, F[2], -da); } } }
 });
 const endPtr = e => { const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size){ dragging = false; if (performance.now() - PIV.t > 90 || gestureMulti) PIV.w = 0; }
-  if (p && !gestureMulti && !ptrs.size && p.moved < 14 && performance.now() - p.t0 < 550) { const r=cv.getBoundingClientRect(); tap((e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height); }
+  if (p && !gestureMulti && !ptrs.size && p.moved < 14 && performance.now() - p.t0 < 550 && !(PD93Z.ext && p.t0 - PD93Z.w < 350)) { const r=cv.getBoundingClientRect();   /* Phase 5 : un toucher commencé dans les 350 ms du réveil du HUD ne sélectionne rien */ tap((e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height); }
   if (!ptrs.size) gestureMulti = false; if (mode === 'splash'){ tilt.tx = 0; tilt.ty = 0; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch = null; dragging = false; });
 cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'planet' || (mode === 'system' && focus)){ pz = clamp(pz * Math.exp(e.deltaY * .0015), pdZoomMin(), 1.8); return; } if (mode === 'system' || mode === 'galaxy') cam.g.dist = clamp(cam.g.dist * Math.exp(e.deltaY * .0012), 2.5, 600); }, {passive: false});
