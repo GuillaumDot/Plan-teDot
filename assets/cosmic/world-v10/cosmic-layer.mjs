@@ -24,6 +24,8 @@ import {smooth, createTempo, siteLighting, skyRays, upFacingIsCCW, createStateGu
 import {createBlitzLink} from './cosmic-blitz.mjs';
 import {createAudioLink} from './cosmic-audio.mjs';
 import {createSocialLink} from './cosmic-social.mjs';
+import {createSprings, springStep, springFlag, DIVE_OMEGA, DIVE_OMEGA_FREE, SP} from './cosmic-spring.mjs';   // Phase 5 : ressort critique (?cosmicSpring=0 : retour)
+import {createThumbHud, thumbFlag, TH} from '../../../src/ui/thumb-hud.mjs';   // Phase 5 : HUD à une main, Pochette Vivante (?cosmicHud=0 : retour)
 import {createPlanetRenderer} from './renderer.mjs';
 import {createLife} from './cosmic-life.mjs';
 // Réexport : le village (stades, sites) vit dans cosmic-village.mjs ; les essais du LOT 2 l'importent toujours d'ici.
@@ -34,12 +36,12 @@ const FOG_LAYER = 80, FOG_DENSITY = 1 / 700;
 // Géante gazeuse : la plongée s'arrête à la vue 3/4 (aucun sol sous les nuages) ; plancher du zoom de l'appli correspondant.
 export const GAS_PZ_MIN = DIVE_PZ_TOP * Math.pow(DIVE_PZ_MIN / DIVE_PZ_TOP, DIVE_P3);
 export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = {}) {
-  const enabled = cosmicFlag(search), forcedStage = stageParam(search);
+  const enabled = cosmicFlag(search), forcedStage = stageParam(search), springOn = springFlag(search), hudOn = thumbFlag(search);
   const views = enabled ? allocateViews() : null, life = views ? createLife(views) : null;   // LOT 5 : habitants, héros, props
   const audio = life ? createAudioLink({views, life}) : null;   // LOT 7 : 4 signaux musicaux, ambiance Ocular, sons du Blitz
   const blitz = life ? createBlitzLink(life, views, () => { if (placed) placeLayout(siteKey, 0); }, name => !!audio?.sfx(name)) : null;   // LOT 6 : Blitz 60 s
   const social = life ? createSocialLink({views, life, audio, blitz}) : null;   // LOT 8 : Voyageurs de Piste, astéroïdes, constellation, Code-Planète
-  const camera = createDiveCamera(), clock = createRateClock(), civ = {doctrine: -1, surfaceCiv: false, orbitalCiv: false};
+  const camera = createDiveCamera({spring: springOn}), clock = createRateClock(), civ = {doctrine: -1, surfaceCiv: false, orbitalCiv: false};
   let gl = null, packGpu = null, objects = null, ground = null, res = 'idle', world = null, planet = null, planetType = null, planetSeed = null;
   let dive = 0, palier = 1, frameId = 0, health = 0, drawsLast = 0, placed = 0, hideMaquettes = false, siteKey = -1, closed = false;
   // LOT 3 : table des maquettes du tampon commun, stade affiché et croissance, flotte gazeuse, bâtiments au sol (verrou gazeuse).
@@ -51,6 +53,9 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
   const errors = [];
   // État partagé avec la passe (objets et tableaux réutilisés : aucune allocation par image).
   const st = {active: false, dive: 0, p3: 0, p4: 0, out: null, hasSite: false};
+  // Phase 5 · zéro allocation : entrée de la caméra et compteurs de santé réutilisés (avant : un objet neuf par image et toutes les 5 s).
+  const DS = createSprings(1, DIVE_OMEGA), camIn = {basis: null, win: null, dive: 0, dt: 0, gesture: false, reduced: false, pick: null, lock: null};
+  const healthCtx = {surfaceCiv: false, surfaceBuildings: 0, houses: 0, citizens: 0, gpuBytes: 0, budgetBytes: 0}; let thumb = null;
   const eyeShade = new Float32Array(3);
   const U = {mvp: new Float32Array(16), east: new Float32Array(3), up: new Float32Array(3), north: new Float32Array(3), eye: new Float32Array(3), light: new Float32Array(3),
     sun: new Float32Array(3), sky: new Float32Array(3), bounce: new Float32Array(3), night: 0, lamp: new Float32Array(4), fog: new Float32Array(4), beat: new Float32Array(4)};
@@ -255,7 +260,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
           const pl = base.upload(w);
           world = w; planet = pl; planetType = w?.type ?? null; planetSeed = w?.seed ?? null; social?.world(w);
           civRules(planetType, planetSeed, civ);
-          camera.reset(); placed = 0; siteKey = -1; dive = 0; life?.reset();
+          camera.reset(); placed = 0; siteKey = -1; dive = 0; DS[SP.X] = DS[SP.V] = 0; life?.reset();
           return pl;
         },
         draw(pl, frame) {
@@ -288,21 +293,26 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       if (placed && !gasMode && stageWanted !== stage && !life?.battle){ const prev = stage; stage = stageWanted; placeLayout(siteKey, stage > prev ? prev : 0); }
       growTick(dt);
       const target = ok ? (life?.battle ? DIVE_P3 : Math.min(gasMode ? DIVE_P3 : 1, diveFromZoom(c.zoom))) : 0;   // gazeuse : pas de ras du sol ; Blitz : vue 3/4
-      dive += (target - dive) * Math.min(1, dt * 7); if (Math.abs(target - dive) < 1e-4) dive = target;
+      if (springOn){   // ressort critique : la plongée suit le pincement sans saut de vitesse, ni dépassement depuis le repos
+        DS[SP.TARGET] = target; DS[SP.DT] = dt; DS[SP.OMEGA] = c.gesture ? DIVE_OMEGA : DIVE_OMEGA_FREE; springStep(DS, 0); if (DS[SP.X] < 0 || DS[SP.X] > 1){ DS[SP.X] = DS[SP.X] < 0 ? 0 : 1; DS[SP.V] = 0; } dive = DS[SP.X];
+      } else { dive += (target - dive) * Math.min(1, dt * 7); if (Math.abs(target - dive) < 1e-4) dive = target; }
       palier = palierOf(palier, c.lod, dive);
       hideMaquettes = hideMaquettes ? dive > .06 : dive > .12;
       const mask = tickRates(clock, dt);   // cadences partagées : chaque image, 15 Hz, 2 Hz, 0,2 Hz (rôle du multi-rate-scheduler)
       audio?.music(dt, frame.fp?.aud?.u, c); social?.begin(c, lifeCtx, dt);   // LOT 7 : 4 signaux, avant le Blitz (paquet V10 à 30 %) ; LOT 8 : bascule de planète
       blitz?.step(dt, mask, ok && placed > 0, frame.fp?.aud?.u, reducedNow, lifeCtx);   // LOT 6 : Blitz (tick 15 Hz, Diorama Nord), musique à 30 %
       tempo.update(frame.fp?.aud?.u, dt, !!c.reducedMotion, t0);
-      if (mask & RATE.STATISTIC) health = assertWorldHealth(views, {surfaceCiv: civ.surfaceCiv, surfaceBuildings: placed ? builtOnGround : 0,
-        houses: placed ? census.houses : 0, citizens: placed ? census.citizens : 0, gpuBytes: layer.bytes, budgetBytes: packBudgetBytes(c.tier)});
+      if (mask & RATE.STATISTIC){ const h = healthCtx; h.surfaceCiv = civ.surfaceCiv; h.surfaceBuildings = placed ? builtOnGround : 0; h.houses = placed ? census.houses : 0;
+        h.citizens = placed ? census.citizens : 0; h.gpuBytes = layer.bytes; h.budgetBytes = packBudgetBytes(c.tier); health = assertWorldHealth(views, h); }
       st.active = false;
       basisNow = Array.isArray(c.basis) && c.basis.length === 3 ? c.basis : null;
-      const out = camera.update({basis: c.basis, win: c.win, dive: ok ? dive : 0, dt, gesture: !!c.gesture, reduced: !!c.reducedMotion, pick: pickSite, lock: life?.lock});
+      camIn.basis = c.basis; camIn.win = c.win; camIn.dive = ok ? dive : 0; camIn.dt = dt; camIn.gesture = !!c.gesture; camIn.reduced = !!c.reducedMotion;
+      camIn.pick = pickSite; camIn.lock = life?.lock; const out = camera.update(camIn);
       blitz?.frame(gl, ok ? out : null, c, ok && !!out && placed > 0 && out.p3 > .9);   // LOT 6 : bouton, HUD, vue du pouce
       audio?.scene(mask, ok ? out : null, placed, lifeCtx, c, U);   // LOT 7 : ambiance Ocular (15 Hz recensement et voix, niveaux en tourniquet)
       social?.frame(dt, mask, ok ? out : null, ok && placed > 0, c, frame, tempo);   // LOT 8 : capsules, visiteurs, ceinture, impacts, HUD social
+      if (hudOn && !thumb && social?.hudShown) thumb = createThumbHud({doc: gl?.canvas?.ownerDocument || globalThis.document});   // Phase 5
+      if (thumb){ thumb.io[TH.DT] = dt; thumb.frame(!!social?.hudShown, !!life?.battle || !!social?.sheetOpen || !!c.gesture); }
       if (!out || !ok){ frame.cosmic = st; return frame; }
       st.active = true; st.dive = out.dive; st.p3 = out.p3; st.p4 = out.p4; st.out = out; st.hasSite = out.hasSite;
       frame.mvp = out.mvp;
@@ -327,12 +337,12 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       return {state: closed ? 'closed' : res, palier, dive: Math.round(dive * 1000) / 1000, draws: drawsLast, bytes: layer.bytes, instances: life && placed ? life.count : placed, statics: placed, site: siteKey,
         stage: placed && !gasMode ? stage : 0, growing: growT < STAGE_GROW_SEC, gas: gasMode, fleet: fleetReady, models: table ? table.length : 0, drawnTriangles: objects?.drawnTriangles || 0, drawnModels: objects?.drawnModels || 0,
         triangles: (objects?.triangles || 0) + (ground?.triangles || 0), bpm: Math.round(tempo.bpm), health, healthText: res === 'ready' || res === 'loading' ? healthText(health) : res === 'error' ? 'pack en erreur' : 'pack éteint',
-        life: life && placed ? life.stats : null, blitz: life ? life.blitzStats : null, audio: audio ? audio.stats : null, social: social ? social.stats : null, errors: errors.slice(0, 4)};
+        life: life && placed ? life.stats : null, blitz: life ? life.blitzStats : null, audio: audio ? audio.stats : null, social: social ? social.stats : null, hud: thumb ? thumb.stats : null, spring: springOn, errors: errors.slice(0, 4)};
     },
     // LOT 6 : Blitz 60 s lancé ou quitté à l'image suivante (même chemin que les boutons du HUD).
-    startBlitzBattle() { return !!blitz && blitz.request(1); }, exitBlitzBattle() { return !!blitz && blitz.request(-1); }, away() { blitz?.away(); audio?.away(); social?.away(); },
-    contextLost() { res = 'error'; objects = ground = packGpu = null; layer.diveable = false; dive = 0; blitz?.contextLost(); social?.contextLost(); },
-    dispose() { if (closed) return; closed = true; layer.diveable = false; blitz?.dispose(); audio?.dispose(); social?.dispose(); disposeGL(); world = planet = null; }
+    startBlitzBattle() { return !!blitz && blitz.request(1); }, exitBlitzBattle() { return !!blitz && blitz.request(-1); }, away() { blitz?.away(); audio?.away(); social?.away(); thumb?.wake(); },
+    contextLost() { res = 'error'; objects = ground = packGpu = null; layer.diveable = false; dive = 0; DS[SP.X] = DS[SP.V] = 0; blitz?.contextLost(); social?.contextLost(); },
+    dispose() { if (closed) return; closed = true; layer.diveable = false; blitz?.dispose(); audio?.dispose(); social?.dispose(); thumb?.dispose(); thumb = null; disposeGL(); world = planet = null; }
   };
   return layer;
 }

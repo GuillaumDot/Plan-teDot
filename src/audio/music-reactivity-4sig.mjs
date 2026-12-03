@@ -25,7 +25,6 @@ export const IO = Object.freeze({DT: 0, DUCK: 1, GAIN: 2, CAP: 3, REDUCED: 4});
 // depuis le dernier drop, nombre de drops, horloge, source courante (0 rien, 1 spectre, 2 paquet V10), détecteur armé.
 const FLOOR = 0, PEAK = 3, OUT = 6, EF = 9, ES = 10, DEV = 11, DROP = 12, SINCE = 13, DROPS = 14, CLOCK = 15, SRC = 16, ARMED = 17;
 const DEV_START = .05;   // écart de référence au départ d'une source : 5 % de l'énergie pleine échelle
-const clamp01 = v => v > 0 ? (v < 1 ? v : 1) : 0;
 // Cases [début, fin[ de chaque bande pour une largeur de case donnée (93,75 Hz pour l'appli, sampleRate / 256 pour un AnalyserNode).
 // Cases larges (≥ 120 Hz) : la case 0 porte le sub (40–90 Hz), elle entre dans les basses.
 export function bandRanges(binHz, out = new Int32Array(6)) {
@@ -99,15 +98,17 @@ export function createMusicReactivity4({binHz = HOST_BIN_HZ} = {}) {
           // Au-dessus du fond lent (90 %), rapporté à la crête récente : une bande forte et stable reste vers 0,6, ses coups montent à 1,
           // une bande faible reste basse, quel que soit le mixage du morceau.
           const base = fl * .9, span = S[PEAK + b] - base;
-          x[b] = clamp01((v - base) / (span > .15 ? span : .15));
+          const q = (v - base) / (span > .15 ? span : .15);
+          x[b] = q > 0 ? (q < 1 ? q : 1) : 0;   // borne en ligne : sous Maglev (V8), un appel non intégré met le nombre en boîte
           e += v * WEIGHT[b];
         }
       } else if (bands){
         // Repli : bandes V10 déjà normalisées par l'appli (au-dessus de leur moyenne) ; le kick renforce les basses.
         src = 2;
         const kick = .85 * bands[4];
-        x[0] = clamp01(bands[0] > kick ? bands[0] : kick); x[1] = clamp01(bands[1]); x[2] = clamp01(bands[2]);
-        e = clamp01(bands[3]);
+        const b0 = bands[0] > kick ? bands[0] : kick, b1 = bands[1], b2 = bands[2], b3 = bands[3];
+        x[0] = b0 > 0 ? (b0 < 1 ? b0 : 1) : 0; x[1] = b1 > 0 ? (b1 < 1 ? b1 : 1) : 0; x[2] = b2 > 0 ? (b2 < 1 ? b2 : 1) : 0;
+        e = b3 > 0 ? (b3 < 1 ? b3 : 1) : 0;
       } else { x[0] = x[1] = x[2] = 0; }
       // Changement de source (spectre prêt en cours de morceau, pause) : le détecteur repart de l'énergie présente, sans faux drop.
       if (src !== S[SRC]){ S[SRC] = src; S[EF] = S[ES] = e; S[DEV] = DEV_START; S[ARMED] = 1; if (S[SINCE] > 0) S[SINCE] = 0; }
@@ -120,7 +121,7 @@ export function createMusicReactivity4({binHz = HOST_BIN_HZ} = {}) {
       // relance après un pont la dépasse d'un coup. Réarmement quand l'écart repasse sous la moitié du seuil : pas de rafale sur un
       // passage fort ; pendant 0,12 s l'impulsion suit encore la montée (un seul éclat).
       S[EF] += (e - S[EF]) * (1 - Math.exp(-dt / .06)); S[ES] += (e - S[ES]) * (1 - Math.exp(-dt / 1.6));
-      const dev = S[EF] - S[ES], ref = S[DEV], thr = Math.max(.06, 1.8 * ref + .02), amp = .55 + .9 * (dev / thr - 1);
+      const dev = S[EF] - S[ES], ref = S[DEV], thr0 = 1.8 * ref + .02, thr = thr0 > .06 ? thr0 : .06, amp = .55 + .9 * (dev / thr - 1);
       S[DEV] = dev > ref ? ref + (dev - ref) * (1 - Math.exp(-dt / .4)) : ref * Math.exp(-dt / 6);
       if (S[ARMED] > 0){
         if (src > 0 && dev > thr && S[SINCE] >= DROP_MIN_GAP && S[EF] > .2){ S[DROP] = amp < 1 ? amp : 1; S[SINCE] = 0; S[DROPS] += 1; S[ARMED] = 0; }
