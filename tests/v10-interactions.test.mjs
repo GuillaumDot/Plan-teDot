@@ -41,7 +41,7 @@ test('index.html : interactions inertes sans ?world10=1&v10act=1, aucune écritu
  for(const fn of ['pd10ActTap','pd10ActSnap','pd10ActReact']){const i=block.indexOf('function '+fn+'(');assert.ok(i>=0&&block.slice(i,i+90).includes('!pd10ActOn()'),fn+' gardée par pd10ActOn');}
  assert.ok(!/localStorage|LS\.set|saveAll|pushSignal|persist/.test(block),'aucune écriture de sauvegarde');
  assert.ok(src.includes("P.dir = PD10Host ? pd10ActSnap(P, d) : d;"),'pd9Dir inchangé sans V10');
- const base=execFileSync('git',['show','37ed2e3:index.html'],{encoding:'utf8',maxBuffer:64e6});const raf=s=>(s.match(/requestAnimationFrame\(/g)||[]).length;assert.equal(raf(src),raf(base),'même nombre d’appels RAF qu’avant');
+ const base=execFileSync('git',['show','37ed2e3:index.html'],{encoding:'utf8',maxBuffer:64e6});const raf=s=>(s.match(/requestAnimationFrame\(/g)||[]).length;assert.equal(raf(src),raf(base)-1,'même nombre d’appels RAF qu’avant, moins celui du fondu auFade (Phase 5 : minuteur)');
  for(const f of fs.readdirSync(new URL('../assets/cosmic/world-v10/',import.meta.url)))if(f.endsWith('.mjs')&&!/test|smoke/.test(f)){
   const t=fs.readFileSync(new URL('../assets/cosmic/world-v10/'+f,import.meta.url),'utf8');
   if(f==='living-cities.mjs'){assert.equal((t.match(/requestAnimationFrame/g)||[]).length,2,'defaultYield seulement, pas de boucle RAF');assert.match(t,/defaultYield=\(\)=>typeof requestAnimationFrame/);}
