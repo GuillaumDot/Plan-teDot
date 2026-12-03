@@ -33,7 +33,7 @@ export function createTempo() {
       T.phase = (T.phase + dt * rate) % 1024;
       const target = reduced ? 0 : playing ? .35 + .65 * Math.min(1, 1.2 * (aud ? aud[0] : 0) + .5 * kick) : .22;
       T.amp += (target - T.amp) * Math.min(1, dt * 6);
-      if (!reduced) T.turret = (T.turret + dt * .35) % (2 * Math.PI);
+      if (!reduced) T.turret = (T.turret + dt * .35) % (40 * Math.PI);   // 40π : tous les multiples du shader (0,5 ; 0,6 ; 0,9 ; 1,3 ; 2) bouclent sans saut
     }};
   return T;
 }

@@ -2,6 +2,7 @@
 // LOT 3 : plongée sur les 6 mondes à surface (site adapté à chaque monde), maquettes du monde par rôle (foyer, atelier, monument),
 // 4 stades (campement, hameau, bourg, citadelle) tirés de l'ère V10 de la planète, croissance d'un stade en 1,8 s ;
 // sur la géante gazeuse, flotte au-dessus des nuages (seulement si ses maquettes existent dans le tampon commun).
+// LOT 5 : vie du village (cosmic-life.mjs) : 512 PNJ (la famille du LOT 2 devient le premier foyer), héros par strates, micro-props.
 // Elle enveloppe le rendu planète V10 (renderer.mjs reste intact) : même passe hors écran, même compositeur, même boucle.
 // Rôle : plongée orbite (P1) → vue 3/4 (P3) → ras du sol (P4) sur une planète earth, une maison à 3 strates, un foyer de 3 habitants
 // et un véhicule à 4 organes, éclairés jour et nuit, qui suivent la musique sans jamais toucher au sol.
@@ -19,6 +20,7 @@ import {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET
 import {loadWorldAtlas} from './cosmic-world-models.mjs';
 import {smooth, createTempo, siteLighting, skyRays, upFacingIsCCW, createStateGuard} from './cosmic-layer-kit.mjs';
 import {createPlanetRenderer} from './renderer.mjs';
+import {createLife} from './cosmic-life.mjs';
 // Réexport : le village (stades, sites) vit dans cosmic-village.mjs ; les essais du LOT 2 l'importent toujours d'ici.
 export {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule, stageParam};
 export const cosmicFlag = search => { try { return new URLSearchParams(search || '').get('cosmic') === '1'; } catch (_){ return false; } };
@@ -28,7 +30,7 @@ const FOG_LAYER = 80, FOG_DENSITY = 1 / 700;
 export const GAS_PZ_MIN = DIVE_PZ_TOP * Math.pow(DIVE_PZ_MIN / DIVE_PZ_TOP, DIVE_P3);
 export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = {}) {
   const enabled = cosmicFlag(search), forcedStage = stageParam(search);
-  const views = enabled ? allocateViews() : null;
+  const views = enabled ? allocateViews() : null, life = views ? createLife(views) : null;   // LOT 5 : habitants, héros, props
   const camera = createDiveCamera(), clock = createRateClock(), civ = {doctrine: -1, surfaceCiv: false, orbitalCiv: false};
   let gl = null, packGpu = null, objects = null, ground = null, res = 'idle', world = null, planet = null, planetType = null, planetSeed = null;
   let dive = 0, palier = 1, frameId = 0, health = 0, drawsLast = 0, placed = 0, hideMaquettes = false, siteKey = -1, closed = false;
@@ -73,7 +75,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
         const atlas = await buildMeshes();
         if (closed || res !== 'loading') return;
         objects.upload(atlas);
-        table = atlas.table;
+        table = atlas.table; life?.measure(atlas);
         fleetReady = table.some(t => t.world === 'gas' && t.role === 'citadelle');   // la flotte commence par sa Citadelle d'Anneau
         res = 'ready';
       } catch (e){ if (!closed) fail('chargement', e); }
@@ -88,8 +90,9 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     // Terrain sous chaque emplacement (règle du monde : terre ferme sur earth, pas de lave sur volcanic…), dans le repère de la caméra.
     sitePoint[0] = out[0]; sitePoint[1] = out[1]; sitePoint[2] = out[2];
     siteOk = gasMode || !basisNow ? null : siteRule(world, planetType);
-    if (siteOk) siteFrame(sitePoint, basisNow, frameN, frameE);
+    siteFrame(sitePoint, basisNow || BASIS0, frameN, frameE);   // aussi sur la gazeuse : repère des habitants (LOT 5)
     const lon = Math.atan2(out[2], out[0]), lat = Math.asin(Math.max(-1, Math.min(1, out[1])));
+    lifeCtx.lat = lat; lifeCtx.lon = lon;
     const key = (Math.round((lon + Math.PI) * 2000) * 8192 + Math.round((lat + Math.PI / 2) * 2000)) >>> 0;
     // Climat du site (chaleur, humidité de la carte cuite) → givre, mouillé, poussière (bits réservés aux lots suivants).
     const ti = cubeTexel(out, world.size), f = Math.floor(ti / 1e8), i = ti - f * 1e8, heat = world.climate[f][i] / 255, wet = world.climate[f][i + 1] / 255;
@@ -99,7 +102,12 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     return key;
   }
   let siteFx = 0, basisNow = null, siteOk = null;
-  const frameN = [0, 0, 0], frameE = [0, 0, 0], slotDir = [0, 0, 0];
+  const frameN = [0, 0, 0], frameE = [0, 0, 0], slotDir = [0, 0, 0], BASIS0 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  // LOT 5 : contexte du site pour le pont de la vie (objet réutilisé ; terrain sous un point du repère du site).
+  const lifeCtx = {table: null, key: 0, world: '', gas: false, stage: 1, doctrine: 0, seed: 0, fx: 0, natural: 0, era: 5, forced: forcedStage !== 0, lat: 0, lon: 0,
+    site: sitePoint, east: frameE, north: frameN, okAt: (x, z) => !siteOk || siteOk(slotDirection(sitePoint, frameN, frameE, x, z, slotDir)),
+    waterAt: (x, z) => !gasMode && !!world && isWaterAt(world, slotDirection(sitePoint, frameN, frameE, x, z, slotDir))};
+  let eraNow = 5, castStatic = 0;
   const items = [], order = new Int32Array(MAX_INSTANCES), baseY = new Float32Array(MAX_INSTANCES), building = new Uint8Array(MAX_INSTANCES), ranges = [];
   const isBuildingRole = r => r === 'foyer' || r === 'atelier' || r === 'monument';
   // Disposition déterministe (graine de la planète ⊕ site) : les emplacements d'un stade gardent leur place au stade suivant ;
@@ -115,6 +123,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       const x = S.x + (rnd() - .5) * 2 * j, z = S.z + (rnd() - .5) * 2 * j;
       const yaw = S.yaw + (human ? (rnd() - .5) * .4 : 0), jit = human ? .97 + rnd() * .06 : 1;
       const ph = rnd() * .25, outfit = Math.floor(rnd() * 16), seed8 = Math.floor(rnd() * 256);
+      if (life && (human || S.role === 'heros')) return;   // LOT 5 : habitants de la démographie, héros des strates (cosmic-life.mjs)
       // LOT 4 : maquette selon l'aspect de l'emplacement (habitant à sa taille réelle, héros de la strate, véhicule du monde)
       let model = -1; for (const r of slotLooks(S, W, doctrine)){ model = findModel(table, S.world || W, r); if (model >= 0) break; }
       if (model < 0 || items.length >= MAX_INSTANCES) return;
@@ -125,13 +134,9 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       items.push({n, model, x, y: (S.y || 0) + (gasMode ? 0 : t.lift || 0), z, yaw, sc: (real ? 1 : S.scale) * jit, ph, outfit, seed8, role: S.role,
         hero: S.role === 'heros', lod, pose: S.pose || 0, stage: S.stage});
     });
-    // Foyers : au moins 3 habitants par maison (garde-fou HOUSEHOLDS) ; on retire d'abord les foyers ajoutés par les stades.
-    for (;;){
-      const homes = items.filter(it => it.role === 'foyer').length, people = items.filter(it => it.role === 'habitant').length;
-      if (!homes || people >= 3 * homes) break;
-      let k = -1; items.forEach((it, j) => { if (it.role === 'foyer' && (k < 0 || it.n > items[k].n)) k = j; });
-      items.splice(k, 1);
-    }
+    // LOT 5 : chaque foyer est habité (3 à 5 habitants, démographie) ; héros des strates et props du stade ajoutés par le pont.
+    if (life){ Object.assign(lifeCtx, {table, key, world: planetType, gas: gasMode, stage, doctrine, seed: seedHash(planetSeed), fx: siteFx,
+      natural: world?.natural?.cities?.length || 0, era: eraNow}); life.extras(items, lifeCtx); }
     items.sort((a, b) => a.model - b.model || a.n - b.n);
     ranges.length = 0; for (let k = 0; k < table.length; k++) ranges.push([0, 0]);
     let buildings = 0, houses = 0, citizens = 0, mainK = -1;
@@ -145,26 +150,27 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       P4[k * 4 + 3] = packPosW(it.sc, it.yaw, building[k] && !gasMode ? 0 : it.ph);
       const roof = doctrine === 0 ? 2 : it.outfit % 3;
       // 32 bits par instance (contrat LOT 1) : cercle 0 héroïque, 1 ambiance, 2 monument, 3 véhicule ; bit 23 = héros.
-      M[k] = it.role === 'habitant' || it.hero ? packInstanceMeta(it.hero ? 9 : 8, it.outfit, siteFx, doctrine, 0, it.pose, it.lod, it.hero ? 1 : 0, it.seed8)
+      M[k] = it.meta ?? (it.role === 'habitant' || it.hero ? packInstanceMeta(it.hero ? 9 : 8, it.outfit, siteFx, doctrine, 0, it.pose, it.lod, it.hero ? 1 : 0, it.seed8)
         : building[k] ? packInstanceMeta(it.role === 'foyer' ? 1 : it.role === 'atelier' ? 2 : 3, roof, siteFx, doctrine, 0, 0, 2, 0, it.seed8)
-        : packInstanceMeta(12, it.outfit & 3, siteFx, doctrine, 0, it.pose, 3, 0, it.seed8);
+        : packInstanceMeta(12, it.outfit & 3, siteFx, doctrine, 0, it.pose, 3, 0, it.seed8));
       if (building[k]) buildings++; if (it.role === 'foyer') houses++; if (it.role === 'habitant') citizens++;
       if (it.role === 'foyer' && it.stage === 1 && mainK < 0) mainK = k;
       order[k] = it.n;
     });
-    objects?.setInstances(P4, M, items.length, ranges);
-    placed = items.length; siteKey = key; builtOnGround = gasMode ? 0 : buildings; census.houses = houses; census.citizens = citizens;
+    const total = life ? life.populate(items, lifeCtx, items.length, ranges) : items.length;   // bloc des habitants après le bloc statique
+    objects?.setInstances(P4, M, total, ranges);
+    placed = items.length; siteKey = key; builtOnGround = gasMode ? 0 : buildings; census.houses = life ? life.homes : houses; census.citizens = life ? life.demo.residents : citizens;
     growT = prev > 0 && !reducedNow ? 0 : STAGE_GROW_SEC;
     // Ombres portées (repère du site) : la tranche d'abord (ordre des emplacements), puis le monument ; aucune pour la flotte.
     G.casterCount = 0;
     if (!gasMode) [...items.keys()].sort((a, b) => items[a].n - items[b].n).forEach(k => {
-      const it = items[k]; if (G.casterCount >= MAX_CASTERS || !(it.stage === 1 || it.role === 'monument')) return;
+      const it = items[k]; if (G.casterCount >= MAX_CASTERS || !(it.stage === 1 || it.role === 'monument') || it.role === 'prop') return;
       const t = table[it.model], c = G.casterCount * 4;
       G.casters[c] = it.x; G.casters[c + 1] = it.z; G.casters[c + 2] = .45 * ((t.max[0] - t.min[0]) + (t.max[2] - t.min[2])) / 2 * it.sc; G.casters[c + 3] = t.max[1] * it.sc;
       G.casterCount++;
     });
     // Lanterne près de la porte du foyer principal (celle de la maison du LOT 2, sinon devant la porte de la maquette du monde).
-    lampOn = false;
+    lampOn = false; castStatic = G.casterCount;
     if (mainK >= 0){
       const it = items[mainK], t = table[it.model], Lm = t.key === 'maison' ? HOUSE_LAMP : [0, Math.min(2.1, .45 * t.max[1]), t.max[2] + .3];
       const c = Math.cos(it.yaw), sn = Math.sin(it.yaw), x = Lm[0] * it.sc, z = Lm[2] * it.sc;
@@ -265,7 +271,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
           const pl = base.upload(w);
           world = w; planet = pl; planetType = w?.type ?? null; planetSeed = w?.seed ?? null;
           civRules(planetType, planetSeed, civ);
-          camera.reset(); placed = 0; siteKey = -1; dive = 0;
+          camera.reset(); placed = 0; siteKey = -1; dive = 0; life?.reset();
           return pl;
         },
         draw(pl, frame) {
@@ -287,13 +293,14 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       if (res === 'idle' && (surface || c.type === 'gas') && close && gl) startResources();
       // Géante gazeuse : flotte au-dessus des nuages, seulement si ses maquettes sont dans le tampon commun (sinon verrouillée comme au LOT 2).
       const gas = c.type === 'gas' && planetType === 'gas' && civ.orbitalCiv;
-      if (gas !== gasMode){ gasMode = gas; placed = 0; siteKey = -1; camera.reset(); }
+      if (gas !== gasMode){ gasMode = gas; placed = 0; siteKey = -1; camera.reset(); life?.reset(); }
       const ok = res === 'ready' && c.type === planetType && close && (gas ? fleetReady : surface && civ.surfaceCiv);
       layer.diveable = ok;
       reducedNow = !!c.reducedMotion;
       // Stade : ère V10 de la planète (ou ?cosmicStage) ; un stade de plus fait sortir du sol ses nouveaux bâtiments.
       if (forcedStage < 0){ if (placed && st.p3 > .5){ demoT += dt; if (demoT >= 7){ demoT = 0; stageWanted = stageWanted % 4 + 1; } } }
       else stageWanted = forcedStage > 0 ? forcedStage : stageOfEra(frame.fp?.era ?? 5);
+      eraNow = frame.fp?.era ?? 5;
       if (placed && !gasMode && stageWanted !== stage){ const prev = stage; stage = stageWanted; placeLayout(siteKey, stage > prev ? prev : 0); }
       growTick(dt);
       const target = ok ? Math.min(gasMode ? DIVE_P3 : 1, diveFromZoom(c.zoom)) : 0;   // gazeuse : pas de ras du sol
@@ -301,7 +308,8 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       palier = palierOf(palier, c.lod, dive);
       hideMaquettes = hideMaquettes ? dive > .06 : dive > .12;
       tempo.update(frame.fp?.aud?.u, dt, !!c.reducedMotion, t0);
-      if (tickRates(clock, dt) & RATE.STATISTIC) health = assertWorldHealth(views, {surfaceCiv: civ.surfaceCiv, surfaceBuildings: placed ? builtOnGround : 0,
+      const mask = tickRates(clock, dt);   // cadences partagées : chaque image, 15 Hz, 2 Hz, 0,2 Hz (rôle du multi-rate-scheduler)
+      if (mask & RATE.STATISTIC) health = assertWorldHealth(views, {surfaceCiv: civ.surfaceCiv, surfaceBuildings: placed ? builtOnGround : 0,
         houses: placed ? census.houses : 0, citizens: placed ? census.citizens : 0, gpuBytes: layer.bytes, budgetBytes: packBudgetBytes(c.tier)});
       st.active = false;
       basisNow = Array.isArray(c.basis) && c.basis.length === 3 ? c.basis : null;
@@ -309,6 +317,12 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       if (!out || !ok){ frame.cosmic = st; return frame; }
       st.active = true; st.dive = out.dive; st.p3 = out.p3; st.p4 = out.p4; st.out = out; st.hasSite = out.hasSite;
       frame.mvp = out.mvp;
+      if (life && placed){   // LOT 5 : vie du village (cercles autour de l'œil), ombres des plus proches ; renvois au GPU selon le code rendu
+        const code = life.frame(dt, mask, out, U.night, tempo, UNIT); G.casterCount = life.casters(G.casters, castStatic, MAX_CASTERS);
+        if (code & 8) placeLayout(siteKey, 0);   // un héros émerge ou s'éteint
+        else if (code & 4) objects?.setInstances(views.instPos, views.instMeta, life.count, ranges);
+        else if (code & 1) objects?.updatePositions(views.instPos, views.instMeta, life.first);
+      }
       const e = out.eye, l = Math.hypot(e[0], e[1], e[2]), k = Math.min(1, 3 / l);
       eyeShade[0] = e[0] * k; eyeShade[1] = e[1] * k; eyeShade[2] = e[2] * k;
       frame.eye = eyeShade;
@@ -321,10 +335,10 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     get hidesMaquettes() { return hideMaquettes; },
     get bytes() { return (packGpu?.bytes || 0) + (objects?.bytes || 0) + (ground?.bytes || 0); },
     get stats() {
-      return {state: closed ? 'closed' : res, palier, dive: Math.round(dive * 1000) / 1000, draws: drawsLast, bytes: layer.bytes, instances: placed, site: siteKey,
+      return {state: closed ? 'closed' : res, palier, dive: Math.round(dive * 1000) / 1000, draws: drawsLast, bytes: layer.bytes, instances: life && placed ? life.count : placed, statics: placed, site: siteKey,
         stage: placed && !gasMode ? stage : 0, growing: growT < STAGE_GROW_SEC, gas: gasMode, fleet: fleetReady, models: table ? table.length : 0, drawnTriangles: objects?.drawnTriangles || 0, drawnModels: objects?.drawnModels || 0,
         triangles: (objects?.triangles || 0) + (ground?.triangles || 0), bpm: Math.round(tempo.bpm), health, healthText: res === 'ready' || res === 'loading' ? healthText(health) : res === 'error' ? 'pack en erreur' : 'pack éteint',
-        errors: errors.slice(0, 4)};
+        life: life && placed ? life.stats : null, errors: errors.slice(0, 4)};
     },
     contextLost() { res = 'error'; objects = ground = packGpu = null; layer.diveable = false; dive = 0; },
     dispose() { if (closed) return; closed = true; layer.diveable = false; disposeGL(); world = planet = null; }

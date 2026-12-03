@@ -159,7 +159,7 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
 
 ## 4. Vie et constellation
 
-- **Habitants (3 cercles)** : héroïque (≤ 24, ~90 à 140 triangles, 15 Hz), ambiance (25 à 80, ~30 triangles, 2 Hz), statistique (~400, aucun triangle, 0,2 Hz). Au moins 3 habitants par maison. 6 métiers, 4 besoins, routines jour et nuit, manifestations sous 0,25 de loyauté.
+- **Habitants (3 cercles)** : héroïque (les 24 plus proches, ~90 à 140 triangles, 15 Hz), ambiance (du 25e au 80e, ~30 triangles, 2 Hz), statistique (~420, aucun triangle, 0,2 Hz). Au moins 3 habitants par maison. 6 métiers, 4 besoins, routines jour et nuit, manifestations sous 0,25 de loyauté.
 - **Héros par strates** (au plus 6) : I à 2 villes (pionnier ou chef de bande), II à 4 villes (héros de doctrine ou jeune dragon), III à 6 villes (légende, dragon ancien ou tyran). Chaque héros prend la palette et le climat de sa planète.
 - **Constellation** : les planètes du **système existant** (`SYS.planets`), pas une structure parallèle. Une planète active en 3D, les autres en veille (`constellation`, 288 o chacune). Changement en moins de 150 ms seulement si la voisine est déjà cuite (cache V10) ; sinon le fondu existant. Expéditions (une famille + un véhicule), routes orbitales visibles.
 - **Régions** : les 6 régions sont les 6 plus grands bassins versants ou masses de terre de Natural World ; la matrice `regions6` suit les rivières et les routes (l'amont influence l'aval).
@@ -214,7 +214,7 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
   - Essais : `node --test tests/cosmic-lot3.test.mjs` (4/4), `node tests/cosmic-lot3-browser.mjs [captures]`.
 - **Étape 2** : reprise dans le LOT 4 (habitants, héros, flotte complète). Restent du LOT 3 : régions, `applyOfflineStep`, constellation.
 
-### LOT 4 — Fin de Phase 2 : véhicules, flotte, habitants, héros, animations `partId` (LIVRÉ le 02/12 sur `dev/claude-cosmic-pack`)
+### LOT 4 — Fin de Phase 2 : véhicules, flotte, habitants, héros, animations `partId` (LIVRÉ le 02/12 sur `dev/claude-cosmic-pack`, accepté par Guillaume le 02/12 à 20 h 26)
 
 - Redéfini par Guillaume le 02/12 à 17 h 07 (« LOT 4 — Fin de Phase 2 »), avec le **Mode Enchaînement Rapide** : aucun test iPhone intermédiaire, tout le pack sera vérifié sur iPhone à la fin de son installation.
 - `src/vbo/vehicles-fleet.mjs` (dessins originaux) : camion cargo (Terre), porte-guerre de ferraille (Rocheuse et Volcanique), barge océanique (posée seulement sur l'eau), chenillette glaciaire ; flotte : navette-foyer (vole aussi au-dessus du village spectral), collecteur lourd, escorteur Blitz. 192 à 254 triangles, 4 organes : 0 châssis, coque ou cabine fixe ; 1 roues ou nacelles de portance ; 2 échappements ou anneaux-prismes ; 3 tourelle, grue ou bannière. Chaque essieu a son moyeu (octet 19 du sommet, 5 au plus).
@@ -226,15 +226,27 @@ Règles GPU : pas de `discard` dans les shaders opaques (il désactive l'élimin
 - Règle B04 dépassée à la demande de Guillaume (diffs du shader et de la fabrique demandés) : 7 fichiers existants du pack modifiés, aucun hors du pack (`index.html`, `renderer.mjs`, `focused-host.mjs` intacts).
 - Essais : `node --test tests/cosmic-lot4.test.mjs` (budgets, 4 organes, roues posées, tailles réelles, moyeux encodés, verrou gazeuse, véhicule et héros de chaque monde) ; `node tests/cosmic-lot3-browser.mjs` (6 mondes, croissance, gazeuse).
 
-### Suite (LOT 5 et suivants : contenu à confirmer par Guillaume)
+### LOT 5 — Phase 3 : démographie 1:1 des 512 PNJ, micro-props d'ambiance, héros par strates (LIVRÉ le 03/12 sur `dev/claude-cosmic-pack`)
 
-- Vie : 3 cercles d'habitants, métiers et besoins, tap sur un habitant (fiche et lien familial), héros selon le nombre de villes (2, 4, 6) au lieu du stade, Blitz 60 s complet, rébellions. Reprise des prototypes Gemini correspondants après relecture.
-- Restes du LOT 3 : régions (bassins versants, matrice amont → aval), `applyOfflineStep`, constellation sur `SYS.planets`.
-- Test fumée : fiche au tap, héros qui apparaissent à 2, 4 et 6 villes avec la palette de leur planète, Blitz complet au pouce sans erreur de sélection.
+- Demandé par Guillaume le 02/12 à 20 h 26 (validation du LOT 4), Mode Enchaînement Rapide. `PlaneteDotBridge.mjs` et `multi-rate-scheduler.mjs` cités dans la consigne n'existent pas : leurs rôles sont tenus par `cosmic-life.mjs` (nouveau pont de la vie, appelé par `cosmic-layer.mjs`) et par `tickRates`/`RATE` des contrats (chaque image, 15 Hz, 2 Hz, 0,2 Hz). `citizens512PosBuf` = `views.citizensPos`, `heroStateBuf` = `views.heroes`.
+- `src/sim/demographics-512.mjs` : slots 0..499 (résidents depuis 0, gens de passage depuis 499), 500..511 jamais touchés (LOT 8). Zéro maison vide : 3 à 5 habitants par foyer, famille de la tranche du LOT 2 gardée dans la maison du site. Population : 9, 36, 96 puis 500 PNJ aux stades 1 à 4 (résidents + gens de passage, dont environ 85 présents). Cercles : héroïque (les 24 plus proches de l'œil, homme, femme, enfant à leur taille, 15 Hz), ambiance (du 25e au 80e, silhouette, 2 Hz), statistique (le reste, 0 triangle, 0,2 Hz) ; hystérésis contre le va-et-vient. Routines : travail, place, feu de camp, abri pendant l'orage, maison, départ par la lisière, flânerie, ronde des gardes, manifestation sous 0,25 de loyauté, salut à la caméra. 32 bits : tenue = métier, riposteState = bande de loyauté, climat (givre, pluie, poussière), usure = 2 bits hauts de la graine. Carte `CM` des 32 octets (octets 24 à 27 : état de contournement ; 28 à 31 libres).
+- `src/sim/steer-obb.mjs` : marche autour des obstacles (emprises orientées des maquettes, arrondies de 0,2 u, 40 au plus) : suivi de bord, sens au détour le plus court, sortie seulement plus près du but ; passages ambigus (0,25 à 0,45 u) fermés à la disposition.
+- `src/sim/heroes-strata.mjs` : strates I, II, III à 2, 4, 6 villes (villes naturelles V10 selon l'ère, sinon le stade) et selon la loyauté moyenne (II ≥ 0,35, III ≥ 0,42, extinction 0,05 plus bas) ; Chef de Convoi ou Chef Brigand, héros de doctrine, Bébé Dragon qui devient Dragon Ancien, Amiral d'Anneau seul sur la géante gazeuse. Ligne par strate dans `views.heroes`, bit 23, teinte du biome d'évolution. Triple impact : puissance de zone (≤ 0,8), aura de loyauté lue par la démographie, `heroBlitzStats(kind, strata)`.
+- `src/vbo/micro-props.mjs` : arbre de chaque monde, rochers, cristaux, feu de camp, caisse de 0,42 u, pont (eau de l'Océanique) ; 14 à 30 triangles, CCW, occlusion cuite ; 16 maquettes ajoutées au tampon commun (55 maquettes, 0,59 Mio).
+- Verrou gazeuse : foyers sur les 4 arcs de la coursive de la Citadelle d'Anneau (qui tourne) et sur le pont de la navette-foyer ; aucun lieu au sol, aucun obstacle, aucun passant.
+- Raccord : `cosmic-layer.mjs` (bloc statique, puis bloc dynamique des habitants renvoyé seul ; ombres des habitants les plus proches), `cosmic-world-models.mjs`, `cosmic-instances.mjs` (256 instances, GLSL dans `cosmic-instances-glsl.mjs` : poses de travail, feu, abri, manifestation, 4 couches de tenue, feuillage du biome), `cosmic-layer-kit.mjs` (angle lent bouclé à 40π).
+- Budgets : vues 58 832 o ; démographie 3,7 Ko privés ; GPU du pack au stade 4 : 0,73 Mio ; ≈ 0,07 ms par image en moyenne pour la vie du village (Node), pic 1,1 ms toutes les 5 s.
+- Essais : `node --test tests/cosmic-lot5.test.mjs` (8/8 : contrats, props, tampon, zéro maison vide, lieux et passages, marche de 150 s sur 3 mondes sans PNJ coincé ni saut, verrou gazeuse, strates) ; `node tests/cosmic-lot3-browser.mjs` et `tests/cosmic-lot2-browser.mjs` mis à jour (bloc statique + habitants dessinés).
+
+### Suite (LOT 6 et suivants)
+
+- LOT 6 — Combat Blitz 60 s (section 6) : grille 7 × 5 sur le site au P3 (vue `battle`), fiches des héros (`heroBlitzStats`), puissance de zone, loyauté et manifestants de la démographie ; mode « Tenir 60 s » sur les planètes de paix.
+- LOT 8 — Voyageurs de Piste (section 5) : slots 500..511 de `citizensPos`/`citizensMeta`, arrivée 3,2 s, départ 1,6 s.
+- Restent à placer : fiche au tap sur un habitant (lien familial), rébellions, régions (bassins versants, matrice amont → aval), `applyOfflineStep`, constellation sur `SYS.planets`.
 
 ### Ensuite — Social et ambiance (drapeau `cosmicSocial=1`, numéro de lot à confirmer)
 
 - Code-Planète ; « Voyageurs de Piste » V1 par les transmissions existantes ; ambiance « Ocular » étendue ; plans de caméra.
 - Test fumée : laisser une trace (départ 1,6 s) ; l'ouvrir côté propriétaire (arrivée 3,2 s) ; restaurer un Code-Planète dans un onglet privé comme nouvelle planète ; écran verrouillé 2 min sans coupure.
 
-**Phase 2 terminée (LOT 1 à 4 livrés). Mode Enchaînement Rapide : on enchaîne les lots, le test iPhone de tout le pack se fait à la fin de son installation.**
+**Phase 2 terminée (LOT 1 à 4 livrés), Phase 3 commencée (LOT 5 livré). Mode Enchaînement Rapide : on enchaîne les lots, le test iPhone de tout le pack se fait à la fin de son installation.**

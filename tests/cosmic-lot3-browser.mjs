@@ -1,11 +1,12 @@
-// Pack cosmique · LOT 3 et LOT 4 · contrôle navigateur (Chromium + WebGL2 logiciel ; ce n'est PAS un test iPhone).
+// Pack cosmique · LOT 3, LOT 4 et LOT 5 · contrôle navigateur (Chromium + WebGL2 logiciel ; ce n'est PAS un test iPhone).
 // Prérequis : Playwright, et le dépôt servi en local :  python3 -m http.server 8080  puis  node tests/cosmic-lot3-browser.mjs [dossier-captures]
 // Vérifie, dans la vraie appli (index.html instrumenté seulement dans ce navigateur de test) :
 //   1) les 6 mondes à surface (earth, aquatic, rock, volcanic, ice, spectralMetallic) : plongée jusqu'au sol, village du stade 4
-//      (au plus 36 instances : bâtiments, habitants à leur taille réelle, héros des 3 strates, véhicule du monde ; les emplacements sur un terrain interdit
-//      sont retirés), bâtiments du monde (src/vbo/buildings-7worlds.mjs), santé OK, GPU sous le budget du palier ;
+//      (bloc statique : bâtiments, véhicule du monde, héros des strates, micro-props ; les emplacements sur un terrain interdit sont retirés ;
+//      LOT 5 : bloc des habitants dessinés, foyers d'au moins 3 habitants, 6 villes → strates), bâtiments du monde, santé OK, GPU sous le budget ;
 //   2) croissance d'un stade (?cosmicStage=demo) : le village gagne ses emplacements et la croissance se termine en 1,8 s ;
-//   3) géante gazeuse : Citadelle d'Anneau, flotte et Amiral d'Anneau au-dessus des nuages, plongée arrêtée à la vue 3/4, rien au sol (verrou gazeuse) ;
+//   3) géante gazeuse : Citadelle d'Anneau, flotte et Amiral d'Anneau au-dessus des nuages, plongée arrêtée à la vue 3/4, rien au sol (verrou gazeuse :
+//      les 5 foyers vivent sur la coursive et le pont de la navette-foyer) ;
 //   4) aucune erreur de page, aucune erreur WebGL, aucun avertissement du pack.
 import {createRequire} from 'node:module';
 import {readFileSync, mkdirSync} from 'node:fs';
@@ -84,14 +85,19 @@ try {
     for (let i = 0; i < 50; i++) r = await page.evaluate(() => window.__pdLot3.tick());
     await shot(page, family + '-P4');
     assert.equal(r.cosmic.palier, 4, family + ' : ras du sol');
-    // Au plus 25 emplacements au stade 4 (ceux qui tomberaient à l'eau ou sur la lave sont retirés) ; bâtiments du monde dessinés.
-    assert.equal(r.cosmic.stage, 4, family + ' : stade 4'); assert.ok(r.cosmic.instances >= 10 && r.cosmic.instances <= 36, family + ' : instances du stade 4 ' + r.cosmic.instances);
-    assert.equal(r.cosmic.models, 39, family + ' : 39 maquettes dans le tampon commun'); assert.ok(r.cosmic.drawnModels >= 4, family + ' : maquettes dessinées ' + r.cosmic.drawnModels);
+    // Bloc statique du stade 4 (ceux qui tomberaient à l'eau ou sur la lave sont retirés), puis les habitants dessinés (LOT 5).
+    const L = r.cosmic.life;
+    assert.equal(r.cosmic.stage, 4, family + ' : stade 4'); assert.ok(r.cosmic.statics >= 8 && r.cosmic.statics <= 60, family + ' : bloc statique ' + r.cosmic.statics);
+    assert.ok(L && L.drawn >= 3 && r.cosmic.instances === r.cosmic.statics + L.drawn && r.cosmic.instances <= 256, family + ' : habitants dessinés ' + JSON.stringify(L));
+    assert.ok(L.homes >= 1 && L.residents >= 3 * L.homes && L.population <= 500, family + ' : zéro maison vide ' + L.residents + ' habitants, ' + L.homes + ' foyers');
+    assert.equal(L.cities, 6, family + ' : stade 4 = 6 villes'); assert.ok(L.strata >= 1, family + ' : héros de strate ' + L.strata);
+    assert.equal(r.cosmic.models, 55, family + ' : 55 maquettes dans le tampon commun'); assert.ok(r.cosmic.drawnModels >= 4, family + ' : maquettes dessinées ' + r.cosmic.drawnModels);
     assert.equal(r.cosmic.health, 0, family + ' : santé ' + r.cosmic.healthText);
     assert.ok(r.cosmic.bytes > 0 && r.cosmic.bytes < 1048576, family + ' : GPU du pack ' + r.cosmic.bytes + ' o (budget palier 1 : 1 Mio)');
     assert.equal(r.glError, 0); assert.deepEqual(errors, [], family + ' : erreurs de page');
     assert.deepEqual(warnings.filter(w => /cosmique|cosmic/i.test(w)), [], family + ' : avertissements du pack');
-    ok(family + ' : plongée, stade 4 de ' + r.cosmic.instances + ' instances (' + r.cosmic.drawnModels + ' maquettes), santé OK', r.cosmic.draws + ' appels, ' + r.cosmic.drawnTriangles + ' triangles dessinés, ' + (r.cosmic.bytes / 1048576).toFixed(2) + ' Mio');
+    ok(family + ' : plongée, stade 4 : ' + r.cosmic.statics + ' statiques + ' + L.drawn + ' habitants dessinés (' + L.residents + ' dans ' + L.homes + ' foyers, strate ' + L.strata + ' : ' + L.heroes.filter(Boolean).join(', ') + '), santé OK',
+      r.cosmic.draws + ' appels, ' + r.cosmic.drawnTriangles + ' triangles dessinés, ' + (r.cosmic.bytes / 1048576).toFixed(2) + ' Mio');
     await context.close();
   }
   // 2) Croissance : ?cosmicStage=demo fait grandir le village d'un stade toutes les 7 s quand on est au sol.
@@ -101,10 +107,10 @@ try {
     await page.evaluate(() => window.__pdLot3.zoom(.2));
     let r = await until(page, x => x.diveable, null, 400, 80);
     await page.evaluate(() => window.__pdLot3.zoom(.1));
-    r = await until(page, x => x.cosmic && x.cosmic.instances > 0, null, 200, 30);
-    const first = {stage: r.cosmic.stage, n: r.cosmic.instances};
+    r = await until(page, x => x.cosmic && x.cosmic.statics > 0, null, 200, 30);
+    const first = {stage: r.cosmic.stage, n: r.cosmic.statics};
     r = await until(page, x => x.cosmic.stage !== first.stage, null, 600, 30);
-    assert.equal(r.cosmic.stage, first.stage % 4 + 1, 'stade suivant'); assert.ok(r.cosmic.instances > first.n, 'nouveaux emplacements');
+    assert.equal(r.cosmic.stage, first.stage % 4 + 1, 'stade suivant'); assert.ok(r.cosmic.statics > first.n, 'nouveaux emplacements');
     assert.equal(r.cosmic.growing, true, 'croissance en cours');
     await shot(page, 'croissance-debut');
     const t0 = Date.now();
@@ -113,7 +119,7 @@ try {
     await shot(page, 'croissance-fin');
     assert.equal(r.cosmic.growing, false); assert.equal(r.cosmic.health, 0, 'santé ' + r.cosmic.healthText);
     assert.equal(r.glError, 0); assert.deepEqual(errors, []);
-    ok('croissance d\'un stade', 'stade ' + first.stage + ' → ' + r.cosmic.stage + ', ' + first.n + ' → ' + r.cosmic.instances + ' instances, ~' + sec.toFixed(1) + ' s (horloge du banc)');
+    ok('croissance d\'un stade', 'stade ' + first.stage + ' → ' + r.cosmic.stage + ', ' + first.n + ' → ' + r.cosmic.statics + ' instances statiques, ~' + sec.toFixed(1) + ' s (horloge du banc)');
     await context.close();
   }
   // 3) Géante gazeuse : la Citadelle d'Anneau flotte au-dessus des nuages ; la plongée s'arrête à la vue 3/4 (aucun sol).
@@ -129,10 +135,13 @@ try {
     for (let i = 0; i < 60; i++) r = await page.evaluate(() => window.__pdLot3.tick());
     await shot(page, 'gas-P3');
     assert.equal(r.cosmic.gas, true); assert.equal(r.cosmic.fleet, true); assert.equal(r.cosmic.palier, 3, 'gazeuse : vue 3/4 au plus');
-    assert.ok(r.cosmic.dive <= .6001, 'plongée plafonnée ' + r.cosmic.dive); assert.equal(r.cosmic.instances, 6, 'citadelle, flotte et amiral');
+    assert.ok(r.cosmic.dive <= .6001, 'plongée plafonnée ' + r.cosmic.dive); assert.equal(r.cosmic.statics, 6, 'citadelle, flotte et amiral');
+    const L = r.cosmic.life;   // verrou gazeuse : 4 foyers de coursive + la navette-foyer, aucun au sol
+    assert.ok(L && L.homes === 5 && L.residents >= 15 && L.drawn >= 3 && r.cosmic.instances === 6 + L.drawn, 'gazeuse : habitants de la flotte ' + JSON.stringify(L));
+    assert.deepEqual(L.heroes, ['amiral-anneau', null, null], 'gazeuse : l\'Amiral d\'Anneau seul');
     assert.equal(r.cosmic.stage, 0); assert.equal(r.cosmic.health, 0, 'santé ' + r.cosmic.healthText);
     assert.equal(r.glError, 0); assert.deepEqual(errors, []); assert.deepEqual(warnings.filter(w => /cosmique|cosmic/i.test(w)), []);
-    ok('géante gazeuse : Citadelle d\'Anneau, flotte et amiral au-dessus des nuages, vue 3/4 au plus, rien au sol', r.cosmic.draws + ' appels, ' + r.cosmic.drawnTriangles + ' triangles dessinés');
+    ok('géante gazeuse : Citadelle d\'Anneau, flotte et amiral au-dessus des nuages, vue 3/4 au plus, rien au sol', L.residents + ' habitants sur la coursive et la navette-foyer, ' + r.cosmic.draws + ' appels, ' + r.cosmic.drawnTriangles + ' triangles dessinés');
     await context.close();
   }
 } finally { await browser.close(); }

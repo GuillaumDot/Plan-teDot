@@ -3,7 +3,8 @@
 // Vérifie, dans la vraie appli (index.html instrumenté seulement dans ce navigateur de test) :
 //   1) sans ?cosmic=1 : aucun fichier du pack chargé, zoom planète plafonné à 0,2 comme la V10.0.7 ;
 //   2) avec ?world10=1&cosmic=1 sur une planète earth : programmes compilés sans erreur, plongée P1 → P4 continue,
-//      5 instances (1 maison, 3 habitants, 1 véhicule), santé OK, GPU du pack sous le budget du palier, jour et nuit ;
+//      tranche du stade 1 (maison, véhicule, props du LOT 5 ; la famille du LOT 2 devient le premier foyer de la démographie,
+//      au moins 3 habitants dessinés), santé OK, GPU du pack sous le budget du palier, jour et nuit ;
 //   3) sur une géante gazeuse : aucun village au sol, jamais de ras du sol (LOT 3 : seule la Citadelle d'Anneau, en vol) ;
 //   4) aucune erreur de page, aucune erreur WebGL.
 import {createRequire} from 'node:module';
@@ -107,7 +108,10 @@ try {
     console.log('  plongée :', JSON.stringify(stages));
     assert.ok(stages.every((s, i) => i === 0 || s.dive > stages[i - 1].dive), 'plongée croissante');
     assert.equal(stages.at(-1).palier, 4); assert.ok(stages.at(-1).dive > .95);
-    assert.equal(r.cosmic.instances, 5); assert.ok(r.cosmic.draws >= 4, 'sol, 3 maquettes, ciel : ' + r.cosmic.draws);
+    const L = r.cosmic.life;   // LOT 5 : bloc statique (maison, véhicule, props) puis habitants dessinés, foyer de 3 habitants au moins
+    assert.ok(r.cosmic.statics >= 2 && r.cosmic.statics <= 10, 'bloc statique du stade 1 : ' + r.cosmic.statics);
+    assert.ok(L && L.drawn >= 3 && L.residents >= 3 * L.homes && r.cosmic.instances === r.cosmic.statics + L.drawn, 'habitants ' + JSON.stringify(L));
+    assert.ok(r.cosmic.draws >= 4, 'sol, maquettes, ciel : ' + r.cosmic.draws);
     const t2 = await page.evaluate(() => window.__pdLot2.tapCenter());
     assert.equal(t2.hit, false, 'au ras du sol, une touche ne choisit pas une zone de la vue orbitale'); assert.equal(t2.mode, 'planet');
     assert.deepEqual(errors, [], 'touche en plongée sans erreur');
@@ -116,7 +120,7 @@ try {
     assert.equal(r.cosmic.health, 0, 'santé : ' + r.cosmic.healthText);
     const budget = [0, 1, 2, 3][Math.max(0, Math.min(3, r.cosmic && r.tier === 2 ? 2 : r.tier))] * 1048576;
     assert.ok(r.cosmic.bytes > 0 && r.cosmic.bytes < 1048576, 'GPU du pack ' + r.cosmic.bytes + ' o (budget palier 1 : 1 Mio)');
-    ok('plongée P1 → P4 continue, 5 instances, santé OK', (r.cosmic.bytes / 1048576).toFixed(2) + ' Mio, ' + r.cosmic.triangles + ' triangles, budget ' + budget / 1048576 + ' Mio');
+    ok('plongée P1 → P4 continue, ' + r.cosmic.statics + ' statiques + ' + L.drawn + ' habitants, santé OK', (r.cosmic.bytes / 1048576).toFixed(2) + ' Mio, ' + r.cosmic.triangles + ' triangles, budget ' + budget / 1048576 + ' Mio');
     // Nuit : la planète tourne d'un demi-tour, le site passe du côté nuit (la caméra suit la surface).
     await page.evaluate(() => window.__pdLot2.spin(Math.PI));
     for (let i = 0; i < 20; i++) r = await page.evaluate(() => window.__pdLot2.tick());
@@ -145,7 +149,7 @@ try {
     for (let i = 0; i < 30; i++) r = await page.evaluate(() => window.__pdLot2.tick());
     await page.evaluate(() => window.__pdLot2.zoom(.08));
     r = await page.evaluate(() => window.__pdLot2.tick(3));
-    assert.ok(r.pz >= .1154 - 1e-3, 'pas de ras du sol ' + r.pz); assert.ok(!r.cosmic || (r.cosmic.stage === 0 && r.cosmic.instances <= 8 && r.cosmic.palier <= 3));
+    assert.ok(r.pz >= .1154 - 1e-3, 'pas de ras du sol ' + r.pz); assert.ok(!r.cosmic || (r.cosmic.stage === 0 && r.cosmic.statics <= 8 && r.cosmic.palier <= 3), JSON.stringify(r.cosmic));
     assert.equal(r.glError, 0); assert.deepEqual(errors, []);
     await shot(page, '9-gazeuse');
     ok('géante gazeuse : aucun village au sol, pas de ras du sol (verrou gazeuse)');
