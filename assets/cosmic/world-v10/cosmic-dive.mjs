@@ -64,7 +64,7 @@ export function createDiveCamera() {
     const hand = dot(cross(tmp, U0, F0), R0) < 0 ? -1 : 1;
     const lx0 = win ? win[0] : -1, ly0 = win ? win[1] : -1, lx1 = win ? win[2] : 1, ly1 = win ? win[3] : 1;
     const cx = (lx0 + lx1) / 2, cy = (ly0 + ly1) / 2, hx = (lx1 - lx0) / 2, hy = (ly1 - ly0) / 2;
-    if (!(hx > 0 && hy > 0) || ![cx, cy, hx, hy].every(Number.isFinite)) return null;
+    if (!(hx > 0 && hy > 0) || !(Number.isFinite(cx) && Number.isFinite(cy) && Number.isFinite(hx) && Number.isFinite(hy))) return null;   // sans tableau par image
     if (!active){
       pointUnderWindow(R0, U0, F0, cx, cy, P);
       S[0] = P[0]; S[1] = P[1]; S[2] = P[2];

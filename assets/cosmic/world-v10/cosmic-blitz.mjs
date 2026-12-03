@@ -16,7 +16,7 @@ import {STACKS, HEX, BV, G as BG} from '../../../src/combat/blitz-60s-engine.mjs
 const B = PACK.BANK * 4, ARB = PACK.ARBITER * 4;
 // Banque tactique : liserés de faction (village bleu ardoise, Dissonants brique sourde : couleur, force), grille, chrono et état.
 const RIM_VILLAGE = Float32Array.of(.36, .52, .76, .55), RIM_DISSONANT = Float32Array.of(.74, .34, .28, .55);
-export function createBlitzLink(life, views, relayout) {
+export function createBlitzLink(life, views, relayout, onSfx = null) {   // LOT 7 : onSfx(name) → true si l'ambiance Ocular joue le son
   const E = life.blitz, battle = views.battle, view = createTouchView(), input = createZeroMisclick(E, view);
   const rings = new Float32Array(STACKS * 4), look = new Float32Array(3);
   let gl = null, hud = null, grid = null, failed = false, want = 0, reduced = false, offered = false, warned = false;
@@ -34,7 +34,7 @@ export function createBlitzLink(life, views, relayout) {
     gl = g;
     const win = doc.defaultView;
     hud = createBlitzHud(doc, canvas, input, view, {start: () => { want = 1; }, exit: () => { want = -1; }, power: () => E.armPower(!E.armed),
-      sfx: name => { if (typeof win?.sfx === 'function') win.sfx(name); }});
+      sfx: name => { if (onSfx?.(name)) return; if (typeof win?.sfx === 'function') win.sfx(name); }});
   }
   return {
     input, view,

@@ -2,11 +2,15 @@
 // (verrou : fichiers ≤ 350 lignes). Vertex : animation des organes par partId (LOT 4) et poses des habitants (LOT 5 : marche,
 // travail, feu, abri, manifestation) ; fragment : matières, 4 couches de tenue des habitants, feuillage des props, héros.
 // LOT 6 : piles du Blitz (banque tactique) : couleurs de la doctrine au village, Dissonants sourds, liseré de faction plafonné.
-import {COSMIC_PACK_UBO_GLSL, COSMIC_DECODE_GLSL} from './cosmic-contracts.mjs';
+// LOT 7 : 4 signaux musicaux (cpAudB basses, cpAudM médiums, cpAudA aigus, cpAudDrop) : échappements, flotte, feux et forges aux basses ;
+// tissus, fanions, queues et brume aux médiums ; fenêtres, hublots et prismes qui scintillent aux aigus ; drop bref sur les prismes.
+// Le solide ne bouge jamais : seuls les organes, les tissus, la lumière et l'air réagissent ; toute émission reste plafonnée (CLIMATE.w).
+import {COSMIC_PACK_UBO_GLSL, COSMIC_AUDIO_GLSL, COSMIC_DECODE_GLSL} from './cosmic-contracts.mjs';
 export const VS = `#version 300 es
 precision highp float;
 precision highp int;
 ${COSMIC_PACK_UBO_GLSL}
+${COSMIC_AUDIO_GLSL}
 ${COSMIC_DECODE_GLSL}
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNrm;
@@ -44,7 +48,6 @@ void main(){
   int part = int(aInfo.z * 255. + .5), hub = int(aInfo.w * 255. + .5);
   vec3 p = aPos, n = aNrm, off = vec3(0.);
   float amp = uBeat.y, beat = uBeat.x + sw.z, t = uCosmicPack[4].w, yaw = sw.y;
-  vec4 A = uCosmicPack[3];
   uint pose = cpPose(aMeta);
   if (uKind == 1){
     // Personnages : genoux au tempo (organe 1 = jambes), cheveux, cape et pans de manteau (2) qui flottent,
@@ -59,14 +62,14 @@ void main(){
     if (walk){ if (part == 1 && hip.w > -.5) turn(p, n, vec4(hip.xyz, 0.), (aPos.x < 0. ? .45 : -.45) * st); p.y += .025 * abs(st); }
     else if (part == 1) p.y *= 1. - knee; else p.y -= hipY * knee;
     if (pose == 2u && part != 1) p.y += amp * .06 * max(0., sin(3.1415927 * fract(beat)));
-    if (part == 2) p.x += .012 * amp * sin(6.2831853 * beat + p.y * 9.) * (1. + A.y);
+    if (part == 2) p.x += .012 * amp * sin(6.2831853 * beat + p.y * 9.) * (1. + 1.4 * cpAudM);   // tissus : médiums
     if (arm.w > -.5){
       vec4 fwd = vec4(arm.xyz, 0.);   // même épaule, axe x : le bras va vers l'avant ou l'arrière
       if (part == 3){
         if (walk) turn(p, n, fwd, .4 * st);
         else if (pose == 4u) turn(p, n, fwd, -1.1 - .45 * sin(6.2831853 * (beat + sw.z)));
         else if (pose == 5u) turn(p, n, fwd, -1.25 + .06 * sb);
-        else turn(p, n, arm, pose == 1u ? 2.35 + .35 * sb : pose == 6u ? 2.75 : pose == 7u ? 2.95 + .2 * sb : .1 * sin(3.1415927 * beat + 6.2831853 * sw.z) + .06 * amp * A.w);
+        else turn(p, n, arm, pose == 1u ? 2.35 + .35 * sb : pose == 6u ? 2.75 : pose == 7u ? 2.95 + .2 * sb : .1 * sin(3.1415927 * beat + 6.2831853 * sw.z) + .06 * amp * cpAudB);
       }
     } else if (pose == 1u && aPos.x > .14 && aPos.y > .42 && aPos.y < .83){
       // habitant du LOT 2 (maquette sans pivots) : bras levé repéré par sa position
@@ -80,31 +83,31 @@ void main(){
     // Véhicule : châssis fixe (0). Pose 1 = manœuvre (aller-retour de ±1,2 u sur son axe) : chaque roue (1) tourne autour
     // de son essieu de la distance parcourue ; échappements (2) qui vibrent et s'étirent au kick ; tourelle, grue (3) qui se balancent.
     float d = pose == 1u ? 1.2 * sin(6.2831853 * (t / 16. + sw.z)) : 0.;
-    if (part == 1){ vec4 pv = pivotOf(1, hub); if (pv.w < -.5) p.y += .012 * A.x * sin(t * 31. + p.z * 3.); else turn(p, n, pv, d / max(pv.y, .2)); }   // sans moyeu (porte-convoi du LOT 2) : roues au ralenti du moteur
+    if (part == 1){ vec4 pv = pivotOf(1, hub); if (pv.w < -.5) p.y += .012 * cpAudB * sin(t * 31. + p.z * 3.); else turn(p, n, pv, d / max(pv.y, .2)); }   // sans moyeu (porte-convoi du LOT 2) : roues au ralenti du moteur
     if (part == 2){
       vec4 pv = pivotOf(2, hub);
-      p.xz += .006 * (1. + 2. * A.w) * vec2(sin(t * 61. + p.y * 13.), cos(t * 53. + p.y * 11.));
-      if (pv.w > -.5) p.y = pv.y + (p.y - pv.y) * (1. + .12 * A.w);
+      p.xz += .006 * (1. + 2. * cpAudB) * vec2(sin(t * 61. + p.y * 13.), cos(t * 53. + p.y * 11.));   // échappements : basses
+      if (pv.w > -.5) p.y = pv.y + (p.y - pv.y) * (1. + .12 * cpAudB + .08 * cpAudDrop);
     }
-    if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z, .28 * sin(6.2831853 * (t / 7.2 + sw.z)) + .12 * amp * A.x)); }
+    if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z, .28 * sin(6.2831853 * (t / 7.2 + sw.z)) * (1. + .6 * cpAudM) + .12 * amp * cpAudB)); }   // fanion : médiums
     p.z += d;
   } else if (uKind == 3){
     // Vaisseau (verrou gazeuse : rien ne touche un sol) : coque fixe (0) qui flotte ; nacelles de portance (1) en bascule douce
     // et au kick ; anneaux-prismes (2) en rotation continue (sens alternés d'un moyeu à l'autre) ; tourelle, grue, fanion (3)
     // qui se balancent, ou balise qui tourne avec les basses (Citadelle).
     float ph = 6.2831853 * (uBeat.x * .25 + sw.z);
-    if (part == 1) turn(p, n, pivotOf(1, hub), .12 * sin(ph) + .18 * amp * A.w);
-    if (part == 2) turn(p, n, pivotOf(2, hub), uBeat.z * (hub == 0 ? .5 : hub == 2 || hub == 4 ? -1.3 : .9));
-    if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z * 2. + 1.5 * amp * A.x, .3 * sin(ph * .5) + .15 * amp * A.x)); }
+    if (part == 1) turn(p, n, pivotOf(1, hub), .12 * sin(ph) + .18 * amp * cpAudB);
+    if (part == 2) turn(p, n, pivotOf(2, hub), (uBeat.z + .25 * cpAudA + .3 * cpAudDrop) * (hub == 0 ? .5 : hub == 2 || hub == 4 ? -1.3 : .9));   // prismes : aigus, drop
+    if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z * 2. + 1.5 * amp * cpAudB, .3 * sin(ph * .5) * (1. + .5 * cpAudM) + .15 * amp * cpAudB)); }
     p.y += .06 * sin(ph * .5);
   } else if (uKind == 4){
     // Créature (dragons) : corps fixe (0) ; ailes (1) qui battent en miroir autour de leur moyeu ; queue (2) qui ondule ;
     // cou et tête (3) qui se balancent. Pose 1 : vol circulaire au-dessus du village (rayon 7 u, un tour en 24 s, incliné).
     bool fly = pose == 1u;
     float ph = 6.2831853 * (t * (fly ? .45 : .3) + sw.z);
-    if (part == 1) turn(p, n, pivotOf(1, hub), ((fly ? .55 : .22) * sin(ph) + .1 * amp * A.w) * (aPos.x < 0. ? -1. : 1.));
-    if (part == 2) turn(p, n, pivotOf(2, hub), .3 * sin(ph * .5));
-    if (part == 3) turn(p, n, pivotOf(3, hub), .12 * sin(ph * .25) + .1 * amp * A.x);
+    if (part == 1) turn(p, n, pivotOf(1, hub), ((fly ? .55 : .22) * sin(ph) + .1 * amp * cpAudB) * (aPos.x < 0. ? -1. : 1.));
+    if (part == 2) turn(p, n, pivotOf(2, hub), .3 * sin(ph * .5) * (1. + .5 * cpAudM));
+    if (part == 3) turn(p, n, pivotOf(3, hub), .12 * sin(ph * .25) + .1 * amp * cpAudB);
     p.y += (fly ? .2 : .02) * sin(ph);
     if (fly){
       float th = 6.2831853 * (t / 24. + sw.z);
@@ -113,9 +116,9 @@ void main(){
     }
   } else {
     // Bâtiment : murs fixes ; l'organe 3 (ailes, lentilles, anneaux) tourne lentement, ou se balance (grues).
-    if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z * .6, .35 * sin(6.2831853 * (t / 9. + sw.z)))); }
+    if (part == 3){ vec4 pv = pivotOf(3, hub); turn(p, n, pv, organ(pv, uBeat.z * .6, .35 * sin(6.2831853 * (t / 9. + sw.z)) * (1. + .5 * cpAudM))); }
     // LOT 5 : flamme des feux de camp (props, matière d'instance 16, sommets en lave) qui vacille et s'élève aux basses.
-    if (cpMaterial(aMeta) == 16u && int(aInfo.x * 255. + .5) == 24) p.y *= 1. + .16 * sin(t * 9. + sw.z * 40.) + .18 * amp * A.x;
+    if (cpMaterial(aMeta) == 16u && int(aInfo.x * 255. + .5) == 24) p.y *= 1. + .16 * sin(t * 9. + sw.z * 40.) + .18 * amp * cpAudB + .1 * cpAudDrop;   // forge : basses, drop
   }
   if (cpIsHero(aMeta)) p *= 1.25;   // héros : échelle × 1,25 (bit isHero), liseré doré dans le fragment
   float s = sw.x;
@@ -132,6 +135,7 @@ export const FS = `#version 300 es
 precision highp float;
 precision highp int;
 ${COSMIC_PACK_UBO_GLSL}
+${COSMIC_AUDIO_GLSL}
 ${COSMIC_DECODE_GLSL}
 in vec3 vPos;
 in vec3 vNrm;
@@ -215,18 +219,23 @@ void main(){
   // Lanterne : la nuit, une lumière chaude près de la porte (atténuation douce, pas d'ombre).
   vec3 toLamp = uLamp.xyz - vPos; float dl = dot(toLamp, toLamp);
   vec3 lamp = albedo * vec3(1., .66, .34) * uLamp.w * max(dot(N, toLamp * inversesqrt(max(dl, 1e-4))), 0.) / (dl + .6);
-  vec4 Au = uCosmicPack[3];
-  float cap = clamp(uCosmicPack[6].w, 0., .25);
-  float pulse = 1. + min(.12 * Au.x + .08 * Au.w, min(.2, cap));
+  float cap = clamp(uCosmicPack[6].w, 0., .25), tNow = uCosmicPack[4].w;
+  float pulse = 1. + min(.12 * cpAudB + .08 * cpAudDrop, min(.2, cap));
+  // LOT 7 · aigus : chaque fenêtre (cellule de 0,43 u) scintille avec sa propre phase, +30 % au plus et jamais au-delà du plafond.
+  float cell = fract(sin(dot(floor(vPos * 2.3), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  float twinkle = 1. + min(.3 * cpAudA * (.5 + .5 * sin(tNow * 11. + cell * 40.)), cap);
   vec3 emit = vec3(0.);
-  if (mat == 4 && uKind == 0) emit = vec3(1., .6, .28) * 1.35 * uNight * pulse;        // fenêtres des bâtiments
-  if (mat == 4 && uKind == 3) emit = vec3(.55, .8, 1.) * (.2 + 1.1 * uNight) * pulse;   // hublots de la flotte
-  if (mat == 24) emit = vec3(1., .32, .06) * (.9 + .5 * Au.x);                          // lave et braises (volcanique)
-  if (mat == 26) emit = vec3(.55, .35, 1.) * (.12 + .9 * uNight) * pulse;               // cristal arcanique
-  if (mat == 29) emit = vec3(.3, .85, 1.) * (.6 + .9 * Au.w);                           // moteurs de la flotte, au kick
+  if (mat == 4 && uKind == 0) emit = vec3(1., .6, .28) * 1.35 * uNight * pulse * twinkle;        // fenêtres des bâtiments
+  if (mat == 4 && uKind == 3) emit = vec3(.55, .8, 1.) * (.2 + 1.1 * uNight) * pulse * twinkle;   // hublots de la flotte
+  if (mat == 24) emit = vec3(1., .32, .06) * (.9 + .5 * cpAudB + min(.3 * cpAudDrop, cap));        // lave, braises, forges : basses
+  if (mat == 26){   // prismes et cristal arcanique : teinte spectrale qui glisse avec les aigus ; drop = éclat bref, plafonné
+    vec3 prism = mix(vec3(.55, .35, 1.), vec3(.3, .62, .95), .5 + .5 * sin(dot(vPos, vec3(1.7, 2.3, 1.1)) + tNow * 2. + 3. * cpAudA));
+    emit = prism * ((.12 + .9 * uNight) * pulse + min(.35 * cpAudA + .5 * cpAudDrop, .6 * cap));
+  }
+  if (mat == 29) emit = vec3(.3, .85, 1.) * (.6 + .9 * cpAudB);                         // moteurs de la flotte : basses
   if (mat == 7) emit = vec3(1., .72, .38) * (.15 + 3.2 * uNight) * pulse;               // lanterne
   if (mat == 18) emit = vec3(.95, .93, .85) * 2.2 * uNight;                             // phares
-  if (mat == 14) emit = vec3(1., .42, .12) * (.05 + .55 * Au.w);                      // échappement qui rougeoie au kick
+  if (mat == 14) emit = vec3(1., .42, .12) * (.05 + .55 * cpAudB);                    // échappement qui rougeoie aux basses
   if (mat == 4 && uKind == 2) emit = vec3(.08, .1, .12) * uNight;
   if (hero) emit += vec3(1., .74, .28) * pow(1. - max(dot(N, V), 0.), 3.) * (.5 + .5 * uNight) * pulse;   // liseré doré des héros
   // Blitz : liseré de faction (banque 16 village, 17 Dissonants : couleur, force), plus vif sur la pile active (riposte 3), terne
@@ -238,7 +247,7 @@ void main(){
   }
   vec3 c = direct + ambient + lamp + emit;
   float dist = length(uEye - vPos);
-  c = mix(c, uFog.rgb, 1. - exp(-dist * uFog.w));
+  c = mix(c, uFog.rgb, 1. - exp(-dist * uFog.w * (1. + .35 * cpAudM)));   // brume qui respire aux médiums (comme le sol)
   c = c / (1. + c);
   outColor = vec4(pow(max(c, vec3(0.)), vec3(1. / 2.2)), 1.);
 }`;

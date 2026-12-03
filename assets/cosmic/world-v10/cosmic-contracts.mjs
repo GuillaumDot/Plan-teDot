@@ -68,7 +68,7 @@ export const PACK = Object.freeze({
   CAMERA: 0,      // altitude caméra 0..1, voxelSnap01 (P3), microDetail01 (P4), voxelWave01
   FOCUS: 1,       // lon, lat, rayon de la lentille (rad), fondu de la lentille
   STAR: 2,        // activité solaire, phase orbitale, magnétosphère, verrouillage de marée
-  AUDIO: 3,       // basses, médiums, aigus, pic : COPIE des signaux existants (uAudA.xyz, uAudB.x), jamais un nouvel analyseur
+  AUDIO: 3,       // LOT 7 : basses, médiums, aigus, drop (src/audio/music-reactivity-4sig.mjs : spectre fftSize 256 de l'appli, jamais le lecteur)
   QUALITY: 4,     // palier 0..3, échelle de rendu (DRS), force du CAS, temps modulo 3600 s
   ARBITER: 5,     // poids : contemplation, fief, social, affrontement (w ≥ 0,5 = banque tactique)
   CLIMATE: 6,     // direction de Coriolis, force, densité moyenne, plafond OLED
@@ -83,7 +83,13 @@ export const PACK = Object.freeze({
 export const COSMIC_PACK_UBO_GLSL = 'layout(std140) uniform CosmicPack { highp vec4 uCosmicPack[24]; };';
 export const COSMIC_PACK_ARRAY_GLSL = 'uniform highp vec4 uCosmicPack[24];';
 export const isTacticalBank = pack => pack[PACK.ARBITER * 4 + 3] >= .5;
-// Audio : on recopie le paquet audio existant de la V10 (uAudA = basses, médiums, aigus, niveau ; uAudB = kick, phases, plafond).
+// LOT 7 : les 4 signaux musicaux de CosmicPack[3], lus par ces noms dans les shaders du pack (à placer après le bloc uniforme).
+// Préfixe cp : uAudA / uAudB gardent leur sens V10 (paquet de l'image) dans le moteur et le sol.
+export const COSMIC_AUDIO_GLSL = `#define cpAudB uCosmicPack[3].x
+#define cpAudM uCosmicPack[3].y
+#define cpAudA uCosmicPack[3].z
+#define cpAudDrop uCosmicPack[3].w`;
+// Audio (repli sans les 4 signaux du LOT 7) : copie du paquet V10 (uAudA = basses, médiums, aigus, niveau ; uAudB = kick, phases, plafond).
 export function writePackAudio(pack, audA, audB) {
   const o = PACK.AUDIO * 4;
   pack[o] = audA ? audA[0] : 0; pack[o + 1] = audA ? audA[1] : 0; pack[o + 2] = audA ? audA[2] : 0; pack[o + 3] = audB ? audB[0] : 0;

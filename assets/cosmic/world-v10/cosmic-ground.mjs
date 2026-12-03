@@ -6,7 +6,7 @@
 // Positions dans le « repère du site » (axes de la planète, origine au site, unité u) : précision float32 intacte au ras du sol.
 import {isWebGL2, shaderSource} from './gl-compat.mjs';
 import {compileGuarded} from './cosmic-guard.mjs';
-import {COSMIC_PACK_UBO_GLSL, mulberry32} from './cosmic-contracts.mjs';
+import {COSMIC_PACK_UBO_GLSL, COSMIC_AUDIO_GLSL, mulberry32} from './cosmic-contracts.mjs';
 import {UNIT} from './cosmic-dive.mjs';
 export const PATCH_RADIUS = .45;       // rad
 const RINGS = 56, SEGMENTS = 64, GROWTH = 1.09;
@@ -75,6 +75,8 @@ const GROUND_FS_MAIN = `
 varying vec3 vPos;
 varying vec3 vDir;
 varying vec2 vLocal;
+${COSMIC_PACK_UBO_GLSL}
+${COSMIC_AUDIO_GLSL}
 uniform samplerCube uTerrain;
 uniform samplerCube uClimate;
 uniform sampler2D uDetail;
@@ -166,7 +168,7 @@ void main(){
   g+=vec2(.8,.6)*cos(dot(q,vec2(.8,.6))*1.7+t*2.1)*.07;
   g+=vec2(-.5,.86)*cos(dot(q,vec2(-.5,.86))*2.9-t*2.7)*.045;
   g+=vec2(.97,-.24)*cos(dot(q,vec2(.97,-.24))*5.3+t*3.4)*.028;
-  normal=normalize(normal-(uEast*g.x+uNorth*g.y)*(1.+.35*bass)*openWater*close);
+  normal=normalize(normal-(uEast*g.x+uNorth*g.y)*(1.+.35*bass+.6*cpAudB)*openWater*close);   // LOT 7 : marées aux basses
   m.roughness=mix(m.roughness,.12+.07*clamp(level,0.,1.),openWater);
  }
  float visibility=1.;
@@ -201,9 +203,9 @@ void main(){
   float cloud=smoothstep(.48,.82,textureCube(uClimate,q).b)*(1.-smoothstep(.05,.4,close));
   color=mix(color,vec3(.85)*(.08+.92*max(dot(n,l),0.)),cloud*(.55+.06*mid));
  }
- color+=worldAtmosphere(n,v,l,uAtmosphereTint,uAtmosphereDensity)*(1.+.08*mid)*vec3(1.+.05*mid,1.,1.-.04*mid)*(1.-close);
+ color+=worldAtmosphere(n,v,l,uAtmosphereTint,uAtmosphereDensity)*(1.+.08*mid+min(.12*cpAudDrop,clamp(uCosmicPack[6].w,0.,.25)))*vec3(1.+.05*mid,1.,1.-.04*mid)*(1.-close);   // drop : plafonné
  float dist=length(uEyeU-vPos);
- color=mix(color,uFog.rgb,(1.-exp(-dist*uFog.w))*close);
+ color=mix(color,uFog.rgb,(1.-exp(-dist*uFog.w*(1.+.35*cpAudM)))*close);   // brume qui respire aux médiums
  color=color/(1.+color);
  float r=length(vLocal)*uUnit;
  gl_FragColor=vec4(pow(max(color,vec3(0.)),vec3(1./2.2)),uView.z*(1.-smoothstep(.75*uView.w,uView.w,r)));
@@ -215,6 +217,7 @@ void main(){ vec2 p = vec2(float((gl_VertexID & 1) << 2) - 1., float((gl_VertexI
 const SKY_FS = `#version 300 es
 precision highp float;
 ${COSMIC_PACK_UBO_GLSL}
+${COSMIC_AUDIO_GLSL}
 in vec2 vNdc;
 uniform vec3 uRayR, uRayU, uRayF, uUp, uLight, uZenith, uHorizon, uSunCol;
 uniform vec2 uAlpha;    // opacité du ciel de jour, opacité la nuit (les étoiles de l'appli restent visibles derrière)
@@ -228,10 +231,22 @@ void main(){
   float sunUp = smoothstep(-.06, .02, dot(uUp, normalize(uLight)));
   c += uSunCol * (pow(max(s, 0.), 6.) * .25 + pow(max(s, 0.), 90.) * .9) * sunUp;
   c += uSunCol * smoothstep(.99985, .99993, s) * 24. * sunUp;
-  // Lumière : le ciel ne réagit qu'à peine (≤ 4 %), plafonné comme le reste.
-  c *= 1. + min(.04 * uCosmicPack[3].x, .04);
+  // Lumière : le ciel ne réagit qu'à peine aux basses (≤ 4 %) ; LOT 7 : un drop le relève brièvement (≤ 6 %, plafond OLED).
+  float capO = clamp(uCosmicPack[6].w, 0., 1.), tA = uCosmicPack[4].w, lat = uCosmicPack[1].y;
+  c *= 1. + min(.04 * cpAudB, .04) + min(.06 * cpAudDrop, .06 * capO);
+  // LOT 7 · aurore : la nuit, au-delà de 43° de latitude, rideaux discrets côté pôle qui ondulent avec les aigus ; teintes sourdes.
+  float polar = smoothstep(.75, 1.1, abs(lat)) * uNight;
+  vec3 pole = vec3(0., lat > 0. ? 1. : -1., 0.), pn = pole - uUp * dot(pole, uUp);
+  if (polar > .01 && h > 0. && dot(pn, pn) > 1e-6){
+    pn = normalize(pn); vec3 pe = cross(uUp, pn), dh = d - uUp * h + vec3(1e-5);
+    float az = atan(dot(dh, pe), dot(dh, pn)), side = smoothstep(-.2, .6, dot(normalize(dh), pn));
+    float band = smoothstep(.06, .2, h) * (1. - smoothstep(.32, .62, h));
+    float curtain = pow(.5 + .5 * sin(az * 7. + tA * .21 + 2.2 * sin(az * 3. - tA * .13) + 1.5 * cpAudA), 3.);
+    float k = polar * side * band * curtain * (.08 + .22 * cpAudA + .2 * cpAudDrop);
+    c += mix(vec3(.08, .42, .3), vec3(.3, .22, .55), smoothstep(.15, .5, h)) * min(k, .3 * capO + .05);
+  }
   float a = mix(uAlpha.x, uAlpha.y, uNight);
-  a = max(a, mix(a, 1., smoothstep(.25, 0., h)));   // brume claire près de l'horizon
+  a = max(a, mix(a, 1., smoothstep(.25 + .06 * cpAudM, 0., h)));   // brume claire près de l'horizon (médiums)
   c = c / (1. + c);
   outColor = vec4(pow(max(c, vec3(0.)), vec3(1. / 2.2)), max(a, .03));
 }`;
@@ -249,6 +264,7 @@ export async function createGroundRenderer(gl, packGpu) {
   const fs = shaderSource('precision highp float;\nprecision highp int;\n' + materials + '\n' + relief + '\n' + GROUND_FS_MAIN, 'fragment', true);
   const ground = compileGuarded(gl, GROUND_VS, fs, 'cosmic-sol');
   if (ground.error) return {error: ground.error};
+  packGpu.attach(ground.program, 'cosmic-sol');   // LOT 7 : marées, brume et atmosphère lisent les 4 signaux du CosmicPack
   const sky = compileGuarded(gl, SKY_VS, SKY_FS, 'cosmic-ciel');
   if (sky.error){ gl.deleteProgram(ground.program); return {error: sky.error}; }
   packGpu.attach(sky.program, 'cosmic-ciel');

@@ -7622,7 +7622,9 @@ body:has(#sheet:not(.off)) #pd-audio-test{opacity:0;pointer-events:none}
     if (x.dataset.a === 'copy'){ const txt = JSON.stringify(report(), null, 1); try { await navigator.clipboard.writeText(txt); toast('Rapport copié : colle-le dans ta conversation'); }
       catch(err){ const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Rapport copié'); } catch(_){ toast('Copie impossible'); } ta.remove(); } }
     draw(); };
-  window.PDAudio = {report, preview: k => PDA.preview(k), get state(){ return actx ? actx.state : 'absent'; }};
+  window.PDAudio = {report, preview: k => PDA.preview(k), get state(){ return actx ? actx.state : 'absent'; },
+    // Pack cosmique · LOT 7 (?cosmic=1) : lecture seule pour l'ambiance du diorama (même contexte, même limiteur, mêmes réglages) et le spectre rejoué du morceau.
+    get ctx(){ return actx; }, get master(){ return PDA.S.ok ? PDA.master : null; }, get ui(){ return SND.bus; }, get snd(){ return SND; }, get spec(){ return SPEC.live ? fbuf : null; }, get music(){ return PDA.S.music; }};
 })();
 /* ================= V6.9 · partage automatique fiable, liens directs, mot de passe oublié, mesure de fluidité ================= */
 var PDRT = {ok: false, full: 0};   // the realtime channel replaces the full map download while it is connected

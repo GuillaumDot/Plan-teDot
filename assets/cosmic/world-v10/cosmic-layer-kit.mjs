@@ -107,16 +107,18 @@ export function createStateGuard() {
     samplers(gl) { for (let i = 0; i < UNITS; i++) gl.bindSampler(i, null); }
   };
 }
-// CosmicPack de l'image (un seul envoi, bloc uniforme du LOT 1) : caméra, foyer, audio recopié, qualité, arbitre, climat, corps,
+// CosmicPack de l'image (un seul envoi, bloc uniforme du LOT 1) : caméra, foyer, audio, qualité, arbitre, climat, corps,
 // cône sans nuages, ambiance. La banque tactique (16..23) et l'arbitre du Blitz sont ajoutés ensuite par cosmic-blitz.mjs.
+// LOT 7 : sig = les 4 signaux musicaux (B, M, A, drop) de music-reactivity-4sig.mjs ; sans eux, copie du paquet V10 comme avant.
 export function createPackFiller() {
   let lastAu = null, auB = null;
-  return function fillPack(p, frame, st, G, U, gas, patchRadius) {
+  return function fillPack(p, frame, st, G, U, gas, patchRadius, sig) {
     const au = frame.fp?.aud?.u, s = G.site;
     p.fill(0);
     p[PACK.CAMERA * 4] = 1 - st.dive; p[PACK.CAMERA * 4 + 1] = st.p3; p[PACK.CAMERA * 4 + 2] = st.p4;
     p[PACK.FOCUS * 4] = Math.atan2(s[2], s[0]); p[PACK.FOCUS * 4 + 1] = Math.asin(Math.max(-1, Math.min(1, s[1]))); p[PACK.FOCUS * 4 + 2] = patchRadius; p[PACK.FOCUS * 4 + 3] = G.view[2];
-    if (au){ if (au !== lastAu){ lastAu = au; auB = au.subarray(4); } writePackAudio(p, au, auB); }
+    if (sig){ const o = PACK.AUDIO * 4; p[o] = sig[0]; p[o + 1] = sig[1]; p[o + 2] = sig[2]; p[o + 3] = sig[3]; }
+    else if (au){ if (au !== lastAu){ lastAu = au; auB = au.subarray(4); } writePackAudio(p, au, auB); }
     p[PACK.QUALITY * 4] = frame.tier; p[PACK.QUALITY * 4 + 1] = 1; p[PACK.QUALITY * 4 + 3] = (frame.time || 0) % 3600;
     p[PACK.ARBITER * 4] = 1;
     p[PACK.CLIMATE * 4] = s[1] >= 0 ? 1 : -1; p[PACK.CLIMATE * 4 + 3] = au ? au[7] : 0;
