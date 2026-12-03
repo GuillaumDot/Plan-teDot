@@ -351,12 +351,16 @@ test('règles des fichiers : ≤ 350 lignes, aucune dépendance, aucune boucle n
     assert.doesNotMatch(src, /requestAnimationFrame|setInterval|backdrop-filter|createMediaElementSource|\.suspend\(|\.close\(\)|new (?:webkit)?AudioContext/, f);
   }
   for (const f of files.slice(0, 3)) assert.doesNotMatch(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /setTimeout|Math\.random/, f);
-  // index.html : seul window.PDAudio s'enrichit d'accesseurs en lecture seule (inertes tant que le pack ne les lit pas).
-  const diff = execFileSync('git', ['diff', '-U0', 'HEAD', '--', 'index.html'], {encoding: 'utf8'}).split('\n').filter(l => /^[+-](?![+-])/.test(l));
-  assert.ok(diff.every(l => /window\.PDAudio|Pack cosmique · LOT 7|^\+ {4}get ctx\(\)\{ return actx; \}/.test(l)), 'index.html : ' + diff.join(' | '));
+  // index.html : window.PDAudio ne gagne que des accesseurs en lecture seule (inertes tant que le pack ne les lit pas) ; la musique (au)
+  // ne passe jamais par Web Audio (seule la radio a une source d'élément média) ; l'appli garde son unique suspension du contexte.
+  // Ce que le LOT 7 a changé dans index.html : git diff 789c8f2 3f5c7ac -- index.html (les seules lignes de window.PDAudio).
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const g of ['get ctx(){ return actx; }', 'get master(){ return PDA.S.ok ? PDA.master : null; }', 'get ui(){ return SND.bus; }', 'get spec(){ return SPEC.live ? fbuf : null; }', 'get music(){ return PDA.S.music; }'])
-    assert.ok(html.includes(g), 'window.PDAudio : ' + g);
+  const a = html.indexOf('window.PDAudio = {'), b = html.indexOf('};', a), pd = html.slice(a, b);
+  assert.ok(a > 0 && b > a && !/\bset\s+\w+\s*\(/.test(pd), 'window.PDAudio : accesseurs en lecture seule');
+  for (const g of ['get ctx(){ return actx; }', 'get master(){ return PDA.S.ok ? PDA.master : null; }', 'get ui(){ return SND.bus; }', 'get snd(){ return SND; }', 'get spec(){ return SPEC.live ? fbuf : null; }', 'get music(){ return PDA.S.music; }'])
+    assert.ok(pd.includes(g), 'window.PDAudio : ' + g);
+  assert.deepEqual(html.match(/createMediaElementSource\([^)]*\)/g), ['createMediaElementSource(ra)'], 'la musique (au) ne passe jamais par Web Audio');
+  assert.equal((html.match(/\.suspend\(/g) || []).length, 1, 'une seule suspension du contexte : celle de l\'appli, musique en pause');
   for (const s of [VS, FS]) for (const n of ['cpAudB', 'cpAudM']) assert.ok(s.includes(n), n);
   for (const n of ['cpAudA', 'cpAudDrop']) assert.ok(FS.includes(n) || VS.includes(n), n);
   assert.doesNotMatch((VS + FS).split(COSMIC_AUDIO_GLSL).join(''), /uCosmicPack\[3\]/, 'les shaders d\'objets lisent les 4 signaux par leurs noms');
