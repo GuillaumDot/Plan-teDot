@@ -42,7 +42,7 @@ export function createDemographics(views) {
   function setSite(S, Ea, N) { for (let k = 0; k < 3; k++){ F[k] = S[k]; F[3 + k] = Ea[k]; F[6 + k] = N[k]; } }
   function toLatLon(x, z, o) {
     const dx = F[0] + (F[3] * x + F[6] * z) * UNIT_U, dy = F[1] + (F[4] * x + F[7] * z) * UNIT_U, dz = F[2] + (F[5] * x + F[8] * z) * UNIT_U;
-    P[o] = Math.asin(Math.max(-1, Math.min(1, dy / (Math.hypot(dx, dy, dz) || 1)))); P[o + 1] = Math.atan2(dz, dx); }
+    P[o] = Math.asin(Math.max(-1, Math.min(1, dy / (Math.sqrt(dx * dx + dy * dy + dz * dz) || 1)))); P[o + 1] = Math.atan2(dz, dx); }
   function toLocal(o, k) {
     const c = Math.cos(P[o]), dx = c * Math.cos(P[o + 1]), dy = Math.sin(P[o]), dz = c * Math.sin(P[o + 1]);
     const ds = (dx * F[0] + dy * F[1] + dz * F[2]) * UNIT_U || UNIT_U;
@@ -143,7 +143,7 @@ export function createDemographics(views) {
     toLatLon(tg[0], tg[2], p + 4); P[p + 2] = tg[1];
     P[p + 6] = (M[m + CM.BODY] === 2 ? .95 : .8) * (.9 + .2 * M[m + CM.SEED] / 255) * (M[m + CM.BAND] === 3 ? .75 : 1);
     if (teleport){ P[p] = P[p + 4]; P[p + 1] = P[p + 5]; arrive(i); }
-    else { toLocal(p, 0); setDwell(m, 60 * (15 + 2 * Math.hypot(tg[0] - loc[0], tg[2] - loc[1]) / P[p + 6])); M[m + CM.POSE] = POSE.WALK; }   // garde-fou : 2 × le trajet direct + 15 s
+    else { toLocal(p, 0); setDwell(m, 60 * (15 + 2 * Math.sqrt((tg[0] - loc[0]) ** 2 + (tg[2] - loc[1]) ** 2) / P[p + 6])); M[m + CM.POSE] = POSE.WALK; }   // garde-fou : 2 × le trajet direct + 15 s
     if (M[m + CM.CIRCLE] !== CIRCLE.STATISTIC) touched = 1;
   }
   function stroll(i) {   // flâner : un point au hasard autour d'un lieu public (atelier, place, feu, abri), hors des bâtiments, sans réserver
@@ -176,12 +176,12 @@ export function createDemographics(views) {
   // Marche vers la cible : pas libre ou contournement des obstacles (steer-obb.mjs ; aucun sur la coursive ni sur le pont), cap lissé, pas.
   function walk(i, dt) {
     const p = i * 8, m = i * 32; toLocal(p, 0); toLocal(p + 4, 2);
-    const x = loc[0], z = loc[1], d = Math.hypot(loc[2] - x, loc[3] - z), step = P[p + 6] * dt;
+    const x = loc[0], z = loc[1], d = Math.sqrt((loc[2] - x) * (loc[2] - x) + (loc[3] - z) * (loc[3] - z)), step = P[p + 6] * dt;
     if (d <= step + .01){ arrive(i); return; }
     const w = steer(ob, M[m + CM.FLAGS] & (FLAG.RING | FLAG.DECK) ? 0 : nOb, x, z, loc[2], loc[3], step,
       M[m + CM.WALL] | M[m + CM.WALL + 1] << 8 | M[m + CM.WALL + 2] << 16 | M[m + CM.WALL + 3] << 24, tg, Math.max(1, Math.round(dt * 60)));
     for (let b = 0; b < 4; b++) M[m + CM.WALL + b] = w >>> 8 * b & 255;
-    const mx = tg[0] - x, mz = tg[1] - z, ml = Math.hypot(mx, mz); toLatLon(tg[0], tg[1], p);
+    const mx = tg[0] - x, mz = tg[1] - z, ml = Math.sqrt(mx * mx + mz * mz); toLatLon(tg[0], tg[1], p);
     if (ml > 1e-5){ let a = Math.atan2(mx, mz) - P[p + 3]; a -= TAU * Math.round(a / TAU); P[p + 3] += a * Math.min(1, dt * 9); } P[p + 3] -= TAU * Math.floor(P[p + 3] / TAU);
     P[p + 7] = (P[p + 7] + ml / (M[m + CM.BODY] === 2 ? .55 : .8)) % 1;
   }

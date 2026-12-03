@@ -7,16 +7,17 @@
 // habitant. Pur calcul, sans import ni allocation.
 export const OB_F = 6, MARGIN = .2;
 const clamp = (v, h) => v < -h ? -h : v > h ? h : v;
-let nx = 0, nz = 0;   // normale sortante au point le plus proche (repère du site), posée par dist()
+const NP = new Float64Array(4);   // normale sortante au point le plus proche (repère du site), posée par dist() : NP[0], NP[1] ;
+// arrivée de crawl() : NP[2], NP[3] (un nombre rangé dans une variable de module serait mis en boîte par V8 à chaque écriture)
 // Distance signée de (x, z) au rectangle d'indice o (négative dedans).
 function dist(ob, o, x, z) {
   const c = ob[o + 4], s = ob[o + 5], hx = ob[o + 2], hz = ob[o + 3], ex = x - ob[o], ez = z - ob[o + 1];
-  const lx = c * ex - s * ez, lz = s * ex + c * ez, qx = lx - clamp(lx, hx), qz = lz - clamp(lz, hz), q = Math.hypot(qx, qz);
+  const lx = c * ex - s * ez, lz = s * ex + c * ez, qx = lx - clamp(lx, hx), qz = lz - clamp(lz, hz), q = Math.sqrt(qx * qx + qz * qz);
   let ux = 0, uz = 0, d;
   if (q > 1e-9){ ux = qx / q; uz = qz / q; d = q; }
   else if (hx - Math.abs(lx) < hz - Math.abs(lz)){ ux = lx < 0 ? -1 : 1; d = Math.abs(lx) - hx; }
   else { uz = lz < 0 ? -1 : 1; d = Math.abs(lz) - hz; }
-  nx = c * ux + s * uz; nz = c * uz - s * ux;
+  NP[0] = c * ux + s * uz; NP[1] = c * uz - s * ux;
   return d;
 }
 // Obstacle le plus enfoncé dans sa marge en (x, z), au-delà de la tolérance tol : indice × OB_F, ou -1 si le point est libre.
@@ -51,32 +52,32 @@ export function clearOf(ob, n, x, z, pad) {
   }
   return true;
 }
-let px = 0, pz = 0, pw = -1;   // arrivée de crawl() : position, obstacle longé
+let pw = -1;   // obstacle longé à l'arrivée de crawl()
 // Pas de longueur step le long du bord de l'obstacle w (indice × OB_F) depuis (x, z), sens +1 trigonométrique ou -1 ; dans un
 // angle rentrant, on passe à l'obstacle voisin, même sens ; au coin, projections alternées. Faux si le marcheur reste bloqué.
 function crawl(ob, n, x, z, w, sense, step) {
   let k = 0;
   for (let it = 0, prev = -1; it < 3; it++){
-    dist(ob, w, x, z); const wx = nx, wz = nz;
-    px = x - sense * wz * step; pz = z + sense * wx * step;   // tangente (−nz, nx)
-    const dd = dist(ob, w, px, pz); px += nx * (MARGIN - dd); pz += nz * (MARGIN - dd);   // ramené sur le bord arrondi (coins compris)
-    k = deepest(ob, n, px, pz, 1e-6);
+    dist(ob, w, x, z); const wx = NP[0], wz = NP[1];
+    NP[2] = x - sense * wz * step; NP[3] = z + sense * wx * step;   // tangente (−nz, nx)
+    const dd = dist(ob, w, NP[2], NP[3]); NP[2] += NP[0] * (MARGIN - dd); NP[3] += NP[1] * (MARGIN - dd);   // ramené sur le bord arrondi (coins compris)
+    k = deepest(ob, n, NP[2], NP[3], 1e-6);
     if (k < 0 || k === w){ k = -1; break; }
     if (k === prev) break;   // retour vers l'obstacle d'avant : on est au coin
     prev = w; w = k;
   }
-  for (let it = 0; k >= 0 && it < 4; it++){ const dd = dist(ob, k, px, pz); px += nx * (MARGIN - dd); pz += nz * (MARGIN - dd); k = deepest(ob, n, px, pz, .02); }
+  for (let it = 0; k >= 0 && it < 4; it++){ const dd = dist(ob, k, NP[2], NP[3]); NP[2] += NP[0] * (MARGIN - dd); NP[3] += NP[1] * (MARGIN - dd); k = deepest(ob, n, NP[2], NP[3], .02); }
   pw = w;
   return k < 0;
 }
 // Détour estimé en longeant le bord dans un sens : pas de 0,35 u jusqu'au point d'où l'on repart droit vers le but, plus la ligne
 // droite restante ; bloqué ou introuvable en 11 u : pénalisé.
 function cost(ob, n, x, z, gx, gz, w, sense) {
-  let hd = Math.hypot(gx - x, gz - z);
+  let hd = Math.sqrt((gx - x) * (gx - x) + (gz - z) * (gz - z));
   for (let s = 1; s <= 32; s++){
     if (!crawl(ob, n, x, z, w, sense, .35)) return 100 + s;
-    x = px; z = pz; w = pw;
-    const dg = Math.hypot(gx - x, gz - z), e = Math.min(.35, dg) / (dg || 1);
+    x = NP[2]; z = NP[3]; w = pw;
+    const dg = Math.sqrt((gx - x) * (gx - x) + (gz - z) * (gz - z)), e = Math.min(.35, dg) / (dg || 1);
     if (dg < hd){ if (deepest(ob, n, x + (gx - x) * e, z + (gz - z) * e, 1e-6) < 0) return s * .35 + dg; hd = dg; }
   }
   return 32 + hd;
@@ -85,7 +86,7 @@ function cost(ob, n, x, z, gx, gz, w, sense) {
 // sens (bits 0-1 : 1 trigonométrique, 2 horaire), images sans contact (3-7), obstacle longé + 1 (8-15), distance au but la plus
 // courte depuis le début du contournement en 1/512 u (16-31 ; 0 = pas de contournement). Renvoie le nouvel état (non signé).
 export function steer(ob, n, x, z, gx, gz, step, state, out, frames = 1) {
-  const dg = Math.hypot(gx - x, gz - z), d = dg || 1;
+  const dg = Math.sqrt((gx - x) * (gx - x) + (gz - z) * (gz - z)), d = dg || 1;
   let sense = state & 3 ? 3 - 2 * (state & 3) : 0, quiet = state >> 3 & 31, w = ((state >> 8 & 255) - 1) * OB_F, hd = (state >>> 16) / 512;
   if (w >= n * OB_F){ w = -OB_F; sense = 0; hd = 0; }
   let cx = x + (gx - x) / d * step, cz = z + (gz - z) / d * step;
@@ -97,7 +98,7 @@ export function steer(ob, n, x, z, gx, gz, step, state, out, frames = 1) {
       w = k; hd = dg;
     }
     quiet = 0; hd = Math.min(hd, dg);
-    if (crawl(ob, n, x, z, w, sense, step * .8)){ cx = px; cz = pz; } else { cx = x; cz = z; }   // bloqué : on attend sur place
+    if (crawl(ob, n, x, z, w, sense, step * .8)){ cx = NP[2]; cz = NP[3]; } else { cx = x; cz = z; }   // bloqué : on attend sur place
     w = pw;
   }
   out[0] = cx; out[1] = cz;

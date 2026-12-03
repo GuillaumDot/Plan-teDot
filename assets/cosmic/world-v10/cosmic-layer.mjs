@@ -208,7 +208,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     G.time = frame.time || 0; G.shadowQuality = frame.tier >= 2 ? 1 : .35; G.micro = frame.tier === 0 ? .25 : frame.tier === 1 ? .65 : 1;
     const au = frame.fp?.aud?.u;
     for (let k = 0; k < 4; k++){ G.audA[k] = au ? au[k] : 0; G.audB[k] = au ? au[4 + k] : 0; }
-    const lx = U.light[0] * U.east[0] + U.light[1] * U.east[1] + U.light[2] * U.east[2], lz = U.light[0] * U.north[0] + U.light[1] * U.north[1] + U.light[2] * U.north[2], lh = Math.hypot(lx, lz);
+    const lx = U.light[0] * U.east[0] + U.light[1] * U.east[1] + U.light[2] * U.east[2], lz = U.light[0] * U.north[0] + U.light[1] * U.north[1] + U.light[2] * U.north[2], lh = Math.sqrt(lx * lx + lz * lz);
     G.shadow[0] = lh > 1e-4 ? -lx / lh : 0; G.shadow[1] = lh > 1e-4 ? -lz / lh : 1; G.shadow[2] = Math.min(4, lh / Math.max(elev, .06));
     const cap = au ? Math.min(.2, au[7]) : 0, pulse = 1 + Math.min(.12 * (au ? au[0] : 0) + .08 * (au ? au[4] : 0), cap);
     if (placed && lampOn && !gasMode){
@@ -218,7 +218,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     U.fog[3] = close * FOG_DENSITY * Math.min(1, FOG_LAYER / Math.max(1, out.altitude));
     const grow = smooth(.12, .3, st.dive);
     U.beat[0] = tempo.phase; U.beat[1] = tempo.amp * grow; U.beat[2] = tempo.turret; U.beat[3] = grow;
-    const C = out.eye, cl = Math.hypot(C[0], C[1], C[2]);
+    const C = out.eye, cl = Math.sqrt(C[0] * C[0] + C[1] * C[1] + C[2] * C[2]);
     const reach = Math.acos(Math.min(1, 1 / cl)) + Math.acos(Math.max(-1, Math.min(1, (C[0] * s[0] + C[1] * s[1] + C[2] * s[2]) / cl)));
     // Gazeuse : aucun sol ; la planète (fond nuageux) est toujours dessinée derrière la flotte.
     const skipBase = !gasMode && patchA >= .999 && reach < .7 * PATCH_RADIUS, groundFirst = !gasMode && patchA >= .999;
@@ -312,7 +312,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
         else if (code & 4) objects?.setInstances(views.instPos, views.instMeta, life.count, ranges);
         else if (code & 1) objects?.updatePositions(views.instPos, views.instMeta, life.first);
       }
-      const e = out.eye, l = Math.hypot(e[0], e[1], e[2]), k = Math.min(1, 3 / l);
+      const e = out.eye, l = Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), k = Math.min(1, 3 / l);
       eyeShade[0] = e[0] * k; eyeShade[1] = e[1] * k; eyeShade[2] = e[2] * k;
       frame.eye = eyeShade;
       frame.cosmic = st;

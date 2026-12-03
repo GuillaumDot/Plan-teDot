@@ -34,7 +34,7 @@ export function palierOf(prev, lod, dive) {
   return p;
 }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-function setNorm(o, x, y, z) { const l = Math.hypot(x, y, z) || 1; o[0] = x / l; o[1] = y / l; o[2] = z / l; return o; }
+function setNorm(o, x, y, z) { const l = Math.sqrt(x * x + y * y + z * z) || 1; o[0] = x / l; o[1] = y / l; o[2] = z / l; return o; }
 function cross(o, a, b) { const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0]; o[0] = x; o[1] = y; o[2] = z; return o; }
 // Point de la sphère sous le centre de la fenêtre visible (repère objet), à partir des axes de la vue historique.
 export function pointUnderWindow(R0, U0, F0, cx, cy, out) {
@@ -111,7 +111,7 @@ export function createDiveCamera() {
     const u = dot(Uc, F); setNorm(Uc, Uc[0] - F[0] * u, Uc[1] - F[1] * u, Uc[2] - F[2] * u);
     cross(Rc, Uc, F); setNorm(Rc, Rc[0] * hand, Rc[1] * hand, Rc[2] * hand);
     for (let k = 0; k < 3; k++) C[k] = T[k] * (1 + hT) + F[k] * D;
-    const cl = Math.hypot(C[0], C[1], C[2]), alt = cl - 1, horizon = Math.sqrt(Math.max(cl * cl - 1, 0));
+    const cl = Math.sqrt(C[0] * C[0] + C[1] * C[1] + C[2] * C[2]), alt = cl - 1, horizon = Math.sqrt(Math.max(cl * cl - 1, 0));
     const far = Math.min(horizon * 1.02 + 6 * UNIT, cl + 1), near = Math.max(1e-6, Math.min(alt * .25, D * .1));
     const A = -(far + near) / (far - near), B = -2 * far * near / (far - near);
     // Point principal : là où la vue historique montre P (le centre de la fenêtre, sauf si celui-ci tombe hors du disque),

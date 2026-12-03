@@ -42,7 +42,7 @@ export function createTempo() {
 }
 // Ciel, soleil, brume pour l'heure du site (le soleil suit la rotation de la planète) : écrit U (objets), G (sol) et S (ciel).
 export function siteLighting(frame, family, siteUp, U, G, S) {
-  const L = frame.light, ll = Math.hypot(L[0], L[1], L[2]) || 1;
+  const L = frame.light, ll = Math.sqrt(L[0] * L[0] + L[1] * L[1] + L[2] * L[2]) || 1;
   U.light[0] = L[0] / ll; U.light[1] = L[1] / ll; U.light[2] = L[2] / ll;
   const elev = U.light[0] * siteUp[0] + U.light[1] * siteUp[1] + U.light[2] * siteUp[2];
   const day = smooth(-.08, .12, elev), night = 1 - smooth(-.15, .05, elev), dusk = Math.exp(-(((elev - .02) / .12) ** 2));

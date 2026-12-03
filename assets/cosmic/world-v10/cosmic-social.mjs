@@ -20,7 +20,7 @@ import {writeWaves, SHOCK, EVENT_MODELS} from '../../../src/vbo/orbital-events-v
 export const BELT_SHARE = 7;   // sur 10
 const DEF_LIGHT = [-.45, .35, .82], DEF_EYE = [0, 0, 3];
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function unit3(out, a) { const l = Math.hypot(a[0], a[1], a[2]); if (l > 0){ out[0] = a[0] / l; out[1] = a[1] / l; out[2] = a[2] / l; } else { out[0] = out[1] = 0; out[2] = 1; } return out; }
+function unit3(out, a) { const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); if (l > 0){ out[0] = a[0] / l; out[1] = a[1] / l; out[2] = a[2] / l; } else { out[0] = out[1] = 0; out[2] = 1; } return out; }
 // Faces avant : une matrice finale non miroir a un déterminant négatif (projection GL) → sens direct (maquettes CCW vues de dehors).
 export function frontIsCCW(m) {
   const a0 = m[0] * m[5] - m[1] * m[4], a1 = m[0] * m[6] - m[2] * m[4], a2 = m[0] * m[7] - m[3] * m[4], a3 = m[1] * m[6] - m[2] * m[5], a4 = m[1] * m[7] - m[3] * m[5], a5 = m[2] * m[7] - m[3] * m[6];
@@ -31,7 +31,7 @@ export function createSocialLink({views, life, audio = null, blitz = null, host 
   const travelers = createTravelers(views), sync = createTraceSync({host, storage, clock}), stars = createConstellation(views, {storage, clock});
   const list = [], ranges = [], others = [], state = {}, wavesOut = new Float32Array(SHOCK.MAX * 4), models = new Int16Array(EVENT_MODELS.length).fill(-1);
   const cam = {active: false, p3: 0, battle: false, eyeX: 0, eyeZ: -8, beat: 0, turret: 0, climate: 0, dive: 0, ortho: true,
-    F0: new Float64Array(3), eye: new Float64Array(3), light: new Float64Array(3), belt: 0};
+    F0: new Float64Array(3), eye: new Float64Array(3), light: new Float64Array(3), belt: 0, view: null};
   // Uniformes de la ceinture (repère de la planète en u : axes identité ; espace : ciel noir, ni lanterne, ni brume, ni rebond du sol).
   const UO = {mvp: new Float32Array(16), east: Float32Array.of(1, 0, 0), up: Float32Array.of(0, 1, 0), north: Float32Array.of(0, 0, 1), eye: new Float32Array(3),
     light: new Float32Array(3), sun: new Float32Array(3), sky: Float32Array.of(.018, .022, .032), bounce: new Float32Array(3), night: 0, lamp: new Float32Array(4),
@@ -122,10 +122,10 @@ export function createSocialLink({views, life, audio = null, blitz = null, host 
       const si = Number.isFinite(fr.sunIntensity) ? Math.max(0, Math.min(3, fr.sunIntensity)) : 1, sc = fr.sunColor && fr.sunColor.length === 3 ? fr.sunColor : null;
       for (let k = 0; k < 3; k++){ UO.light[k] = cam.light[k]; UO.sun[k] = (sc ? Math.max(0, Math.min(2, sc[k])) : 1) * si; }
       if (out){
-        cam.active = !!site; cam.p3 = out.p3; cam.dive = out.dive; cam.ortho = false; for (let k = 0; k < 3; k++) cam.eye[k] = out.eye[k];
+        cam.active = !!site; cam.p3 = out.p3; cam.dive = out.dive; cam.ortho = false; cam.view = out.rayF ? out : null; for (let k = 0; k < 3; k++) cam.eye[k] = out.eye[k];
         cam.belt = beltOn && !failed ? 1 - smooth(BELT_FADE[0], BELT_FADE[1], out.dive) : 0;
       } else {
-        cam.active = false; cam.p3 = 0; cam.dive = 0; cam.ortho = true; unit3(cam.F0, fr.eye || DEF_EYE);
+        cam.active = false; cam.p3 = 0; cam.dive = 0; cam.ortho = true; cam.view = null; unit3(cam.F0, fr.eye || DEF_EYE);
         for (let k = 0; k < 3; k++) cam.eye[k] = cam.F0[k] * 3;
         cam.belt = beltOn && !failed && fr.tier >= 1 ? 1 : 0;
       }
@@ -177,7 +177,9 @@ export function createSocialLink({views, life, audio = null, blitz = null, host 
     get stats() {   // diagnostic (hors boucle)
       return {pads: travelers.pads, flying: travelers.flying, visitors: travelers.visitors, landings: travelers.landings, impacts: travelers.impacts, falling: travelers.falling,
         belt: {on: beltOn, rocks: travelers.belt, shown: travelers.beltShown, draws: orbitDraws, fade: Math.round(cam.belt * 100) / 100}, events: shown,
-        traces: list.length, sync: sync.stats, constellation: stars.stats, hud: hud ? {shown: hud.shown, open: hud.open, card: hud.card} : null, failed};
+        traces: list.length, sync: sync.stats, constellation: stars.stats, hud: hud ? {shown: hud.shown, open: hud.open, card: hud.card} : null, failed,
+        eye: [Math.round(cam.eyeX * 10) / 10, Math.round(cam.eyeZ * 10) / 10], flightU: Math.round(travelers.flightU * 100) / 100, fallU: Math.round(travelers.fallU * 100) / 100,
+        seen: Array.from(travelers.seen, v => Math.round(v * 100) / 100)};
     }
   };
 }

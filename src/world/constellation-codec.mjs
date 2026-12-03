@@ -31,7 +31,7 @@ export function applyOfflineStep(C, i, dtSec) {
   const g = clampN(C[o + CR.GROWTH], 0, 1, OFFLINE.FIRST_GROWTH), g2 = 1 - (1 - g) * Math.exp(-dt / OFFLINE.GROWTH_TAU);
   const stage = Math.max(0, Math.min(4, C[o + CR.STAGE] | 0)), target = stage > 0 ? Math.max(3, populationTarget(stage, g2)) : 0;
   C[o + CR.GROWTH] = g2;
-  C[o + CR.POP] = Math.round(target + (clampN(C[o + CR.POP], 0, 500, target) - target) * Math.exp(-dt / OFFLINE.POP_TAU));
+  C[o + CR.POP] = Math.max(stage > 0 ? 3 : 0, Math.round(target + (clampN(C[o + CR.POP], 0, 500, target) - target) * Math.exp(-dt / OFFLINE.POP_TAU)));
   const base = loyaltyBase(C[o + CR.DOCTRINE] | 0), L = clampN(C[o + CR.LOYALTY], 0, 1, base);
   C[o + CR.LOYALTY] = base + (L - base) * Math.exp(-dt / OFFLINE.LOYALTY_TAU);
   const carry = clampN(C[o + CR.CARRY], 0, 1, 0) + dt / OFFLINE.IMPACT_SEC, whole = Math.floor(carry);

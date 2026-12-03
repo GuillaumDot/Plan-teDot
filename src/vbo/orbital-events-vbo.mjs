@@ -19,7 +19,7 @@ export const ROCK_BUDGET = Object.freeze({min: 36, max: 48}), CAPSULE_TRIS = 24;
 export const EVENT_MAT = Object.freeze({CAPSULE: 22, ROCK: 23, METEOR: 24, TRAIL: 25});
 // Poses de la classe ROCK : 0 ceinture (culbute lente), 1 météore (culbute rapide), 2 traînée, 3 roche refroidie (immobile).
 export const ROCK_POSE = Object.freeze({BELT: 0, METEOR: 1, TRAIL: 2, CRATER: 3});
-// Bruit entier à graine (aucun Math.random) : même graine, même roche.
+// Bruit entier à graine (aucun tirage du navigateur) : même graine, même roche.
 function rngOf(seed) { let a = seed | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const crossV = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

@@ -58,9 +58,9 @@ export function createZeroMisclick(engine, V) {
     if (c >= 0) return c;
     const n = nearestCellLocal(g[0], g[1]);
     cellLocal(n, cc);
-    const dx = g[0] - cc[0], dz = g[1] - cc[1], dl = Math.hypot(dx, dz) || 1, rin = HEX * .866;   // bord (rayon inscrit) vers le doigt
+    const dx = g[0] - cc[0], dz = g[1] - cc[1], dl = Math.sqrt(dx * dx + dz * dz) || 1, rin = HEX * .866;   // bord (rayon inscrit) vers le doigt
     if (!gridToScreen(V, cc[0] + dx / dl * rin, cc[1] + dz / dl * rin, 0, edge)) return -1;
-    return Math.hypot(X - edge[0], Y - edge[1]) <= MAGNET_PX * V.px ? n : -1;
+    return (X - edge[0]) ** 2 + (Y - edge[1]) ** 2 <= (MAGNET_PX * V.px) ** 2 ? n : -1;
   }
   function aim(X, Y) {
     S.x = X; S.y = Y;
