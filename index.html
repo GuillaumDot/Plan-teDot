@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.0.7">
+<meta name="pd-version" content="10.1.0">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PlanèteDot">
@@ -36,14 +36,14 @@
    PICTURE: real-time WebGL cosmos: Milky Way, nebulae, lit planets with borders like a war table
    COLOUR and TYPE: black space, logo blue #3aa8ff, frosted glass; Google Sans Flex labels like Google Earth
    LAYOUT: full-bleed canvas, floating glass capsule dock, one sheet or one card rail at a time */
-:root{color-scheme:dark;--ink:#f4f7ff;--mute:rgba(226,233,255,.62);--faint:rgba(226,233,255,.36);--blue:#3aa8ff;--glass:rgba(14,18,34,.34);--line:rgba(255,255,255,.1);
+:root{color-scheme:dark;--ink:#f4f7ff;--mute:rgba(226,233,255,.62);--faint:rgba(226,233,255,.36);--blue:#3aa8ff;--glass:rgba(14,18,34,.7);--line:rgba(255,255,255,.1);
 --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--font:"Google Sans Flex","Google Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#010208;color:var(--ink);font:16px/1.45 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 [hidden]{display:none!important}
 .hide{opacity:0!important;pointer-events:none!important}
-.glass{background:var(--glass);backdrop-filter:blur(34px) saturate(180%);-webkit-backdrop-filter:blur(34px) saturate(180%);border:.5px solid rgba(255,255,255,.08);box-shadow:0 24px 70px rgba(0,0,0,.5),inset 0 .5px 0 rgba(255,255,255,.14)}
+.glass{background:var(--glass);border:.5px solid rgba(255,255,255,.08);box-shadow:0 24px 70px rgba(0,0,0,.5),inset 0 .5px 0 rgba(255,255,255,.14)}
 .lowfx .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,16,32,.9)}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 button:disabled{opacity:.4;cursor:default}
@@ -174,7 +174,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 #cross{position:fixed;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none;color:rgba(170,215,255,.8);transition:opacity .4s;z-index:2}
 #filters{position:fixed;left:0;right:0;top:calc(66px + var(--sat));display:flex;gap:8px;overflow-x:auto;padding:4px 14px;scrollbar-width:none;transition:opacity .5s;z-index:3}
 #filters::-webkit-scrollbar{display:none}
-#filters .chip{background:rgba(12,16,32,.6);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:.5px solid var(--line)}
+#filters .chip{background:rgba(12,16,32,.7);border:.5px solid var(--line)}
 #filters .chip.on{background:rgba(244,247,255,.94)}
 #gp{position:fixed;left:50%;bottom:calc(88px + var(--sab));transform:translateX(-50%);width:min(440px,calc(100% - 24px));border-radius:26px;padding:16px 18px 14px;transition:opacity .4s,transform .4s;z-index:4}
 #gp.off{opacity:0;transform:translate(-50%,20px);pointer-events:none}
@@ -278,9 +278,9 @@ details.specd[open] summary::after{transform:rotate(-90deg)}
 #nogl{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:var(--mute)}
 
 /* v6: a lighter, smaller, more see-through interface */
-:root{--glass:rgba(16,20,36,.2);--line:rgba(255,255,255,.08)}
+:root{--glass:rgba(16,20,36,.68);--line:rgba(255,255,255,.08)}
 html,body{font-size:15px}
-.glass{backdrop-filter:blur(40px) saturate(190%);-webkit-backdrop-filter:blur(40px) saturate(190%);border:.5px solid rgba(255,255,255,.1);box-shadow:0 18px 50px rgba(0,0,0,.32),inset 0 .5px 0 rgba(255,255,255,.16)}
+.glass{border:.5px solid rgba(255,255,255,.1);box-shadow:0 18px 50px rgba(0,0,0,.32),inset 0 .5px 0 rgba(255,255,255,.16)}
 .circ{width:38px;height:38px}.circ svg{width:17px;height:17px}
 #top{padding:calc(10px + var(--sat)) 12px 0}
 #title h1{font-size:15px}#title p{font-size:12px}
@@ -323,7 +323,7 @@ html,body{font-size:15px}
 .bio i{width:7px;height:7px;border-radius:2px;transform:rotate(45deg);flex:none}
 /* v8: the interface melts into space */
 html,body{font-size:14px}
-.glass{background:linear-gradient(180deg,rgba(18,22,40,.14),rgba(8,10,22,.3));backdrop-filter:blur(30px) saturate(170%);-webkit-backdrop-filter:blur(30px) saturate(170%);border:0;box-shadow:inset 0 .5px 0 rgba(255,255,255,.12)}
+.glass{background:linear-gradient(180deg,rgba(18,22,40,.64),rgba(8,10,22,.74));border:0;box-shadow:inset 0 .5px 0 rgba(255,255,255,.12)}
 .circ.glass{background:transparent;box-shadow:none}
 .circ{width:34px;height:34px}.circ svg{width:16px;height:16px;filter:drop-shadow(0 1px 6px rgba(0,0,0,.7))}
 #title h1{font-size:14px;text-shadow:0 1px 10px rgba(0,0,0,.8)}#title p{font-size:11px;text-shadow:0 1px 8px rgba(0,0,0,.8)}
@@ -382,7 +382,7 @@ i.bd{display:inline-block;width:6px;height:6px;border-radius:2px;transform:rotat
 #tuto{position:fixed;left:0;top:0;z-index:30;width:min(300px,calc(100vw - 24px));border-radius:20px;padding:14px 16px 12px;transition:transform .55s cubic-bezier(.16,.9,.2,1),opacity .4s}
 #tuto.off{opacity:0;pointer-events:none}#tuto small{font-size:10.5px;letter-spacing:.14em;color:var(--mute)}#tuto b{display:block;font-size:16px;margin:3px 0 4px}#tuto p{margin:0 0 10px;font-size:13px;line-height:1.4;color:rgba(235,240,255,.85)}
 #tuto .tb{display:flex;justify-content:space-between;align-items:center}#tuto.swap{animation:swap .45s cubic-bezier(.2,.8,.2,1)}
-#tuto[data-arrow]::after{content:'';position:absolute;left:calc(var(--ax,50%) - 7px);width:14px;height:14px;background:rgba(18,22,40,.55);backdrop-filter:blur(20px);transform:rotate(45deg);border-radius:3px}
+#tuto[data-arrow]::after{content:'';position:absolute;left:calc(var(--ax,50%) - 7px);width:14px;height:14px;background:rgba(18,22,40,.7);transform:rotate(45deg);border-radius:3px}
 #tuto[data-arrow=up]::after{top:-6px}#tuto[data-arrow=down]::after{bottom:-6px}#tuto[data-arrow='']::after{display:none}
 #tring{position:fixed;left:0;top:0;z-index:29;width:56px;height:56px;border-radius:50%;border:1.5px solid rgba(160,205,255,.85);box-shadow:0 0 22px rgba(120,180,255,.6);pointer-events:none;animation:tpulse 1.6s ease-in-out infinite;transition:transform .55s cubic-bezier(.16,.9,.2,1),opacity .3s}
 #tring.off{display:none}@keyframes tpulse{0%,100%{scale:1;opacity:.9}50%{scale:1.18;opacity:.5}}
@@ -464,6 +464,7 @@ html,body{font-size:12.5px}
 @media (prefers-reduced-motion:reduce){#sbody.swap>*{animation:none}}
 /* v32 */
 body.amb #top,body.amb #dock,body.amb #rail,body.amb #radio,body.amb #labels,body.amb #gp,body.amb #filters,body.amb #sheet,body.amb #card,body.amb #ret,body.amb #cross,body.amb #evo,body.amb #mpanel{opacity:0!important;pointer-events:none!important;transition:opacity .9s}
+body.pdDive #rail{opacity:0!important;pointer-events:none!important;transition:opacity .6s}
 .mpa{display:flex;gap:6px;padding:0 2px 8px}.mpa .btn{flex:1;height:30px;font-size:12px;gap:6px;padding:0 8px}.mpa .btn svg{width:12px;height:12px}
 .mpl .tr .ib{width:30px;height:30px;opacity:.55}.mpl .tr .ib svg{width:15px;height:15px}
 /* v33 */
@@ -474,8 +475,8 @@ body.amb #top,body.amb #dock,body.amb #rail,body.amb #radio,body.amb #labels,bod
 .lab.zu b{font-size:12px}
 .lab.zn{font-size:9.5px;color:rgba(230,238,255,.7)}.lab.zn b{font-size:11px;font-weight:600}
 /* v38: performance */
-.glass{backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.12)}
-.tier1 .glass{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);background:rgba(12,16,32,.55)}
+.glass{box-shadow:inset 0 .5px 0 rgba(255,255,255,.12)}
+.tier1 .glass{background:rgba(12,16,32,.7)}
 .lowfx .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,16,32,.88)}
 .lab{contain:layout style}
 #sheet,#mpanel,#card{contain:layout paint}
@@ -491,7 +492,7 @@ body.amb #top,body.amb #dock,body.amb #rail,body.amb #radio,body.amb #labels,bod
 .pd-lock{display:inline-grid;place-items:center;font-size:26px;opacity:.57;filter:drop-shadow(0 0 14px rgba(160,200,255,.38));animation:pdLockBreath 4.8s ease-in-out infinite;pointer-events:none}
 @keyframes pdLockBreath{50%{opacity:.27;filter:drop-shadow(0 0 24px rgba(160,200,255,.2))}}
 @media(prefers-reduced-motion:reduce){.pd-lock{animation:none}}
-#authGate{position:fixed;z-index:10000;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at 50% 35%,rgba(30,75,145,.25),rgba(1,2,8,.97) 68%);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#authGate{position:fixed;z-index:10000;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at 50% 35%,rgba(12,30,58,.78),rgba(1,2,8,.97) 68%)}
 #authGate[hidden]{display:none}
 .auth-card{width:min(100%,410px);padding:30px 24px 22px;border:1px solid rgba(255,255,255,.14);border-radius:26px;background:rgba(8,13,28,.88);box-shadow:0 24px 90px rgba(0,0,0,.55),inset 0 1px rgba(255,255,255,.08);color:#f4f7ff}
 .auth-mark{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#56c7ff,#5865f2);font-size:27px;margin-bottom:18px;color:white}
@@ -500,7 +501,7 @@ body.amb #top,body.amb #dock,body.amb #rail,body.amb #radio,body.amb #labels,bod
 #authSubmit{width:100%;height:47px;border:0;border-radius:13px;margin-top:18px;background:linear-gradient(100deg,#278bff,#7568ff);color:#fff;font:600 14px var(--font);cursor:pointer}
 .auth-switch{width:100%;margin-top:12px;padding:10px;border:0;background:transparent;color:#9dccff;font:inherit;font-size:13px;cursor:pointer}
 #authMsg{min-height:18px;margin:8px 0;color:#a9d8ff;font-size:12px}#authMsg.error{color:#ffaaa9}.auth-card small{display:block;color:rgba(226,233,255,.48);font-size:10px;line-height:1.5;margin-top:10px}
-#accountBtn{position:fixed;z-index:100;left:12px;right:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);top:auto;border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:7px 11px;background:rgba(8,13,28,.68);backdrop-filter:blur(12px);color:#dceaff;font:11px var(--font);display:none}
+#accountBtn{position:fixed;z-index:100;left:12px;right:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);top:auto;border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:7px 11px;background:rgba(8,13,28,.72);color:#dceaff;font:11px var(--font);display:none}
 
 
 /* V5 — finitions visuelles discrètes, compatibles iOS */
@@ -550,7 +551,7 @@ button:focus-visible,.btn:focus-visible{outline:2px solid rgba(167,212,255,.8);o
 #pdGArrow{position:fixed;z-index:120;padding-top:44px;cursor:pointer;animation:pdGA .6s cubic-bezier(.16,1,.3,1) both}
 #pdGArrow.off{opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s}
 #pdGArrow .ar{position:absolute;top:0;width:24px;height:40px;fill:none;stroke:#cfe6ff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(110,180,255,.95));animation:pdGAb 1.1s ease-in-out infinite}
-#pdGArrow .bx{padding:12px 14px;border-radius:16px;background:rgba(10,18,40,.92);border:1px solid rgba(150,200,255,.38);box-shadow:0 10px 40px rgba(0,0,0,.5),0 0 26px rgba(80,150,255,.28);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#eaf3ff;font:13px var(--font)}
+#pdGArrow .bx{padding:12px 14px;border-radius:16px;background:rgba(10,18,40,.92);border:1px solid rgba(150,200,255,.38);box-shadow:0 10px 40px rgba(0,0,0,.5),0 0 26px rgba(80,150,255,.28);color:#eaf3ff;font:13px var(--font)}
 #pdGArrow b{display:block;font-size:14px;margin-bottom:3px}#pdGArrow span{color:rgba(220,234,255,.82);font-size:12px;line-height:1.4}
 @keyframes pdGA{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes pdGAb{50%{transform:translateY(-7px)}}
@@ -561,7 +562,7 @@ button:focus-visible,.btn:focus-visible{outline:2px solid rgba(167,212,255,.8);o
 /* V6.5 */
 body.pdT>:not(#pdIntro):not(#gl):not(#pdOutroFx):not(#pdFade):not(#flash):not(#authGate):not(script):not(style){opacity:0!important;pointer-events:none!important;transition:opacity .2s!important}
 #pdRec{position:fixed;inset:0;z-index:40}
-#pdRec .pill{position:absolute;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:22px;background:rgba(8,13,28,.82);border:1px solid rgba(160,200,255,.3);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#e8f2ff;font:13px var(--font);white-space:nowrap}
+#pdRec .pill{position:absolute;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:22px;background:rgba(8,13,28,.82);border:1px solid rgba(160,200,255,.3);color:#e8f2ff;font:13px var(--font);white-space:nowrap}
 #pdRec i{width:18px;height:18px;border-radius:50%;background:conic-gradient(#5aa9ff calc(var(--p,0)*360deg),rgba(255,255,255,.15) 0);flex:none}
 #pdRec button{border:0;border-radius:16px;padding:6px 11px;background:rgba(255,255,255,.1);color:#cfe3ff;font:12px var(--font)}
 .stv{display:block;width:min(62%,240px);aspect-ratio:9/16;object-fit:cover;margin:4px auto 14px;border-radius:16px;background:#000;box-shadow:0 12px 40px rgba(0,0,0,.5)}
@@ -616,7 +617,7 @@ body.cine #scDock,body.pdT #scDock{opacity:0;pointer-events:none}
 .ctrls .rx96k::after{content:'';position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle,rgba(255,200,100,.2),rgba(255,200,100,0) 70%);pointer-events:none}
 .rx96k[aria-expanded=true]{background:rgba(255,205,110,.16)}.rx96k[aria-expanded=true] svg{animation:none}
 @keyframes rx96w{0%,82%,100%{transform:none}86%{transform:rotate(-13deg) scale(1.1)}90%{transform:rotate(11deg) scale(1.1)}94%{transform:rotate(-5deg)}}
-#rx9m.fan{width:auto;padding:5px;border-radius:30px;overflow:visible;background:rgba(16,20,40,.88);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:.5px solid rgba(255,255,255,.18);box-shadow:0 16px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);transform:translateY(8px) scale(.92)}
+#rx9m.fan{width:auto;padding:5px;border-radius:30px;overflow:visible;background:rgba(16,20,40,.88);border:.5px solid rgba(255,255,255,.18);box-shadow:0 16px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);transform:translateY(8px) scale(.92)}
 #rx9m.fan.on{transform:none}
 .rx96{display:flex;align-items:center;gap:1px}
 .rx96b{width:46px;height:46px;border-radius:50%;border:0;padding:0;background:transparent;display:grid;place-items:center;font:inherit;font-size:27px;line-height:1;cursor:pointer;color:var(--ink);transition:transform .14s,background .2s;-webkit-tap-highlight-color:transparent}
@@ -632,7 +633,7 @@ body.cine #scDock,body.pdT #scDock{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){.ctrls .rx96k svg{animation:none}#rx9m.fan.on .rx96b{animation:none}}
 /* V9.3 · interface épurée (26/11) : verre plus clair et plus fin, icônes sans pastille, barres et carte plus petites ;
    au repos (4 s sans toucher l'écran), l'interface s'efface presque (body.pd93z) et revient au premier toucher */
-.glass{background:linear-gradient(180deg,rgba(16,20,38,.1),rgba(6,8,20,.24));backdrop-filter:blur(24px) saturate(165%);-webkit-backdrop-filter:blur(24px) saturate(165%);border:.5px solid rgba(255,255,255,.09);box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
+.glass{background:linear-gradient(180deg,rgba(16,20,38,.62),rgba(6,8,20,.72));border:.5px solid rgba(255,255,255,.09);box-shadow:inset 0 .5px 0 rgba(255,255,255,.1)}
 .lowfx .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,14,28,.8)}
 #top .circ.glass{background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;width:30px;height:30px}
 #top .circ svg{width:15px;height:15px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.75))}
@@ -647,6 +648,12 @@ body.pd93z #card,body.pd93z #gp{opacity:.12}body.pd93z #dock{opacity:.28}body.pd
 .mc{width:min(224px,64vw);padding:10px 12px;gap:6px;border-radius:16px;border:.5px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(18,22,40,.06),rgba(8,10,22,.24))}
 .mc.sel{border-color:rgba(255,255,255,.34)}.mc h4{font-size:14px}.mc .k{font-size:10.5px;gap:6px}.mc .k i{width:8px;height:8px}.mc .meta{font-size:11px;gap:8px}.mc .lib{height:3px}.mc .btn{height:28px;font-size:11.5px}.mc .acts{gap:6px}
 @media (prefers-reduced-motion:reduce){#top,#dock,#card,#filters,#rail,#gp,#labels{transition:none}}
+/* Phase 5 · pack cosmique avec HUD à une main (html.pdThumb, ?world10=1&cosmic=1) : verrou OLED, aucun flou d'arrière-plan (fond plein de .lowfx) ;
+   au repos (une seule horloge de 4 s, src/ui/thumb-hud.mjs), tout s'efface sauf le lecteur (dock à 50 %, jamais masqué). Sans le pack : V9.3 inchangée. */
+html.pdThumb .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,14,28,.8)}
+html.pdThumb *,html.pdThumb *::before,html.pdThumb *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.pdThumb body.pd93z #top,html.pdThumb body.pd93z #filters,html.pdThumb body.pd93z #rail,html.pdThumb body.pd93z #accountBtn,html.pdThumb body.pd93z #guestExit,html.pdThumb body.pd93z #card,html.pdThumb body.pd93z #gp,html.pdThumb body.pd93z #labels{opacity:0}
+html.pdThumb body.pd93z #dock{opacity:.5}
 </style>
 <link rel="stylesheet" href="pd-cinematic.css?v=85-preview">
 </head>
@@ -731,6 +738,16 @@ const gl = cv.getContext('webgl2', {antialias: false, alpha: false, powerPrefere
 /* ================= V8.2 · plus jamais d'écran noir =================
    Si l'univers 3D ne peut pas s'afficher (WebGL 2 absent ou désactivé, démarrage refusé, rendu arrêté), une page légère explique quoi faire
    et permet d'écouter l'album tout de suite. Elle ne touche ni aux comptes ni aux données. */
+/* Phase 5 · écran verrouillé (MediaSession), validé par Guillaume le 03/12/2026 : artiste « Dot », album « Planète Dot » pour les morceaux
+   de l'album dans les deux lecteurs (appli et lecteur de secours), titre inchangé ; illustration : la pochette alien (assets/mediasession). */
+const PD_MS_ARTIST = 'Dot', PD_MS_ALBUM = 'Planète Dot';
+// Pochette en data URI (assets/mediasession/cover-art.mjs), changée en adresses blob: (même chemin que l'ancienne image de l'écran verrouillé,
+// éprouvé sur iPhone), chargée une seule fois au premier morceau ; l'événement pd-ms-art refait les métadonnées en cours.
+const PD_MS_ART = []; let pdMsArtP = null;
+function pdMsArtLoad(){ if (pdMsArtP) return pdMsArtP; pdMsArtP = import('./assets/mediasession/cover-art.mjs?v=10.1.0').then(async m => { const out = [];
+    for (const [n, u] of m.COVERS){ let src = u; try { src = URL.createObjectURL(await (await fetch(u)).blob()); } catch(_){} out.push({src, sizes: n + 'x' + n, type: 'image/png'}); }
+    PD_MS_ART.push(...out); try { dispatchEvent(new Event('pd-ms-art')); } catch(_){} }).catch(() => { pdMsArtP = null; }); return pdMsArtP; }
+const pdMsArtist = a => String(a || '').replace(/GuillaumDot/g, PD_MS_ARTIST) || PD_MS_ARTIST;   // « GuillaumDot ft. Solver Inn » → « Dot ft. Solver Inn »
 function pdLite(why, err){
   if (document.getElementById('pdLite')) return;
   try { if (err) console.error('[PlanèteDot] page légère (' + why + ')', err); } catch(_){}
@@ -776,12 +793,23 @@ function pdLite(why, err){
   const paint = () => el.querySelectorAll('ol li').forEach(li => { const on = +li.dataset.i === cur; li.classList.toggle('on', on); li.querySelector('.pl-n').textContent = on && !A.paused ? '❚❚' : on ? '▶' : String(+li.dataset.i + 1); });
   const play = i => { if (i === cur){ if (A.paused) A.play().catch(() => {}); else A.pause(); paint(); return; }
     cur = i; A.src = 'audio/' + (i + 1) + '.mp3' + (i === 1 ? '?v=studio01' : ''); A.play().catch(() => {}); paint();
-    try { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({title: ALB[i][0], artist: ALB[i][1], album: 'PlanèteDot', artwork: [{src: 'icon-512.png', sizes: '512x512', type: 'image/png'}]}); } catch(_){} };
+    liteMeta(); };
+  const liteMeta = () => { if (cur < 0) return; pdMsArtLoad(); try { if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({title: ALB[cur][0], artist: pdMsArtist(ALB[cur][1]), album: PD_MS_ALBUM, artwork: PD_MS_ART}); } catch(_){} };
+  addEventListener('pd-ms-art', liteMeta);
   el.querySelector('ol').onclick = e => { const li = e.target.closest('li'); if (li) play(+li.dataset.i); };
   A.addEventListener('play', paint); A.addEventListener('pause', paint);
   A.addEventListener('ended', () => { if (cur < ALB.length - 1) play(cur + 1); else { cur = -1; paint(); } });
   A.addEventListener('timeupdate', () => { const li = el.querySelector('ol li.on .pl-bar i'); if (li && A.duration) li.style.width = (A.currentTime / A.duration * 100).toFixed(1) + '%'; });
-  try { if ('mediaSession' in navigator){ navigator.mediaSession.setActionHandler('nexttrack', () => play(Math.min(ALB.length - 1, cur + 1))); navigator.mediaSession.setActionHandler('previoustrack', () => play(Math.max(0, cur - 1))); } } catch(_){}
+  // Phase 5 · commandes de l'écran verrouillé du lecteur de secours : lecture, pause, suivant, précédent, position (chaque action à part : un
+  // navigateur qui en refuse une garde les autres), état de lecture et barre de position.
+  const ms = 'mediaSession' in navigator ? navigator.mediaSession : null, act = (a, f) => { try { ms.setActionHandler(a, f); } catch(_){} };
+  if (ms){
+    act('play', () => { if (cur < 0) play(0); else A.play().catch(() => {}); }); act('pause', () => A.pause());
+    act('nexttrack', () => play(Math.min(ALB.length - 1, cur + 1))); act('previoustrack', () => play(Math.max(0, cur - 1)));
+    act('seekto', d => { if (d && isFinite(d.seekTime)) try { A.currentTime = d.seekTime; } catch(_){} });
+    A.addEventListener('play', () => { try { ms.playbackState = 'playing'; } catch(_){} }); A.addEventListener('pause', () => { try { ms.playbackState = 'paused'; } catch(_){} });
+    A.addEventListener('timeupdate', () => { try { if (isFinite(A.duration) && A.duration > 0) ms.setPositionState({duration: A.duration, playbackRate: 1, position: Math.min(A.currentTime, A.duration)}); } catch(_){} });
+  }
 }
 // main() stopped before the universe could start: the light page (if the universe is running despite the error, nothing changes)
 function pdLiteIfDead(e, ms){ const f0 = window.__pdF || 0; setTimeout(() => { if ((window.__pdF || 0) - f0 < 5) pdLite('boot', e); }, ms || 2500); }
@@ -1184,7 +1212,7 @@ function pd10ActOn(){ return typeof PD10_ENABLED !== 'undefined' && PD10_ENABLED
 function pd10ActStill(){ let red = false; try { red = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){} return red || TIER === 0; }
 function pd10ActTag(){ if (PD10ACT.el) return PD10ACT.el; const e = document.createElement('div'); e.id = 'pd10Tag'; e.setAttribute('aria-hidden', 'true');
   e.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:6;opacity:0;will-change:transform,opacity' + (pd10ActStill() ? '' : ';transition:opacity .35s');
-  e.innerHTML = '<div style="position:absolute;left:-22px;bottom:-7px;width:44px;height:14px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,79,216,.55),rgba(255,79,216,.18) 60%,rgba(255,79,216,0));box-shadow:0 0 10px rgba(255,79,216,.35)"></div><div style="position:absolute;left:-1px;bottom:0;width:2px;height:62px;background:linear-gradient(to top,#ff4fd8,rgba(255,79,216,0));box-shadow:0 0 8px 2px rgba(255,79,216,.65)"></div><div class="c" style="position:absolute;bottom:62px;left:0;transform:translateX(-50%);white-space:nowrap;padding:6px 11px;border-radius:12px;background:rgba(18,12,28,.74);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font:600 13px/1.25 Inter,system-ui,sans-serif;box-shadow:0 0 14px rgba(255,79,216,.45)"></div>';
+  e.innerHTML = '<div style="position:absolute;left:-22px;bottom:-7px;width:44px;height:14px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,79,216,.55),rgba(255,79,216,.18) 60%,rgba(255,79,216,0));box-shadow:0 0 10px rgba(255,79,216,.35)"></div><div style="position:absolute;left:-1px;bottom:0;width:2px;height:62px;background:linear-gradient(to top,#ff4fd8,rgba(255,79,216,0));box-shadow:0 0 8px 2px rgba(255,79,216,.65)"></div><div class="c" style="position:absolute;bottom:62px;left:0;transform:translateX(-50%);white-space:nowrap;padding:6px 11px;border-radius:12px;background:rgba(18,12,28,.74);color:#fff;font:600 13px/1.25 Inter,system-ui,sans-serif;box-shadow:0 0 14px rgba(255,79,216,.45)"></div>';
   document.body.appendChild(e); PD10ACT.el = e; PD10ACT.lbl = e.querySelector('.c'); return e; }
 function pd10ActLabel(c){ return (c.port ? '⚓ Ville portuaire' : c.river ? '🌉 Ville fluviale' : '🏙️ Ville') + ' · ' + Math.round(c.tempC || 0) + ' °C'; }
 function pd10ActTap(p, s){ if (!pd10ActOn() || dragging || pinch) return false; const c = PD10Host.pickCity(s); if (!c) return false;
@@ -4762,7 +4790,8 @@ function frameFocus(p, i){
   const topPad = 70 * RS; const v = 1 - (sh + topPad) / H;
   const fill = mode === 'planet' ? (cine ? .64 : .86) : .7;
   const d = Math.max(reach / (th * fill * v), reach * (H / 2) / (th * (mode === 'planet' ? .46 : .42) * W)) + r;
-  const dz = Math.max(r * 1.12, r * 1.12 + (d - r * 1.12) * pz); cam.g.dist = dz; const off = ((sh - topPad) / H) * th * dz; cam.g.t = [pos[0], pos[1] - off * Math.cos(cam.pitch), pos[2]];
+  if (pz < .2 && pdZoomMin() > pz) pz = .2;   // Pack cosmique · LOT 2 : sous 0,2, seule la plongée V10 avance (caméra de l'appli figée au gros plan)
+  const dz = Math.max(r * 1.12, r * 1.12 + (d - r * 1.12) * Math.max(pz, .2)); cam.g.dist = dz; const off = ((sh - topPad) / H) * th * dz; cam.g.t = [pos[0], pos[1] - off * Math.cos(cam.pitch), pos[2]];
 }
 
 /* ================= planet war table ================= */
@@ -4784,6 +4813,13 @@ const PD10_ENABLED = PD10_QUERY.get('world10') === '1' || PD10_QUERY.get('world1
 const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
+// Pack cosmique · LOT 2 : plancher du zoom planète. 0,2 comme avant ; 0,08 seulement si la plongée V10 est prête (?world10=1&cosmic=1, planète earth).
+function pdZoomMin(){return mode==='planet'&&PD10Host&&!PD10Failed&&PD10Host.diveable?PD10Host.diveMinZoom:.2;}
+function pdDive(){return mode==='planet'&&PD10Host&&!PD10Failed?(PD10Host.dive||0):0;}   // pack cosmique (?cosmic=1) : 0 hors plongée
+let PDDV=false;
+// Pack cosmique · LOT 1 (Claude, 02/12/2026) : diagnostic opt-in ?diagnostics=1 (docs/pack-cosmique). Sans ce paramètre, rien n'est chargé et PDDIAG reste null.
+var PDDIAG = null;
+if (PD10_QUERY.get('diagnostics') === '1') import('./assets/cosmic/world-v10/cosmic-diagnostics.mjs?v=10.1.0').then(m => { PDDIAG = m.mountDiagnostics({version: () => document.querySelector('meta[name="pd-version"]')?.content, engine: pd10Status, mode: () => { const c = PD10Host && PD10Host.stats.cosmic; return mode + (c && c.state !== 'idle' ? ' · pack ' + c.state + ' · P' + c.palier + ' (plongée ' + c.dive + ', ' + c.instances + ' objets, ' + (c.bytes / 1048576).toFixed(2) + ' Mio)' : ''); }, tier: () => TIER, scale: () => scale, fcap: () => FCAP, host: () => PD10Host && PD10Host.stats, shaderErr: () => PDTX.shaderErr || '', health: () => { const c = PD10Host && PD10Host.stats.cosmic; return c ? c.healthText : 'pack éteint'; }, cosmicErrors: () => { const c = PD10Host && PD10Host.stats.cosmic; return c ? c.errors : null; }}); }).catch(e => console.warn('[PlanèteDot] diagnostic indisponible :', e && e.message || e));
 if(PD10_ENABLED){
   window.__pdWorld10=()=>({state:pd10Status(),preview:PD10_PREVIEW});
   cv.addEventListener('webglcontextlost',()=>{PD10Failed=true;PD10Host?.contextLost();});
@@ -4793,7 +4829,7 @@ function pd10FocusDraw(p,b,dt){
   if(!PD10_ENABLED||PD10Failed||PD10Closed||PD_REC_ACTIVE||!p||b.kind!==0||(!PD10_PREVIEW&&p.generatorVersion!==10))return false;
   if(![0,1,2,3,4,6,9,10,11].includes(p.type))return false;
   if(!PD10Host){
-    if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.0.7').then(m=>{
+    if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.1.0').then(m=>{
       if(PD10Closed||PD10Failed)return;
       PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
     }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);});}
@@ -4804,7 +4840,7 @@ function pd10FocusDraw(p,b,dt){
     const basis=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>viewOf(p,axis));
     const light=Array.from(pdInF(pdFrame(b.x,b.y),b.L||[0,0,1],new Float32Array(3),0));
     glowFlush();
-    const ok=PD10Host.draw({planet:descriptor,body:b,basis,light,width:W,height:H,audio:Math.max(0,Math.min(1,b.lv||0)),time,delta:dt,tier:Math.max(0,Math.min(3,TIER)),growth:1,appTier:TIER,mobile:PD_MOBILE,px:2*b.r/Math.max(RS,.01),gesture:dragging||!!pinch,...pd10Extra(p)});
+    const ok=PD10Host.draw({planet:descriptor,body:b,basis,light,width:W,height:H,audio:Math.max(0,Math.min(1,b.lv||0)),time,delta:dt,tier:Math.max(0,Math.min(3,TIER)),growth:1,appTier:TIER,mobile:PD_MOBILE,px:2*b.r/Math.max(RS,.01),gesture:dragging||!!pinch,zoom:mode==='planet'?pz:1,...pd10Extra(p)});
     if(ok)pd9OccAdd(b);
     if(ok&&b.pd9&&PD10_QUERY.get('v10act')==='1'){const fr=!b.vw&&b.x===b.x&&b.y===b.y?pdFrame(b.x,b.y):null;pd9Seen(b,b.uq?pdVWq(b.uq,fr?PDB_VW:(b.vw||VWM)):(fr?PDB_VW:(b.vw||VWM)));}   // V10fp interactions : les réactions de zone (comète, faisceau, carte) suivent aussi la planète rendue par V10
     if(ok&&!PD10ACT.el&&PD10_QUERY.get('v10act')==='1')pd10ActTag();   // V10fp : panneau créé dès la première image V10, jamais au moment du tap
@@ -4820,22 +4856,22 @@ function renderPlanet(dt){ PASS.clear();
   mapA = Math.min(1, mapA + dt * 1.2);
   if (angT !== null){ p._ang = lerp(p._ang || 0, angT, 1 - Math.exp(-dt * 4)); if (Math.abs(p._ang - angT) < .002) angT = null; }
   else if (!dragging) p._ang = (p._ang || 0) + dt * .03;
-  if (!dragging && PIV.w > .015 && PIV.p === p){ pdPivot(p, PIV.ax, PIV.w * Math.min(dt, .05)); PIV.w *= Math.exp(-Math.min(dt, .05) * 3); } else if (!dragging) PIV.w = 0;   // V9 : élan du doigt
+  if (!dragging && PIV.w > .015 && PIV.p === p){ pdPivot(p, PIV.ax, PIV.w * Math.min(dt, .05)); PIV.w *= Math.exp(-Math.min(dt, .05) * (PIV.ext ? 2.4 : 3)); } else if (!dragging) PIV.w = 0;   // V9 : élan du doigt (Phase 5, pack : frottement 2,4 /s)
   skyFromCam();
   drawBG(cam.yaw * .06, cam.pitch * .06, speedFx(), null, null, 1.35);
   const pos = planetPos(p, i, time), pr = project(pos); picks = []; labsBegin();
-  const bodies = [];
+  const bodies = [], dv = pdDive(), lf = dv > 0 ? 1 - clamp(dv / .08, 0, 1) : 1;   // pack cosmique : étiquettes et satellites s'effacent dès que la plongée commence
   if (pr){
     const r = pxR(bodyR(p), pr.w); const isP = p.id === playingPlanet();
     const b = planetBody(p, pos, pr, r, isP ? audioLvl * .6 : 0, terrUniforms(p, ease(mapA)));
-    b.alpha = 1; b.rk = null; b.q = 1 + p.atmo * .55 + .12; b.L = PD10_ENABLED ? norm(b.L) : norm(b.L.map((v, k) => v * .9 + [-.55, .42, .72][k] * .18)); b.sunI = 1.1;   /* V10.0.4 : rendu V9 par défaut, la lumière garde son léger biais vers la caméra (V9.6) pour ne jamais atterrir face nuit ; terminateur géométrique de la PR #5 conservé pour ?world10=1 */ bodies.push(b); satellites(p, pos, bodyR(p), bodies); 
+    b.alpha = 1; b.rk = null; b.q = 1 + p.atmo * .55 + .12; b.L = PD10_ENABLED ? norm(b.L) : norm(b.L.map((v, k) => v * .9 + [-.55, .42, .72][k] * .18)); b.sunI = 1.1;   /* V10.0.4 : rendu V9 par défaut, la lumière garde son léger biais vers la caméra (V9.6) pour ne jamais atterrir face nuit ; terminateur géométrique de la PR #5 conservé pour ?world10=1 */  bodies.push(b); if (dv < .02) satellites(p, pos, bodyR(p), bodies); 
     curP = {p, x: pr.x, y: pr.y, r};
     p.terr.slice(0, 12).forEach((t, k) => { const v = viewOf(p, seedDir(t)); if (v[2] < .12) return;
       const x = pr.x + v[0] * r, y = pr.y - v[1] * r; const fl = flagsOn(p, t);
-      place(lab('t' + t.id, `<b>${esc(t.name)}</b>${plural(t.tracks.length, 'morceau', 'morceaux')}${fl ? ' · ' + plural(fl, 'pavillon') : ''}`, 'terr' + (selT >= 0 && k !== selT ? ' dim' : '')), x, y - 10 * RS, clamp((v[2] - .12) * 4, 0, 1) * ease(mapA) * (1 - (b.play || 0) * .9)); });
+      place(lab('t' + t.id, `<b>${esc(t.name)}</b>${plural(t.tracks.length, 'morceau', 'morceaux')}${fl ? ' · ' + plural(fl, 'pavillon') : ''}`, 'terr' + (selT >= 0 && k !== selT ? ' dim' : '')), x, y - 10 * RS, clamp((v[2] - .12) * 4, 0, 1) * ease(mapA) * (1 - (b.play || 0) * .9) * lf); });
     { const cq = conquest(p), la = p._la instanceof Map ? p._la : (p._la = new Map()), pm = b.play || 0;
       cq.items.filter(x => x.g > .001 && x.dir).sort((a, c) => c.share - a.share).slice(0, 10).forEach(x => { const v = viewOf(p, x.dir); if (v[2] < .2) return;
-        const zA = la.get(x.id) || 0, op = clamp((v[2] - .2) * 3, 0, 1) * (1 - pm + pm * zA) * ease(mapA); if (op < .02) return;
+        const zA = la.get(x.id) || 0, op = clamp((v[2] - .2) * 3, 0, 1) * (1 - pm + pm * zA) * ease(mapA) * lf; if (op < .02) return;
         place(lab('z' + x.id, `<b>${esc(x.title || '')}</b>${regName(p, x)}`, 'zn'), pr.x + v[0] * r, pr.y - v[1] * r + 8 * RS, op); }); }
   }
   hlTick(dt);
@@ -4843,7 +4879,7 @@ function renderPlanet(dt){ PASS.clear();
   bodies.sort((a, b) => b.w - a.w); useSP(); bodies.forEach(b=>{if(b.pd9===p&&pd10FocusDraw(p,b,dt))return;drawBody(b);});
 }
 function tapPlanet(x, y){
-  if (!curP) return false; const {p, r} = curP; const dx = (x - curP.x) / r, dy = -(y - curP.y) / r; const d2 = dx * dx + dy * dy; if (d2 > 1) return false;
+  if (!curP || pdDive() > .05) return false; /* en plongée, la vue orbitale n'est plus à l'écran : pas de zone touchée au hasard */ const {p, r} = curP; const dx = (x - curP.x) / r, dy = -(y - curP.y) / r; const d2 = dx * dx + dy * dy; if (d2 > 1) return false;
   const s = surfOf(p, [dx, dy, Math.sqrt(1 - d2)]); let best = -1, bd = -2;
   if (PD10Host && pd10ActTap(p, s)) return true;   // V10fp · interactions (?world10=1&v10act=1) : une ville touchée passe avant la zone ; sinon rien ne change
   p.terr.slice(0, 12).forEach((t, i) => { const d = dot(s, seedDir(t)); if (d > bd){ bd = d; best = i; } });
@@ -5171,22 +5207,14 @@ function updRadio(){ const n = (mode === 'system' || mode === 'planet') ? liveNo
   if (!radio && actx && au.paused && radioAuto !== (ownerId || '') + n.t){ radioAuto = (ownerId || '') + n.t; toggleRadio(true); }
   const h = `<span class="bars"><i></i><i></i><i></i><i></i></span><span><b>${radio ? 'En direct, autour de toi' : 'Signal capté'}</b> · ${esc(n.pn || 'une planète')} émet « ${esc(n.t)} »${n.a ? ' — ' + esc(n.a) : ''}${n.src ? ' · ' + srcName(n.src) : ''}</span>`;
   if (radioEl._h !== h){ radioEl.innerHTML = h; radioEl._h = h; } radioEl.classList.toggle('on', !!radio); }
-function radioFX(){ if (rfx || !actx) return rfx; try { sndInit();
-  const src = actx.createMediaElementSource(ra), lp = actx.createBiquadFilter(), pan = actx.createPanner(), g = actx.createGain(), wet = actx.createGain();
-  lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = .5;
-  pan.panningModel = PANM; pan.distanceModel = 'linear'; pan.refDistance = 1; pan.maxDistance = 1e4; pan.rolloffFactor = 0;
-  src.connect(lp); lp.connect(pan); pan.connect(g); g.gain.value = 0; g.connect(actx.destination); wet.gain.value = 0; g.connect(wet); if (SND.rev) wet.connect(SND.rev);
-  const nb = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .002 ? 6 : 1);
-  const ns = actx.createBufferSource(); ns.buffer = nb; ns.loop = true; const nf = actx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 2600; nf.Q.value = .4; const ng = actx.createGain(); ng.gain.value = 0;
-  ns.connect(nf); nf.connect(ng); ng.connect(pan); ns.start();
-  rfx = {g, lp, pan, wet, ng}; } catch(e){ rfx = null; } return rfx; }
+/* Phase 5 · la radio sort en <audio> natif (plus de createMediaElementSource : une fois branché, l'élément ne sortait plus que par Web Audio,
+   suspendu écran verrouillé sur iOS). La place dans l'espace devient un simple volume selon la distance (iOS l'ignore : volume plein). */
+function radioFX(){ return null; }
 /* place the host's music in space: direction from the camera, distance sets level, air and reverb */
-function radioSpatial(dt){ if (!rfx || !radio || !actx || !VIEW) return; const t = actx.currentTime, n = radio.n;
-  const i = VIEW.planets.findIndex(p => p.id === n.pid); const P = i >= 0 ? planetPos(VIEW.planets[i], i) : [0, 0, 0], R = i >= 0 ? bodyR(VIEW.planets[i]) : 1.5;
-  const rel = [P[0] - EYE[0], P[1] - EYE[1], P[2] - EYE[2]], d = Math.hypot(...rel) || 1, v = toView(rel).map(x => x / d);
-  if (rfx.pan.positionX){ rfx.pan.positionX.setTargetAtTime(v[0], t, .05); rfx.pan.positionY.setTargetAtTime(v[1], t, .05); rfx.pan.positionZ.setTargetAtTime(v[2], t, .05); } else rfx.pan.setPosition(v[0], v[1], v[2]);
-  const near = clamp(1 / (1 + Math.pow(d / (R * 9), 1.3)), 0, 1), lvl = clamp(.12 + near * 1.05, 0, 1) * (SND.mix > 0 ? SND.mix * SND.mix * (3 - 2 * SND.mix) : 0);
-  rfx.g.gain.setTargetAtTime(lvl, t, .08); rfx.lp.frequency.setTargetAtTime(700 + 19000 * near * near, t, .1); rfx.wet.gain.setTargetAtTime(.35 * (1 - near), t, .1); rfx.ng.gain.setTargetAtTime(.015 * (1 - near), t, .2); }
+function radioSpatial(dt){ if (!radio || !VIEW) return; if (!rfx){ const n = radio.n, i = VIEW.planets.findIndex(p => p.id === n.pid); if (i < 0) return;
+    const P = planetPos(VIEW.planets[i], i), R = bodyR(VIEW.planets[i]), d = Math.hypot(P[0] - EYE[0], P[1] - EYE[1], P[2] - EYE[2]) || 1;
+    const near = clamp(1 / (1 + Math.pow(d / (R * 9), 1.3)), 0, 1), lvl = clamp(.12 + near * 1.05, 0, 1) * (SND.mix > 0 ? SND.mix * SND.mix * (3 - 2 * SND.mix) : 0);
+    try { const v = ra.volume + (lvl - ra.volume) * Math.min(1, (dt || 0) * 6); if (Math.abs(v - ra.volume) > .002) ra.volume = v; } catch(e){} } }
 let radioT = 0, radioAuto = '';
 async function toggleRadio(auto){ unlockAudio(); if (radio){ if (!auto) stopRadio(); return; } const n = liveNow(); if (!n) return;
   if (!au.paused){ if (auto) return; au.pause(); }
@@ -5245,31 +5273,38 @@ $('#cineCatch').addEventListener('pointerdown', e => { e.preventDefault(); exitC
 addEventListener('keydown', () => { if (cine) exitCine(); }, true);
 document.addEventListener('pointerdown', () => { lastInteract = performance.now(); }, true);
 /* V9.3 · au repos, l'interface s'efface presque ; elle revient au premier toucher (rien ne change pendant une saisie, un menu, une fiche ou le guide) */
-const PD93Z = {t: performance.now() + 5000, on: false, sw: 0};   // 1er effacement plus tardif à l'ouverture
-function pd93Wake(e){ PD93Z.t = performance.now(); if (!PD93Z.on) return; PD93Z.on = false; document.body.classList.remove('pd93z');
+const PD93Z = {t: performance.now() + 5000, on: false, sw: 0, ext: false, w: -1e9};   // 1er effacement plus tardif à l'ouverture ; ext : horloge tenue par le pack (Phase 5)
+function pd93Wake(e){ PD93Z.t = performance.now(); if (!PD93Z.on) return; PD93Z.on = false; PD93Z.w = PD93Z.t; document.body.classList.remove('pd93z');
   const h = e && e.type === 'pointerdown' && e.target && e.target.closest ? e.target.closest('#top,#filters,#rail,#accountBtn,#guestExit,#card,#gp') : null;
   if (h) PD93Z.sw = performance.now(); }   // toucher sur l'interface presque invisible : il la fait revenir sans appuyer sur un bouton qu'on ne voyait pas
 ['pointerdown', 'keydown', 'wheel'].forEach(ev => addEventListener(ev, pd93Wake, {capture: true, passive: true}));
 addEventListener('click', e => { const s = PD93Z.sw; PD93Z.sw = 0; if (s && performance.now() - s < 900){ e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-setInterval(() => { if (PD93Z.on || performance.now() - PD93Z.t < 4200) return; const b = document.body, ae = document.activeElement;
-  try { if (sheetOpen || MENU.open || tutoI >= 0 || b.classList.contains('menu') || b.classList.contains('kbt')) return; } catch(e){ return; }
-  if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
-  const g = document.getElementById('authGate'); if (g && !g.hidden && !g.classList.contains('pdi')) return;
-  for (const id of ['mpanel', 'tuto', 'evo']){ const el = document.getElementById(id); if (el && !el.classList.contains('off')) return; }
-  const m = document.getElementById('rx9m'); if (m && m.classList.contains('on')) return;
-  PD93Z.on = true; b.classList.add('pd93z'); }, 700);
+// Conditions qui empêchent l'effacement (feuille, menu, guide, clavier, champ actif, porte de connexion, panneaux) : partagées avec le pack.
+function pd93Blocked(){ const b = document.body, ae = document.activeElement;
+  try { if (sheetOpen || MENU.open || tutoI >= 0 || b.classList.contains('menu') || b.classList.contains('kbt')) return true; } catch(e){ return true; }
+  if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return true;
+  const g = document.getElementById('authGate'); if (g && !g.hidden && !g.classList.contains('pdi')) return true;
+  for (const id of ['mpanel', 'tuto', 'evo']){ const el = document.getElementById(id); if (el && !el.classList.contains('off')) return true; }
+  const m = document.getElementById('rx9m'); if (m && m.classList.contains('on')) return true;
+  return false; }
+setInterval(() => { if (PD93Z.ext || PD93Z.on || performance.now() - PD93Z.t < 4200) return; if (pd93Blocked()) return;
+  PD93Z.on = true; document.body.classList.add('pd93z'); }, 700);
+/* Phase 5 · pack cosmique (?cosmic=1) : une seule horloge de masquage. Le HUD à une main (src/ui/thumb-hud.mjs) la prend (own) : 4 s après
+   le dernier relâché, mêmes conditions (blocked), jamais pendant un geste ni lecteur en pause ; il pose et retire body.pd93z lui-même. */
+window.PD93 = {own(v){ PD93Z.ext = PIV.ext = !!v; if (!v) PIV.dio = false; }, dio(v){ PIV.dio = !!v; }, blocked: pd93Blocked, get paused(){ return au.paused; }, get on(){ return PD93Z.on; },
+  set(v){ v = !!v; if (v === PD93Z.on) return; PD93Z.on = v; if (!v){ PD93Z.t = performance.now(); PD93Z.w = PD93Z.t; } document.body.classList.toggle('pd93z', v); }};
 function fade(dt){ const f = $('#flash'); const fo = parseFloat(f.style.opacity || 0); if (fo > 0) f.style.opacity = Math.max(0, fo - dt * 1.6); }
 function frame(now, once){
   if (!running && !once) return;
   if (!once){ const iv = 1000 / pdCap(); if (now - lastDraw < iv - 3){ pdQueueFrame(); return; } lastDraw = now - lastDraw < iv * 1.5 ? lastDraw + iv : now; } else lastDraw = now; PD_REC_BODIES.length=0; SHOT_PT = null; ambTick(Math.min(.05, (now - last) / 1000));
   const rawDt = Math.min(.25, (now - last) / 1000); const dt = Math.min(.05, rawDt); last = now; time = now / 1000 - T0;
-  FDT = rawDt; perf(dt); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
+  FDT = rawDt; perf(dt); if (PDDIAG) PDDIAG.tick(rawDt); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
   if (mode !== 'splash' && !cine) FOV = lerp(FOV, FOV0, 1 - Math.exp(-dt * 2.2));
   POST.flash = Math.max(0, POST.flash - dt * 3); POST.shaft = lerp(POST.shaft, POST.shaftT, 1 - Math.exp(-dt * 5)); POST.shaftT = 0; POST.zb = mode === 'splash' || cine ? 0 : speedFx() * 1.1; POST.zc[0] = POST.zc[1] = .5; POST.mb[0] = POST.mb[1] = 0; POST.ca = POST.ca < .003 ? 0 : lerp(POST.ca, 0, 1 - Math.exp(-dt * 3)); POST.bloom = lerp(POST.bloom, (cine ? .5 + beatLvl * .25 : .38) * (1 + 1.1 * (1 - ECLs)), 1 - Math.exp(-dt * 6)); if (mode !== 'system') ECL = 1; ECLs = lerp(ECLs, ECL, 1 - Math.exp(-dt * 4));
   if (ECL < .45 && !eclOn){ eclOn = true; POST.flash = Math.max(POST.flash, .1); if (actx && SND.bus && SND.amb){ const t = actx.currentTime; tone(58, t, 3.2, .06, 'sine', true, 44); swell(t, 1.6, .02, 900, 200); } }
   else if (ECL > .8 && eclOn){ eclOn = false; POST.flash = Math.max(POST.flash, .22); if (actx && SND.bus && SND.amb){ const t = actx.currentTime; tone(1568, t, 1.4, .008); tone(2093, t + .05, 1.2, .006); } }
   const AF = !!(cine && cine.album && cine.t > 1.6);
-  if(PD10Host&&(mode!=='planet'||AF))PD10Host.leave();if(PD10ACT.i>=0){if(mode!=='planet'||AF||PD10ACT.miss>2)pd10ActHide();else PD10ACT.miss++;}   // V10fp : panneau retiré si la passe V10 ne l'a pas suivi depuis 3 images
+  if(PD10Host&&(mode!=='planet'||AF))PD10Host.leave();{const dvu=pdDive()>.3;if(dvu!==PDDV){PDDV=dvu;document.body.classList.toggle('pdDive',dvu);}}   /* pack cosmique : cartes de la planète effacées au ras du sol */if(PD10ACT.i>=0){if(mode!=='planet'||AF||PD10ACT.miss>2)pd10ActHide();else PD10ACT.miss++;}   // V10fp : panneau retiré si la passe V10 ne l'a pas suivi depuis 3 images
   if (mode === 'splash'){
     if (warpT >= 0){ warpT += rawDt / 4.2; const f = $('#flash'); f.style.opacity = clamp((warpT - .86) / .14, 0, 1) * .8; }
     if (INTRO.gl) introGL(); else renderSplash(dt); if (warpT < 0) fade(dt);
@@ -5284,7 +5319,7 @@ function frame(now, once){
   const scOn = !!(SCP && SCP.playing && au.paused);
   if (!cine && !HL && !OUTRO && !STORY && !INTRO.on && warpT < 0 && ((!au.paused && Q.length) || scOn) && document.activeElement.tagName !== 'INPUT' && card.classList.contains('off')){
     const alb = !scOn && isAlbumTrack(Q[qi]), ok = scOn ? ((mode === 'system' || mode === 'planet') && !!VIEW && VIEW.planets.some(x => x.id === SCP.pid)) : alb ? (mode === 'system' || mode === 'planet' || mode === 'galaxy') : ((mode === 'system' || mode === 'planet') && ((VIEW === SYS && playingPlanet()) || pdVisitPid()));
-    if (ok){ const idle = performance.now() - lastInteract, away = alb && !((mode === 'system' || mode === 'planet') && (VIEW === GD || (VIEW === SYS && SYS.planets.some(x => x.id === qPlanet)))), need = away ? 24000 : sheetOpen ? 16000 : 11000; if ((cineArm && performance.now() - cineArm > need && idle > need) || idle > (away ? 60000 : 45000)) startCine(); } }
+    if (ok && !(PIV.ext && PIV.dio)){ const idle = performance.now() - lastInteract, away = alb && !((mode === 'system' || mode === 'planet') && (VIEW === GD || (VIEW === SYS && SYS.planets.some(x => x.id === qPlanet)))), need = away ? 24000 : sheetOpen ? 16000 : 11000; if ((cineArm && performance.now() - cineArm > need && idle > need) || idle > (away ? 60000 : 45000)) startCine(); } }
   if (cine && !Q.length && !scOn) exitCine();
   if (cine && cine.sc && !scOn && !(SCP && SCP.w)) exitCine();
   if (MENU.open && mode !== 'system') closeMenu(true);
@@ -5313,7 +5348,7 @@ function arrive(){ setTimeout(() => document.body.classList.remove('pdT'), 380);
 function pdPivot(p, ax, an){ if (!p || !(Math.abs(an) > 1e-6)) return; const q = qMul(p._q || [0, 0, 0, 1], qAx(ax, -an)), l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; p._q = [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; }
 function pdDragPivot(dx, dy){ const p = curP && curP.p; if (!p) return; const an = Math.hypot(dx, dy) * clamp(1.15 / Math.max(60, (curP.r || 120) / Math.max(RS, .2)), .004, .012); if (an < 1e-5) return;
   const F = pdFrameW(curP.x, curP.y), ax = [F[0][0] * dy + F[1][0] * dx, F[0][1] * dy + F[1][1] * dx, F[0][2] * dy + F[1][2] * dx]; pdPivot(p, ax, an);
-  const now = performance.now(), dts = clamp((now - (PIV.t || now - 16)) / 1000, .008, .1), w = Math.min(an / dts, 6); PIV.t = now;
+  const now = performance.now(), dts = clamp((now - (PIV.t || now - 16)) / 1000, .008, .1), w = PIV.ext ? (PD10_RED ? 0 : Math.min(an / dts, 4.5)) : Math.min(an / dts, 6); PIV.t = now;   // Phase 5, pack : 4,5 rad/s, aucun élan en « réduire les animations »
   PIV.w = PIV.p === p ? PIV.w * .45 + w * .55 : w; PIV.p = p; const l = Math.hypot(ax[0], ax[1], ax[2]) || 1; PIV.ax = [ax[0] / l, ax[1] / l, ax[2] / l]; }
 function pdPivotHeld(p){ return !!(cine && PDPIV.on && PDPIV.pid === p.id); }   // un plan cinématique tient la pose de sa planète
 /* V9 · plans qui font pivoter la planète comme au doigt : « tournant » (un tour complet sur un axe incliné, pôles compris)
@@ -5346,14 +5381,14 @@ cv.addEventListener('pointermove', e => {
       cam.g.t = [cam.g.t[0] - CR[0] * dx * k + fx[0] / fl * dy * k, 0, cam.g.t[2] - CR[2] * dx * k + fx[2] / fl * dy * k]; gManual = false; }
     else if (!MENU.open){ cam.g.yaw -= dx * .006; cam.g.pitch = clamp(cam.g.pitch + dy * .004, .02, 1.45); }
   } else if (ptrs.size === 2 && pinch){ const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (mode === 'planet' || (mode === 'system' && focus)) pz = clamp(pinch.pz * pinch.d / Math.max(d, 1), .2, 1.8); else cam.g.dist = clamp(pinch.dist * pinch.d / Math.max(d, 1), 2.5, 600);
+    if (mode === 'planet' || (mode === 'system' && focus)) pz = clamp(pinch.pz * pinch.d / Math.max(d, 1), pdZoomMin(), 1.8); else cam.g.dist = clamp(pinch.dist * pinch.d / Math.max(d, 1), 2.5, 600);
     if (mode === 'planet' && curP){ const an = Math.atan2(b.y - a.y, b.x - a.x), da = wrapA(an - pinch.a, 0); pinch.a = an; if (Math.abs(da) > 1e-4 && Math.abs(da) < .6){ const F = pdFrameW(curP.x, curP.y); pdPivot(curP.p, F[2], -da); } } }
 });
 const endPtr = e => { const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size){ dragging = false; if (performance.now() - PIV.t > 90 || gestureMulti) PIV.w = 0; }
-  if (p && !gestureMulti && !ptrs.size && p.moved < 14 && performance.now() - p.t0 < 550) { const r=cv.getBoundingClientRect(); tap((e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height); }
+  if (p && !gestureMulti && !ptrs.size && p.moved < 14 && performance.now() - p.t0 < 550 && !(PD93Z.ext && p.t0 - PD93Z.w < 350)) { const r=cv.getBoundingClientRect();   /* Phase 5 : un toucher commencé dans les 350 ms du réveil du HUD ne sélectionne rien */ tap((e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height); }
   if (!ptrs.size) gestureMulti = false; if (mode === 'splash'){ tilt.tx = 0; tilt.ty = 0; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch = null; dragging = false; });
-cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'planet' || (mode === 'system' && focus)){ pz = clamp(pz * Math.exp(e.deltaY * .0015), .2, 1.8); return; } if (mode === 'system' || mode === 'galaxy') cam.g.dist = clamp(cam.g.dist * Math.exp(e.deltaY * .0012), 2.5, 600); }, {passive: false});
+cv.addEventListener('wheel', e => { e.preventDefault(); if (mode === 'planet' || (mode === 'system' && focus)){ pz = clamp(pz * Math.exp(e.deltaY * .0015), pdZoomMin(), 1.8); return; } if (mode === 'system' || mode === 'galaxy') cam.g.dist = clamp(cam.g.dist * Math.exp(e.deltaY * .0012), 2.5, 600); }, {passive: false});
 function tap(x, y){
   if (mode === 'splash'){ if (splashHit && Math.hypot(x - splashHit.x, y - splashHit.y) < splashHit.r) pdSplashGo(); return; }
   if (mode === 'planet'){ const hit = tapPlanet(x, y); if (!hit && sheetOpen) closeSheet(true); return; }
@@ -6524,8 +6559,13 @@ function load(){ const t = TRACKS.get(Q[qi]); if (!t) return; if (!t.blob && !t.
 let LOGO_ART = null; function logoArt(){ if (LOGO_ART) return LOGO_ART; try { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(im, 0, 0, 512, 512);
     c.toBlob(bl => { if (bl){ LOGO_ART = URL.createObjectURL(bl); msMeta(); } }, 'image/jpeg', .9); }; im.src = LOGO; } catch(e){} return null; }
 const isAlbumTrack = id => GD_IDS.includes(id);
-function msMeta(){ try { const t = TRACKS.get(Q[qi]); if (!t) return; const alb = isAlbumTrack(Q[qi]), p = SYS.planets.find(x => x.id === qPlanet), art = (PDART.on && PDART.url && ART === PDART.url) ? ART : alb ? (ART && ARTF.length && artPid === qPlanet ? ART : logoArt()) : ART;
-  navigator.mediaSession.metadata = new MediaMetadata({title: t.title, artist: t.artist || (alb ? 'GuillaumDot' : ''), album: alb ? 'PlanèteDot' : p ? p.name : 'planèteDot', artwork: art ? [{src: art, sizes: art === LOGO_ART ? '512x512' : (PDART.url && art === PDART.url) ? PDART.size : '240x240', type: 'image/jpeg'}] : []}); } catch(e){} }
+function msMeta(){ try { const t = TRACKS.get(Q[qi]); if (!t) return; const alb = isAlbumTrack(Q[qi]), p = SYS.planets.find(x => x.id === qPlanet);
+  // Phase 5 : illustration = pochette alien (fichiers fixes, toujours disponibles écran verrouillé) ; morceaux de l'album : « Dot », « Planète Dot ».
+  // Les vignettes de la planète ne vont plus à l'écran verrouillé ; métadonnées refaites seulement quand elles changent.
+  pdMsArtLoad(); const artist = alb ? pdMsArtist(t.artist) : t.artist || '', album = alb ? PD_MS_ALBUM : p ? p.name : PD_MS_ALBUM, key = t.title + '|' + artist + '|' + album + '|' + PD_MS_ART.length;
+  if (navigator.mediaSession.metadata && msMeta.key === key) return; msMeta.key = key;
+  navigator.mediaSession.metadata = new MediaMetadata({title: t.title, artist, album, artwork: PD_MS_ART}); } catch(e){} }
+addEventListener('pd-ms-art', () => msMeta());
 /* the playing planet, as it is on screen right now, becomes the artwork of the system media card */
 const shotCv = document.createElement('canvas'); shotCv.width = shotCv.height = 240;
 const ARTF = []; let artT = -99, artI = 0, artPid = null;
@@ -6593,7 +6633,10 @@ function next(d = 1){ if (!Q.length) return; if (!XF.on) try { PDA.nav('track');
 /* V6.3 · between two songs: the end fades (where the system allows it), a breath of light crosses the space, the next song rises; the title slides in */
 const XF = {on: false, at: -1, pq: -1};
 let auFadeGeneration = 0;
-function auFade(to, dur){ const generation = ++auFadeGeneration; try { const v0 = au.volume, t0 = performance.now(); const st = () => { if (generation !== auFadeGeneration) return; const k = dur > 0 ? Math.min(1, Math.max(0, (performance.now() - t0) / (dur * 1000))) : 1; try { au.volume = clamp(v0 + (to - v0) * k * k * (3 - 2 * k), 0, 1); } catch(e){} if (k < 1) requestAnimationFrame(st); }; st(); } catch(e){} }
+/* Phase 5 · fondu du lecteur sur une horloge (setInterval + performance.now), plus sur l'image (rAF gelé écran verrouillé : le volume restait à 0,15).
+   Page cachée (écran verrouillé, appli en arrière-plan) : le volume final est posé tout de suite, sans attendre de minuteur. */
+let auFadeTimer = 0;
+function auFade(to, dur){ const generation = ++auFadeGeneration; clearInterval(auFadeTimer); auFadeTimer = 0; try { const v0 = au.volume, t0 = performance.now(), end = clamp(to, 0, 1); const st = () => { if (generation !== auFadeGeneration) return; const k = dur > 0 && !document.hidden ? Math.min(1, Math.max(0, (performance.now() - t0) / (dur * 1000))) : 1; try { au.volume = k >= 1 ? end : clamp(v0 + (to - v0) * k * k * (3 - 2 * k), 0, 1); } catch(e){} if (k >= 1){ clearInterval(auFadeTimer); auFadeTimer = 0; } }; st(); if (generation === auFadeGeneration && dur > 0 && !document.hidden && au.volume !== end) auFadeTimer = setInterval(st, 40); } catch(e){} }
 au.addEventListener('timeupdate', () => { if (!au.duration || au.paused || XF.at === qi || Q.length < 2 || (typeof radio !== 'undefined' && radio)) return; const rem = au.duration - au.currentTime;
   if (XF.pq !== qi && au.currentTime > Math.min(20, au.duration * .5)){ XF.pq = qi; try { const nt = TRACKS.get(Q[(qi + 1) % Q.length]); if (nt && !nt.blob && !nt.pre){ nt.pre = true; if (nt.url) fetchBlob(nt.url).then(b => { if (!nt.blob) nt.blob = b; }).catch(() => { nt.pre = false; }); else ensureBlob(nt).catch(() => {}); } } catch(e){} }   // the next song is ready before this one ends
   if (rem < 1.6 && rem > 0){ XF.on = true; XF.at = qi; try { PDA.nav('track'); } catch(e){} auFade(.15, rem * .9); POST.flash = Math.max(POST.flash, .06); } });
@@ -6925,7 +6968,7 @@ const PDQ = {fxDp: [1, 1.5, 2][TIER], rings: [14, 20, 26][TIER], strands: [32, 5
 const PD_WAIT_TXT = 'Ouverture de ta session… Tu peux aussi explorer sans compte.';
 let pdSess = 0;   // 0 : pas encore suivie, 1 : en cours, 2 : terminée
 (function(){ const st = document.createElement('style'); st.textContent =
-  '#pdWait{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 38px);z-index:10001;transform:translate(-50%,10px);display:flex;align-items:center;gap:10px;padding:10px 17px;border-radius:999px;background:rgba(10,16,34,.5);border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:rgba(226,233,255,.86);font:500 13px/1.2 var(--font,system-ui);letter-spacing:.01em;opacity:0;transition:opacity .45s ease,transform .45s ease;pointer-events:none;white-space:nowrap}' +
+  '#pdWait{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 38px);z-index:10001;transform:translate(-50%,10px);display:flex;align-items:center;gap:10px;padding:10px 17px;border-radius:999px;background:rgba(10,16,34,.7);border:1px solid rgba(255,255,255,.1);color:rgba(226,233,255,.86);font:500 13px/1.2 var(--font,system-ui);letter-spacing:.01em;opacity:0;transition:opacity .45s ease,transform .45s ease;pointer-events:none;white-space:nowrap}' +
   '#pdWait.on{opacity:1;transform:translate(-50%,0)}#pdWait i{flex:none;width:7px;height:7px;border-radius:50%;background:#3aa8ff;box-shadow:0 0 10px #3aa8ff;animation:pdWaitP 1.1s ease-in-out infinite}' +
   '@keyframes pdWaitP{50%{opacity:.25;transform:scale(.7)}}@media(prefers-reduced-motion:reduce){#pdWait i{animation:none}}';
   document.head.appendChild(st); })();
@@ -7550,7 +7593,7 @@ async function pdLiveClick(){
 }
 (function(){
   const b=document.createElement('button');b.id='pd-live-radio';b.type='button';b.textContent='♫ Radio galaxie';b.onclick=pdLiveClick;document.body.appendChild(b);
-  const style=document.createElement('style');style.textContent='body.pd-live #radio{display:none!important}body:has(#sheet:not(.off)) #pd-live-radio{opacity:0;pointer-events:none}#pd-live-radio{display:none;position:fixed;bottom:calc(142px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;border:1px solid rgba(140,205,255,.5);border-radius:30px;background:rgba(7,22,45,.82);color:#e8f6ff;padding:12px 20px;backdrop-filter:blur(18px);box-shadow:0 0 32px rgba(75,160,245,.22);font:600 13px system-ui;max-width:90vw;white-space:nowrap}';document.head.appendChild(style);
+  const style=document.createElement('style');style.textContent='body.pd-live #radio{display:none!important}body:has(#sheet:not(.off)) #pd-live-radio{opacity:0;pointer-events:none}#pd-live-radio{display:none;position:fixed;bottom:calc(142px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;border:1px solid rgba(140,205,255,.5);border-radius:30px;background:rgba(7,22,45,.82);color:#e8f6ff;padding:12px 20px;box-shadow:0 0 32px rgba(75,160,245,.22);font:600 13px system-ui;max-width:90vw;white-space:nowrap}';document.head.appendChild(style);
   setInterval(()=>{if(authUser&&!readonly)pdLivePublish();if(readonly){pdLivePoll()}else{b.style.display='none';PDLIVE.active=false;document.body.classList.remove('pd-live')}},6000);
   au.addEventListener('play',()=>{if(authUser)pdLivePublish()});
   au.addEventListener('pause',()=>{if(authUser)pdLivePublish()});
@@ -7560,7 +7603,7 @@ async function pdLiveClick(){
 (function(){
   const css = document.createElement('style');
   css.textContent = `#pd-audio-test{position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:9999;background:#0d1f39;color:#d9f5ff;border:1px solid #6ed2ff;border-radius:22px;padding:10px 14px;font:600 12px system-ui}
-#pdaPanel{position:fixed;left:50%;bottom:calc(122px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9998;width:min(94vw,380px);max-height:70vh;overflow:auto;padding:14px 14px 12px;border-radius:20px;border:1px solid rgba(140,205,255,.35);background:rgba(6,14,32,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#e6f2ff;font:12px/1.45 system-ui;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+#pdaPanel{position:fixed;left:50%;bottom:calc(122px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9998;width:min(94vw,380px);max-height:70vh;overflow:auto;padding:14px 14px 12px;border-radius:20px;border:1px solid rgba(140,205,255,.35);background:rgba(6,14,32,.92);color:#e6f2ff;font:12px/1.45 system-ui;box-shadow:0 18px 60px rgba(0,0,0,.5)}
 #pdaPanel[hidden]{display:none}#pdaPanel h4{margin:0 0 8px;font:600 14px system-ui;display:flex;justify-content:space-between;align-items:center}
 #pdaPanel .r{display:flex;gap:6px;margin:2px 0}#pdaPanel .r b{font-weight:600;color:#fff}#pdaPanel .k{color:#9ec6f0;min-width:88px}
 #pdaPanel .ok{color:#7dffb0}#pdaPanel .bad{color:#ffb4a8}#pdaPanel .row{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
@@ -7613,8 +7656,34 @@ body:has(#sheet:not(.off)) #pd-audio-test{opacity:0;pointer-events:none}
     if (x.dataset.a === 'copy'){ const txt = JSON.stringify(report(), null, 1); try { await navigator.clipboard.writeText(txt); toast('Rapport copié : colle-le dans ta conversation'); }
       catch(err){ const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Rapport copié'); } catch(_){ toast('Copie impossible'); } ta.remove(); } }
     draw(); };
-  window.PDAudio = {report, preview: k => PDA.preview(k), get state(){ return actx ? actx.state : 'absent'; }};
+  window.PDAudio = {report, preview: k => PDA.preview(k), get state(){ return actx ? actx.state : 'absent'; },
+    // Pack cosmique · LOT 7 (?cosmic=1) : lecture seule pour l'ambiance du diorama (même contexte, même limiteur, mêmes réglages) et le spectre rejoué du morceau.
+    get ctx(){ return actx; }, get master(){ return PDA.S.ok ? PDA.master : null; }, get ui(){ return SND.bus; }, get snd(){ return SND; }, get spec(){ return SPEC.live ? fbuf : null; }, get music(){ return PDA.S.music; }};
 })();
+/* Pack cosmique · LOT 8 (?cosmic=1) : pont social des Voyageurs de Piste et du Code-Planète (inerte tant que le pack ne le lit pas).
+   Aucune table ni colonne nouvelle : une trace est un signal existant (galaxy_transmissions, kind signal, payload.lt = 1) envoyé au propriétaire
+   de la planète visitée par pushSignal ; sa propre planète, invité ou hors ligne : la trace reste locale (le pack la garde sur l'appareil).
+   La réception passe par la mémoire sociale déjà relue (INBOX, MYSIG). importPlanet : Code-Planète → nouvelle planète, mêmes bornes que sanitize. */
+window.PDSocial = {
+  get online(){ return !!(sb && authUser && !guestMode && navigator.onLine !== false); },
+  get dest(){ return readonly && authUser && !guestMode && pdUuid(ownerId) && ownerId !== authUser.id ? ownerId : ''; },
+  get name(){ return SYS ? String(SYS.user || '').slice(0, 30) : ''; }, get sys(){ return SYS ? String(SYS.name || '').slice(0, 40) : ''; },
+  get inbox(){ return INBOX; }, get sent(){ return MYSIG; }, get mine(){ return !readonly; },
+  now(){ const n = nowInfo(), p = n && SYS ? SYS.planets.find(x => x.id === n.pid) : null; return n ? {t: n.t, a: n.a, src: n.src, type: p ? p.type : 0} : null; },
+  send(t){ return pushSignal({id: uid(), type: 'signal', to: t.to, n: String(t.n || '').slice(0, 40), lt: 1, msg: String(t.msg || '').slice(0, 140),
+    track: Array.isArray(t.track) ? t.track.slice(0, 3).map(x => String(x || '').slice(0, 80)) : null, planet: String(t.planet || '').slice(0, 40), planetName: String(t.planetName || '').slice(0, 40),
+    look: Array.isArray(t.look) ? [t.look[0] | 0, t.look[1] | 0] : [0, 0], fromName: SYS.user, fromSys: SYS.name, ts: Date.now()}); },
+  clean(s){ return pd9Clean(s); },
+  importPlanet(d){
+    if (guestMode || !SYS || readonly) return {ok: false, msg: 'Ouvre ton propre système pour y ajouter une planète.'};
+    if (SYS.planets.length >= slots(SYS)) return {ok: false, msg: `Toutes tes orbites sont occupées. Ton étoile en ouvrira une nouvelle au niveau ${level(SYS.xp) + 1}.`};
+    const v = sanitize({planets: [d]}), p = v && v.planets[0]; if (!p) return {ok: false, msg: 'Code-Planète illisible.'};
+    const np = makePlanet(p.name, p.type, {generatorVersion: p.generatorVersion, size: p.size, c1: p.c1, c2: p.c2, atH: p.atH, atmo: p.atmo, ring: p.ring, ringH: p.ringH, ringTilt: p.ringTilt,
+      ringRoll: p.ringRoll, moons: p.moons, clouds: p.clouds, spin: p.spin, tilt: p.tilt, seed: p.seed, emo: p.emo, auto: false, org: 'manual', xp: 0});
+    np.from = {user: 'Code-Planète', sys: ''}; SYS.planets.push(np); save();
+    return {ok: true, id: np.id, msg: `${np.name} rejoint ton système : même graine, même monde.`};
+  }
+};
 /* ================= V6.9 · partage automatique fiable, liens directs, mot de passe oublié, mesure de fluidité ================= */
 var PDRT = {ok: false, full: 0};   // the realtime channel replaces the full map download while it is connected
 /* ---------- public music: shared by the owner's device, in the background ---------- */
@@ -7698,7 +7767,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden || !sb
   let shown = false;
   function askNew(){ if (shown) return; shown = true;
     const o = document.createElement('div'); o.id = 'pdNewPw'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
-    o.style.cssText = 'position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(1,2,8,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:20px';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(1,2,8,.82);padding:20px';
     o.innerHTML = `<form style="width:min(92vw,380px);padding:24px;border-radius:24px;border:1px solid rgba(160,200,255,.25);background:rgba(8,13,28,.94);color:#eef6ff;font:15px var(--font)">
       <p style="margin:0 0 6px;font-size:11px;letter-spacing:.2em;color:#9fd0ff">TON UNIVERS MUSICAL</p><h2 style="margin:0 0 14px;font-size:22px">Choisis un nouveau mot de passe</h2>
       <input id="pdNewPwI" type="password" autocomplete="new-password" minlength="8" required placeholder="8 caractères minimum" style="width:100%;box-sizing:border-box;min-height:48px;border-radius:14px;border:1px solid rgba(160,200,255,.25);background:rgba(255,255,255,.07);color:#fff;font:16px var(--font);padding:0 14px">
@@ -7724,7 +7793,7 @@ const pdGateUp = () => { const g = document.getElementById('authGate'); return !
 const pdCap = () => (STORY || (mode === 'splash' && !INTRO.on && pdGateUp())) ? 30 : FCAP;
 const pdHold = () => INTRO.on || OUTRO || !!STORY || (document.getElementById('authGate') || {classList: {contains: () => false}}).classList.contains('rise');
 { const st = document.createElement('style');
-  st.textContent = '@keyframes pdRise{from{opacity:0;transform:translateY(48px) scale(.94)}}#authGate.rise .auth-card{will-change:transform,opacity}#authGate{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}' +
+  st.textContent = '@keyframes pdRise{from{opacity:0;transform:translateY(48px) scale(.94)}}#authGate.rise .auth-card{will-change:transform,opacity}#authGate{}' +
     '#tuto .tb{flex-wrap:wrap;gap:8px}#tuto .tdots{flex:1 0 100%;justify-content:center;margin:0 0 2px}#tuto .tb>span{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}#tuto .tb>span .btn{margin:0!important;white-space:nowrap}#tuto #tuAct{order:-1;flex:1 1 100%;justify-content:center}#tuto #tuSkip{margin-right:auto;height:36px}#tuto #tuNext{margin-left:auto}' +
     '.acc button.del{color:rgba(255,143,163,.75);font-size:13.5px}.acc button.del i{background:rgba(255,90,120,.08)}#pdDel p{margin:0 4px 12px;color:var(--mute);font-size:14px;line-height:1.5}#pdDel ul{margin:0 4px 14px;padding-left:18px;color:var(--mute);font-size:13.5px;line-height:1.55}#pdDel .field{margin-bottom:10px}#pdDel input{width:100%;min-height:48px;border-radius:14px;border:.5px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font:16px var(--font);padding:0 14px;box-sizing:border-box;outline:none}#pdDelMsg{min-height:1.4em;margin:8px 4px 0;font-size:13px;color:#ffb4a8}';
   document.head.appendChild(st); }
