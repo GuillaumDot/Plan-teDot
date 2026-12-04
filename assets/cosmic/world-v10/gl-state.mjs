@@ -1,6 +1,6 @@
 // Perf V10 · miroir de l'état GL (aucun getParameter / isEnabled bloquant par image).
 // Safari (processus GPU) et Chrome répondent à getParameter par un aller-retour synchrone qui attend la carte : ~6 ms par image
-// dans la passe V10 (mesure Chromium SwiftShader, CPU ×4, pas un iPhone). Le miroir est tenu à jour par les fonctions qui changent
+// dans la passe V10, getVertexAttrib ~6 ms en plongée (mesure Chromium SwiftShader, CPU ×4, pas un iPhone). Le miroir est tenu à jour par les fonctions qui changent
 // l'état ; getParameter et isEnabled répondent depuis le miroir pour les valeurs suivies, et vont à la carte pour le reste.
 // Installé seulement par le moteur V10 (?world10=1) : sans drapeau, rien ne change pour V9. Aucune allocation, sauf les tableaux
 // rendus par getParameter (VIEWPORT…), copiés comme le fait le navigateur ; le code par image lit directement S.vp, S.mask…
@@ -10,10 +10,12 @@ export function glState(gl){
   const O = {}, G = gl, T2 = G.TEXTURE_2D, TC = G.TEXTURE_CUBE_MAP, T3 = G.TEXTURE_3D, TA = G.TEXTURE_2D_ARRAY;
   for (const k of ['getParameter', 'isEnabled', 'bindFramebuffer', 'bindRenderbuffer', 'useProgram', 'bindVertexArray', 'bindBuffer', 'bindBufferBase', 'bindBufferRange', 'activeTexture', 'bindTexture',
     'bindSampler', 'viewport', 'scissor', 'colorMask', 'depthMask', 'clearColor', 'clearDepth', 'depthFunc', 'blendFunc', 'blendFuncSeparate', 'blendEquation', 'blendEquationSeparate', 'frontFace', 'cullFace',
-    'enable', 'disable', 'deleteFramebuffer', 'deleteRenderbuffer', 'deleteVertexArray', 'deleteBuffer', 'deleteTexture', 'deleteSampler']) O[k] = G[k];
+    'enable', 'disable', 'deleteFramebuffer', 'deleteRenderbuffer', 'deleteVertexArray', 'deleteBuffer', 'deleteTexture', 'deleteSampler', 'getVertexAttrib', 'vertexAttrib1f', 'vertexAttrib2f', 'vertexAttrib3f', 'vertexAttrib4f', 'vertexAttrib1fv', 'vertexAttrib2fv',
+    'vertexAttrib3fv', 'vertexAttrib4fv', 'vertexAttribI4i', 'vertexAttribI4ui', 'vertexAttribI4iv', 'vertexAttribI4uiv']) O[k] = G[k];
   const S = {draw: null, read: null, rb: null, prog: null, vao: null, ab: null, ub: null, unit: 0, vp: new Int32Array(4), sc: new Int32Array(4), mask: [true, true, true, true], depthMask: true,
     cc: new Float32Array(4), cd: 1, depthFunc: G.LESS, blend: new Uint32Array(6), front: G.CCW, cullMode: G.BACK, caps: Object.create(null), tex2: new Array(UNITS).fill(null), texC: new Array(UNITS).fill(null),
     tex3: new Array(UNITS).fill(null), texA: new Array(UNITS).fill(null), smp: new Array(UNITS).fill(null), live: true, O};
+  const NA = Math.min(32, O.getParameter.call(G, G.MAX_VERTEX_ATTRIBS) || 16), VA = new Float32Array(NA * 4), VK = new Uint8Array(NA);   // valeurs génériques des attributs (vertexAttrib*f)
   const CAPS = [G.DEPTH_TEST, G.BLEND, G.SCISSOR_TEST, G.CULL_FACE, G.STENCIL_TEST, G.RASTERIZER_DISCARD, G.POLYGON_OFFSET_FILL, G.SAMPLE_ALPHA_TO_COVERAGE, G.SAMPLE_COVERAGE, G.DITHER];
   function capture(){
     const q = p => O.getParameter.call(G, p);
@@ -25,6 +27,7 @@ export function glState(gl){
     const at = q(G.ACTIVE_TEXTURE), n = Math.min(UNITS, q(G.MAX_COMBINED_TEXTURE_IMAGE_UNITS) || 16);
     for (let i = 0; i < n; i++){ O.activeTexture.call(G, G.TEXTURE0 + i); S.tex2[i] = q(G.TEXTURE_BINDING_2D); S.texC[i] = q(G.TEXTURE_BINDING_CUBE_MAP); S.tex3[i] = q(G.TEXTURE_BINDING_3D); S.texA[i] = q(G.TEXTURE_BINDING_2D_ARRAY); S.smp[i] = q(G.SAMPLER_BINDING); }
     O.activeTexture.call(G, at); S.unit = at - G.TEXTURE0; S.live = !G.isContextLost();
+    for (let i = 0; i < NA; i++){ const v = O.getVertexAttrib.call(G, i, G.CURRENT_VERTEX_ATTRIB); VK[i] = v instanceof Float32Array ? 1 : 0; if (VK[i]) VA.set(v, i * 4); }
   }
   capture();
   G.bindFramebuffer = function(t, f){ if (t === G.FRAMEBUFFER){ S.draw = S.read = f; } else if (t === G.DRAW_FRAMEBUFFER) S.draw = f; else if (t === G.READ_FRAMEBUFFER) S.read = f; return O.bindFramebuffer.call(G, t, f); };
@@ -52,6 +55,13 @@ export function glState(gl){
   G.cullFace = function(f){ S.cullMode = f; return O.cullFace.call(G, f); };
   G.enable = function(c){ if (c in S.caps) S.caps[c] = true; return O.enable.call(G, c); };
   G.disable = function(c){ if (c in S.caps) S.caps[c] = false; return O.disable.call(G, c); };
+  const va = (i, x, y, z, w) => { if (i >= 0 && i < NA){ const o = i * 4; VA[o] = x; VA[o + 1] = y; VA[o + 2] = z; VA[o + 3] = w; VK[i] = 1; } };
+  G.vertexAttrib1f = function(i, x){ va(i, x, 0, 0, 1); return O.vertexAttrib1f.call(G, i, x); }; G.vertexAttrib2f = function(i, x, y){ va(i, x, y, 0, 1); return O.vertexAttrib2f.call(G, i, x, y); };
+  G.vertexAttrib3f = function(i, x, y, z){ va(i, x, y, z, 1); return O.vertexAttrib3f.call(G, i, x, y, z); }; G.vertexAttrib4f = function(i, x, y, z, w){ va(i, x, y, z, w); return O.vertexAttrib4f.call(G, i, x, y, z, w); };
+  G.vertexAttrib1fv = function(i, v){ va(i, v[0], 0, 0, 1); return O.vertexAttrib1fv.call(G, i, v); }; G.vertexAttrib2fv = function(i, v){ va(i, v[0], v[1], 0, 1); return O.vertexAttrib2fv.call(G, i, v); };
+  G.vertexAttrib3fv = function(i, v){ va(i, v[0], v[1], v[2], 1); return O.vertexAttrib3fv.call(G, i, v); }; G.vertexAttrib4fv = function(i, v){ va(i, v[0], v[1], v[2], v[3]); return O.vertexAttrib4fv.call(G, i, v); };
+  for (const k of ['vertexAttribI4i', 'vertexAttribI4ui', 'vertexAttribI4iv', 'vertexAttribI4uiv']) G[k] = function(i, a, b, c, d){ if (i >= 0 && i < NA) VK[i] = 0; return O[k].call(G, i, a, b, c, d); };   // entiers : on laisse la carte répondre
+  G.getVertexAttrib = function(i, p){ if (S.live && p === G.CURRENT_VERTEX_ATTRIB && i >= 0 && i < NA && VK[i]){ const o = i * 4; const c = new Float32Array(4); c[0] = VA[o]; c[1] = VA[o + 1]; c[2] = VA[o + 2]; c[3] = VA[o + 3]; return c; } return O.getVertexAttrib.call(G, i, p); };
   const drop = (a, x) => { for (let i = 0; i < UNITS; i++) if (a[i] === x) a[i] = null; };
   G.deleteFramebuffer = function(f){ if (f){ if (S.draw === f) S.draw = null; if (S.read === f) S.read = null; } return O.deleteFramebuffer.call(G, f); };
   G.deleteRenderbuffer = function(r){ if (r && S.rb === r) S.rb = null; return O.deleteRenderbuffer.call(G, r); };
@@ -74,6 +84,7 @@ export function glState(gl){
   S.verify = () => { const bad = []; if (!S.live) return bad;
     for (const k in P){ const p = +k, a = P[k](), b = O.getParameter.call(G, p); const eq = (a && typeof a === 'object' && 'length' in a) ? a.length === b.length && Array.prototype.every.call(a, (x, i) => x === b[i]) : a === b; if (!eq) bad.push('0x' + p.toString(16)); }
     for (const c of CAPS) if (S.caps[c] !== O.isEnabled.call(G, c)) bad.push('cap 0x' + c.toString(16));
+    for (let i = 0; i < NA; i++) if (VK[i]){ const b = O.getVertexAttrib.call(G, i, G.CURRENT_VERTEX_ATTRIB); for (let j = 0; j < 4; j++) if (b[j] !== VA[i * 4 + j]){ bad.push('attrib ' + i); break; } }
     return bad; };
   Object.defineProperty(G, '__pdState', {value: S, configurable: true});
   return S;

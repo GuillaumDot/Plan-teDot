@@ -86,7 +86,12 @@ void main(){
   if(w.z>best){best=w.z;microTile=vec2(0.,1.);}
   if(w.w>best){best=w.w;microTile=vec2(1.,1.);}
   microConfidence=smoothstep(.52,.78,best);
-  detail=detailRGB(n,vec2(0.,0.))*w.x+detailRGB(n,vec2(1.,0.))*w.y+detailRGB(n,vec2(0.,1.))*w.z+detailRGB(n,vec2(1.,1.))*w.w;
+  // Perf V10 : seules les tuiles qui pèsent sont lues (3 lectures par tuile) ; poids < 1 % ignorés puis renormalisés : jusqu'à 9 lectures de moins par pixel.
+ vec4 wk=w*step(vec4(.01),w);wk/=max(dot(wk,vec4(1.)),.0001);detail=vec3(0.);
+ if(wk.x>0.)detail+=detailRGB(n,vec2(0.,0.))*wk.x;
+ if(wk.y>0.)detail+=detailRGB(n,vec2(1.,0.))*wk.y;
+ if(wk.z>0.)detail+=detailRGB(n,vec2(0.,1.))*wk.z;
+ if(wk.w>0.)detail+=detailRGB(n,vec2(1.,1.))*wk.w;
  }else detail=detailRGB(n,vec2(0.));
  vec3 photo=pow(max(detail,vec3(.001)),vec3(2.2));
  m.color*=mix(vec3(1.),clamp(photo*2.4,vec3(.35),vec3(1.65)),clamp(uDetailStrength*mask,0.,1.));
@@ -98,7 +103,11 @@ void main(){
  }
  vec3 normal=n;
  if(uFamily!=5)normal=worldReliefNormal(uTerrain,n,uRelief*(1.-terrain.g),uTexel);
- if(uFamily!=5&&uMicroStrength>0.){float land=(uFamily==0||uFamily==1)?(1.-terrain.g)*(1.-terrain.b):1.;normal=microRelief(n,normal,microTile,uMicroStrength*land*microConfidence);}
+ // Perf V10 : micro-relief (9 lectures) seulement là où il se voit : pas sur l'eau ni la glace, et fondu quand son motif devient plus petit
+ // qu'un pixel (empreinte du pixel sur la sphère, fwidth), où il ne donnait que du scintillement.
+ if(uFamily!=5&&uMicroStrength>0.){float land=(uFamily==0||uFamily==1)?(1.-terrain.g)*(1.-terrain.b):1.;
+  float foot=length(fwidth(vDirection)),ms=uMicroStrength*land*microConfidence*(1.-smoothstep(.0025,.007,foot));
+  if(ms>.004)normal=microRelief(n,normal,microTile,ms);}
  if(uFamily==0||uFamily==1){
   float openWater=terrain.g*(1.-terrain.b);
   normal=normalize(mix(normal,worldOceanNormal(n,uAudB.y,bass,level),openWater));

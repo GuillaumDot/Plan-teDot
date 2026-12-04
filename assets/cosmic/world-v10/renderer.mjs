@@ -15,6 +15,7 @@ import {stormCenter} from './weather.mjs';
 import {createParticleProgram} from './particles.mjs';
 import {WAVE_PERIOD,STORM_PERIOD,particleBudget} from './full-potential.mjs';
 const families=Object.keys(ARCHETYPES);
+const cullSave=[0,0,0];   // Perf V10 : sauvegarde réutilisée (aucune allocation)
 const tints=[[.18,.45,1],[.12,.65,1],[.45,.38,.3],[1,.25,.08],[.4,.7,1],[.9,.65,.4],[.5,.3,1]];
 // Dedicated context or caller-managed GL state. No animation loop is created.
 export async function createPlanetRenderer(gl){
@@ -68,7 +69,7 @@ export async function createPlanetRenderer(gl){
  gpuBytes(){return (maps.bytes||0)+(planet.detail?.bytes||0)+(planet.heightDetail?.bytes||0)+(planet.pbr?.bytes||0)+(cityMesh?.bytes||0)+(planet.living?.bytes||0)+(planet.traffic?.bytes||0);},
  dispose(){if(!alive)return;alive=false;revision++;planet.detail?.dispose();planet.detail=null;planet.heightDetail?.dispose();planet.heightDetail=null;cityMesh?.dispose();planet.cityMesh=null;planet.landmarks?.dispose();planet.landmarks=null;planet.vegetation?.dispose();planet.vegetation=null;planet.living?.dispose();planet.living=null;planet.traffic?.dispose();planet.traffic=null;maps.dispose();}
  };return planet;},
- draw(planet,{mvp,eye=[0,0,3],light=[-.45,.35,.82],tier=2,time=0,audio=0,delta=1/60,detailStrength=.8,microStrength=.8,growth=1,sunIntensity=1,sunColor=[1,1,1],lod=2,fp=null,viewPx=480}){
+ draw(planet,{mvp,eye=[0,0,3],light=[-.45,.35,.82],tier=2,time=0,audio=0,delta=1/60,detailStrength=.8,microStrength=.8,growth=1,sunIntensity=1,sunColor=[1,1,1],lod=2,fp=null,viewPx=480,cosmic=null}){
  if(disposed||gl.isContextLost())return;
  return withSharedGL(gl,vao,()=>{
  tier=Math.max(0,Math.min(3,Math.trunc(tier)||0));if(!meshes.has(tier))meshes.set(tier,uploadSphere(gl,...SPHERE_LODS[tier]));
@@ -82,7 +83,14 @@ export async function createPlanetRenderer(gl){
  // Audio V10 : paquet complet de l'hôte (2 vec4) ; sans paquet (anciens appelants), seul le niveau global existe et les phases suivent le temps.
  const au=fp?.aud?.u??(fallbackAudio[3]=planet.audioEnergy,fallbackAudio[5]=(Number.isFinite(time)?time:0)%WAVE_PERIOD,fallbackAudio[6]=(Number.isFinite(time)?time:0)%STORM_PERIOD,fallbackAudio[7]=1,fallbackAudio);
  gl.uniform4f(u.uAudA,au[0],au[1],au[2],au[3]);gl.uniform4f(u.uAudB,au[4],au[5],au[6],au[7]);
+ // Perf V10 : faces arrière de la sphère écartées en vue orbitale (projection orthographique de l'hôte) : le shader de surface,
+ // le plus coûteux de l'image, n'est plus exécuté pour l'hémisphère caché. Sens déduit du déterminant de la matrice ; en plongée
+ // (caméra du pack cosmique) rien ne change. Mode et sens de l'hôte remis ensuite.
+ const ortho=mvp[3]===0&&mvp[7]===0&&mvp[11]===0&&mvp[15]===1&&!(cosmic&&cosmic.active);
+ if(ortho){const m=mvp,det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]);cullSave[0]=gl.getParameter(gl.CULL_FACE_MODE);cullSave[1]=gl.getParameter(gl.FRONT_FACE);cullSave[2]=gl.isEnabled(gl.CULL_FACE)?1:0;
+  gl.frontFace(det<0?gl.CCW:gl.CW);gl.cullFace(gl.BACK);gl.enable(gl.CULL_FACE);}
  gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
+ if(ortho){gl.cullFace(cullSave[0]);gl.frontFace(cullSave[1]);if(!cullSave[2])gl.disable(gl.CULL_FACE);}
  const geometry=lod>=2;   // V10fp : sous 256 px à l'écran, les villes ne sont que des lumières dans la carte
  const reveal=fp?.reveal==null?1:fp.reveal,shown=geometry&&reveal>0;
  if(shown&&tier>=1&&planet.cityMesh&&cityProgram)cityProgram.draw(planet.cityMesh,mvp,light,growth*reveal);
