@@ -4825,6 +4825,14 @@ if(PD10_ENABLED){
   cv.addEventListener('webglcontextlost',()=>{PD10Failed=true;PD10Host?.contextLost();});
   addEventListener('pagehide',e=>{if(e.persisted){PD10Host?.leave();return;}PD10Closed=true;PD10Host?.dispose();PD10Host=null;});
 }
+/* Perf V10 · viewOf(p, axe unité) sans tableau intermédiaire (ry, rz, pdUt, pdFrameW recalculés à la main) ; lu seulement avec ?world10=1 */
+const PD10_B=[[0,0,0],[0,0,0],[0,0,0]],PD10_L=[0,0,1],PD10_LF=new Float32Array(3),PD10_Z=[0,0,1],PD10_DA={};
+function pd10ViewInto(p,ax,o){ let c=Math.cos(-(p._ang||0)),s=Math.sin(-(p._ang||0));const v0=ax===0?1:0,v1=ax===1?1:0,v2=ax===2?1:0;
+  const a0=c*v0+s*v2,a1=v1,a2=-s*v0+c*v2;c=Math.cos(-p.tilt);s=Math.sin(-p.tilt);let w0=c*a0-s*a1,w1=s*a0+c*a1,w2=a2;
+  if(p._q){const x=-p._q[0],y=-p._q[1],z=-p._q[2],w=p._q[3],tx=2*(y*w2-z*w1),ty=2*(z*w0-x*w2),tz=2*(x*w1-y*w0);const n0=w0+w*tx+y*tz-z*ty,n1=w1+w*ty+z*tx-x*tz,n2=w2+w*tz+x*ty-y*tx;w0=n0;w1=n1;w2=n2;}
+  if(curP&&curP.p===p){pdFrame(curP.x,curP.y);const V=PDB_VW;o[0]=w0*V[0]+w1*V[1]+w2*V[2];o[1]=w0*V[3]+w1*V[4]+w2*V[5];o[2]=w0*V[6]+w1*V[7]+w2*V[8];}
+  else{o[0]=w0*CR[0]+w1*CR[1]+w2*CR[2];o[1]=w0*CU[0]+w1*CU[1]+w2*CU[2];o[2]=-(w0*CF[0]+w1*CF[1]+w2*CF[2]);}
+  return o; }
 function pd10FocusDraw(p,b,dt){
   if(!PD10_ENABLED||PD10Failed||PD10Closed||PD_REC_ACTIVE||!p||b.kind!==0||(!PD10_PREVIEW&&p.generatorVersion!==10))return false;
   if(![0,1,2,3,4,6,9,10,11].includes(p.type))return false;
@@ -4837,10 +4845,13 @@ function pd10FocusDraw(p,b,dt){
   }
   try{
     const descriptor=PD10_PREVIEW&&p.generatorVersion!==10?{type:p.type,seed:p.seed,generatorVersion:10}:p;
-    const basis=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>viewOf(p,axis));
-    const light=Array.from(pdInF(pdFrame(b.x,b.y),b.L||[0,0,1],new Float32Array(3),0));
+    // Perf V10 : repère, lumière et arguments écrits dans des objets réservés (mêmes valeurs que viewOf / pdInF) : aucune allocation par image.
+    const basis=PD10_B;for(let i=0;i<3;i++)pd10ViewInto(p,i,basis[i]);
+    const light=PD10_L;pdInF(pdFrame(b.x,b.y),b.L||PD10_Z,PD10_LF,0);light[0]=PD10_LF[0];light[1]=PD10_LF[1];light[2]=PD10_LF[2];
     glowFlush();
-    const ok=PD10Host.draw({planet:descriptor,body:b,basis,light,width:W,height:H,audio:Math.max(0,Math.min(1,b.lv||0)),time,delta:dt,tier:Math.max(0,Math.min(3,TIER)),growth:1,appTier:TIER,mobile:PD_MOBILE,px:2*b.r/Math.max(RS,.01),gesture:dragging||!!pinch,zoom:mode==='planet'?pz:1,...pd10Extra(p)});
+    const A=PD10_DA,X=pd10Extra(p);A.planet=descriptor;A.body=b;A.basis=basis;A.light=light;A.width=W;A.height=H;A.audio=Math.max(0,Math.min(1,b.lv||0));A.time=time;A.delta=dt;A.tier=Math.max(0,Math.min(3,TIER));A.growth=1;A.appTier=TIER;A.mobile=PD_MOBILE;A.px=2*b.r/Math.max(RS,.01);A.gesture=dragging||!!pinch;A.zoom=mode==='planet'?pz:1;
+    A.era=X.era;A.eraPc=X.eraPc;A.playing=X.playing;A.reducedMotion=X.reducedMotion;A.inApp=X.inApp;A.audioIn=X.audioIn;A.reactivity=X.reactivity;
+    const ok=PD10Host.draw(A);
     if(ok)pd9OccAdd(b);
     if(ok&&b.pd9&&PD10_QUERY.get('v10act')==='1'){const fr=!b.vw&&b.x===b.x&&b.y===b.y?pdFrame(b.x,b.y):null;pd9Seen(b,b.uq?pdVWq(b.uq,fr?PDB_VW:(b.vw||VWM)):(fr?PDB_VW:(b.vw||VWM)));}   // V10fp interactions : les réactions de zone (comète, faisceau, carte) suivent aussi la planète rendue par V10
     if(ok&&!PD10ACT.el&&PD10_QUERY.get('v10act')==='1')pd10ActTag();   // V10fp : panneau créé dès la première image V10, jamais au moment du tap
