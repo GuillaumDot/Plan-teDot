@@ -172,7 +172,7 @@ in vec3 vNormal;in vec3 vRadial;in vec4 vMaterial;in float vTone;in float vGlow;
 uniform vec3 uLight;uniform vec3 uSodium;uniform vec3 uLed;uniform float uGain;out vec4 o;
 void main(){vec3 l=normalize(uLight);float day=max(dot(normalize(vNormal),l),0.);float night=1.-smoothstep(-.12,.12,dot(normalize(vRadial),l));
  vec3 c=vMaterial.rgb*(.22+.95*day);float win=vTone>.40&&vTone<.44?1.:.18;
- c+=mix(uSodium,uLed,step(.9,vGlow))*night*vGlow*win*.55*uGain;c+=uSodium*vFocus*(.25+.5*night)*win;o=vec4(c,1.);}`;
+ vec3 e=mix(uSodium,uLed,step(.9,vGlow))*night*vGlow*win*.55*uGain+uSodium*vFocus*(.25+.5*night)*win;o=vec4(c+min(e,vec3(.357)),1.);}`;   // lumière sans soleil plafonnée à #5B (décision du 04/12)
 const SODIUM=[1,.702,.353],LED=[.875,.91,1];   // #ffb35a et #dfe8ff (Dot Visuels), jamais le bleu d'interface
 export function createLivingProgram(gl){
  if(typeof WebGL2RenderingContext==='undefined'||!(gl instanceof WebGL2RenderingContext))throw Error('Living cities require WebGL2');
@@ -296,7 +296,7 @@ void main(){
 const TFS=`#version 300 es
 precision mediump float;
 in float vA;in vec3 vC;in vec2 vQ;out vec4 o;
-void main(){float r=dot(vQ,vQ);if(r>1.)discard;float k=(1.-r)*(1.-r)*vA;o=vec4(vC*k,k);}`;
+void main(){float r=dot(vQ,vQ);if(r>1.)discard;float k=min((1.-r)*(1.-r)*vA,.357);o=vec4(vC*k,k);}`;   // phares : ≤ #5B
 export function createTrafficProgram(gl){
  const shaders=[];let program=null;
  try{for(const [type,src] of [[gl.VERTEX_SHADER,TVS],[gl.FRAGMENT_SHADER,TFS]]){const s=gl.createShader(type);if(!s)throw Error('Traffic shader allocation failed');shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));}
