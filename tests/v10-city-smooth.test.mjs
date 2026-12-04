@@ -66,6 +66,6 @@ test('living shader reveals with uReveal; no #1e8bf1, no readPixels',()=>{
 test('V9 path untouched: pd10Extra only runs inside the V10 focus pass',()=>{
  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const uses=html.split('pd10Extra(').length-1;assert.equal(uses,2,'definition + V10 draw call only');
- assert.ok(/PD10Host\.draw\(\{[^\n]*\.\.\.pd10Extra\(p\)\}\)/.test(html));
+ assert.ok(/PD10Host\.draw\(\{[^\n]*\.\.\.pd10Extra\(p\)\}\)|const A=PD10_DA,X=pd10Extra\(p\);[^\n]*\n[^\n]*\n\s*const ok=PD10Host\.draw\(A\)/.test(html));   // perf V10 : arguments réutilisés (PD10_DA), sans étalement
  assert.ok(html.includes("PD10_QUERY.get('world10') === '1'"));
 });
