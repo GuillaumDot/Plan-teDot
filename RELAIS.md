@@ -1,6 +1,6 @@
 # RELAIS PlanèteDot : à lire en premier quand Claude est indisponible
 
-Mis à jour le 03/12/2026 à 20 h (Paris) par Dot (Grok) : V10.1.0 (Phase 5) mise en ligne sur main, validée par Guillaume. Le 04/12, Claude : restes de la Phase 5 sur dev/claude-phase5-restes (voir plus bas), pas encore sur main. Ce haut de fichier fait foi ; les sections « Relais » plus bas sont l'historique.
+Mis à jour le 03/12/2026 à 20 h (Paris) par Dot (Grok) : V10.1.0 (Phase 5) mise en ligne sur main, validée par Guillaume. Le 04/12 à 17 h 45, Claude : V10.1.1 EN LIGNE sur main (restes de la Phase 5, mise en ligne demandée par Guillaume ; retour arrière : 67c5bad = V10.1.0). Ce haut de fichier fait foi ; les sections « Relais » plus bas sont l'historique.
 
 **Règle automatique** : chaque mise en ligne ou étape importante met à jour ce fichier dans le même commit (Claude comme ChatGPT), pour que l'autre puisse toujours reprendre à jour.
 
@@ -15,8 +15,8 @@ Mis à jour le 03/12/2026 à 20 h (Paris) par Dot (Grok) : V10.1.0 (Phase 5) mis
 - Chaque agent travaille sur sa branche (dev/chatgpt-sujet, dev/grok-sujet, dev/claude-sujet), créée depuis main.
 - **dev/claude-cosmic-pack** (Claude, depuis main 1088fdc) : pack cosmique, **Phase 4 terminée** (LOT 1 à 8 installés), prêt pour la **Phase 5** (polish Safari iOS et vérification globale sur iPhone). État, fichiers, essais et suite : section « Pack cosmique — Phase 4 terminée » juste dessous. dev/gemini-cosmic-ecosystems reste une source de prototypes, à reprendre module par module.
 
-## Restes de la Phase 5 — branche dev/claude-phase5-restes (Claude, 04/12/2026, depuis main 67c5bad, PAS sur main)
-- En attente du test de Guillaume sur iPhone ; rien sur main sans son accord. pd-version 10.1.1 sur la branche (tous les ?v= suivent).
+## V10.1.1 en ligne — restes de la Phase 5 (Claude, 04/12/2026, branche dev/claude-phase5-restes avancée sur main)
+- Mise en ligne demandée par Guillaume le 04/12 à 17 h 42 ; test iPhone à faire. Retour arrière : reprendre les fichiers de 67c5bad (V10.1.0) dans un nouveau commit. pd-version 10.1.1 sur la branche (tous les ?v= suivent).
 - Blitz : retour doux (ω 4,5, ≈ 1,3 s) sans doigt ; un toucher pendant le retour le rend sec (ω 9, ≈ 0,7 s) jusqu'au bout (`createDioramaLock` : `lock.fast`, geste passé par cosmic-layer → cosmic-blitz → cosmic-life). Zéro allocation.
 - Écran verrouillé : les vignettes de la planète ne servaient plus (pochette alien) → plus calculées : captures `shotTick`, image nette `pdArtStill` (garde dans `pdArtWanted`), défilé 1,1 s et image de fond toutes les 4 s. Handler visibilitychange et logique audio inchangés. Retour : `?pdArt=1`.
 - focused-host.mjs : `?v=` ajouté sur app-adapter, scene-bridge et l'import dynamique de cosmic-layer. Volontairement SANS `?v=` : resource-registry et full-potential, importés sans `?v=` ailleurs (renderer.mjs intact, living-cities…) : une adresse différente créerait un second module (registre vide).
