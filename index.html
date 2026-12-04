@@ -1267,13 +1267,14 @@ const OCT = [3, 4, 5][TIER];
 if (TIER === 0) document.documentElement.classList.add('lowfx'); if (TIER === 1) document.documentElement.classList.add('tier1');
 let scale = [.7, .9, 1][TIER], maxScale = [1.15, 1.4, 1.65][TIER]; const SMIN = [.38, .42, .45][TIER];
 let DPR = 1, W = 1, H = 1, RS = 1;
+let PD10_GOV = null, PD10_WORK = 0; const PD10_GSC = {v: null, m: '', c: false};   // Perf V10 : netteté adaptative du canevas (dpr-governor.mjs), seulement sous ?world10=1
 let pdResizePending = false;
 const pdGpuLimits = [gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS)];
 const pdGpuMax = Math.min(...pdGpuLimits.filter(v => Number.isFinite(v) && v > 0), 4096);
 function resize(){
   if (gl.isContextLost && gl.isContextLost()){ pdResizePending = true; return; }
   DPR = window.devicePixelRatio || 1;
-  RS = Math.min(DPR, maxScale) * scale;
+  RS = PD10_GOV && !PDART.busy && !STORY ? Math.min(DPR, PD10_GOV.dpr) : Math.min(DPR, maxScale) * scale;   // Perf V10 : sous ?world10=1, netteté fixée par le régulateur (plancher 1,0 ; export et récit gardent la leur)
   RS = Math.min(RS, pdGpuMax / Math.max(2, innerWidth, innerHeight), Math.sqrt(4000000 / Math.max(4, innerWidth * innerHeight)));
   const w = Math.max(2, Math.round(innerWidth * RS)), h = Math.max(2, Math.round(innerHeight * RS));
   if (!pdResizePending && W === w && H === h && cv.width === w && cv.height === h) return;
@@ -1293,7 +1294,11 @@ let slowN = 0, fastN = 0, PERF_UP = 0, postBackN = 0;
    - les effets reviennent après 7 s sans accroc (puis 14, 29, 58 s s'ils repartent) ;
    - à 30 images/s, le retour aux 60 est retenté juste après un changement de scène ; s'il ne tient pas, retour immédiat aux 30 (essais espacés de 30 s, 1, 2, 4, 8 min). */
 const PRV = {s0: scale, q0: clamp((scale - .4) / .5, .35, 1) * (TIER === 0 ? .6 : 1), qN: 0, qLow: false, sh: null, miss: 0, jank: 0, ok: 0, ceil: 1, ceilT: 0, back: 60000, upAt: -1e9, upFrom: 0, fT: 0, fBack: 30000, fTry: null, v: null, m: '', c: false, scT: 0, postN: 6, lpm: 0, c30: 0};
-function perf(dt){ pdTxTick(); perfAcc += dt; perfN++; perfT += dt; if (dt > 1.45 / pdCap()) PRV.miss++; if (dt > .029 && dt < .038) PRV.c30 = (PRV.c30 || 0) + 1; if (perfT < 1.2) return; const avg = perfAcc / perfN, mr = PRV.miss / perfN, r30 = (PRV.c30 || 0) / perfN; perfAcc = perfN = perfT = 0; PRV.miss = 0; PRV.c30 = 0; pdGov(avg); const tgt = 1 / pdCap(), smooth = mr < .02 && avg < tgt * 1.06;
+function perf(dt){ pdTxTick();
+  if (PD10_GOV){ const g = PD10_GOV, nowG = performance.now(), sc = VIEW !== PD10_GSC.v || mode !== PD10_GSC.m || !!cine !== PD10_GSC.c; if (sc){ PD10_GSC.v = VIEW; PD10_GSC.m = mode; PD10_GSC.c = !!cine; }
+    if (g.tick(dt, PD10_WORK, nowG, dragging || !!pinch, sc)) resize();
+    scale = SMIN + (1 - SMIN) * (g.dpr - g.floor) / Math.max(.001, g.ceil - g.floor); }   // le régulateur V9 garde ses replis (30 images/s, effets) quand la netteté est au plancher
+  perfAcc += dt; perfN++; perfT += dt; if (dt > 1.45 / pdCap()) PRV.miss++; if (dt > .029 && dt < .038) PRV.c30 = (PRV.c30 || 0) + 1; if (perfT < 1.2) return; const avg = perfAcc / perfN, mr = PRV.miss / perfN, r30 = (PRV.c30 || 0) / perfN; perfAcc = perfN = perfT = 0; PRV.miss = 0; PRV.c30 = 0; pdGov(avg); const tgt = 1 / pdCap(), smooth = mr < .02 && avg < tgt * 1.06;
   const nowP = performance.now(); const shN = cine ? cine.shot : null; if (VIEW !== PRV.v || mode !== PRV.m || !!cine !== PRV.c || shN !== PRV.sh){ PRV.v = VIEW; PRV.m = mode; PRV.c = !!cine; PRV.sh = shN; PRV.scT = nowP; }
   PRV.jank = mr > .15 ? PRV.jank + 1 : 0;
   // V10.0.4 · mode économie d'énergie iOS : Safari bride requestAnimationFrame à 30 Hz. Une cadence très régulière autour de 33 ms n'est pas
@@ -4027,7 +4032,7 @@ void main(){ vec2 d=vUv-.5; float r2=dot(d,d);
   c+=vec3(.86,.93,1.)*uFlash;
   o=vec4(clamp(c,0.,1.),1.); }`);
 var POST_READY = true;
-const POST = {on: false, s: null, b: [], bloom: .85, ca: 0, flash: 0, ms: null, msaa: TIER > 0, zb: 0, zc: [.5, .5], mb: [0, 0], sun: [.5, .5], sunR: .01, sunRs: .01, shaft: 0, shaftT: 0,
+const POST = {on: false, s: null, b: [], bloom: .85, ca: 0, flash: 0, ms: null, msaa: TIER > (/[?&]world10=1(&|#|$)/.test(location.search) ? 1 : 0),   /* Perf V10 (Dot Design §4) : sous ?world10=1, pas de MSAA au palier 1 */ zb: 0, zc: [.5, .5], mb: [0, 0], sun: [.5, .5], sunR: .01, sunRs: .01, shaft: 0, shaftT: 0,
   mk(w, h){ const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -4811,6 +4816,8 @@ const PD10_QUERY = new URLSearchParams(location.search);
 // par des cartes de 64 px : il devient opt-in (?world10=1) jusqu'à la parité visuelle. Les sauvegardes gardent generatorVersion 10.
 const PD10_ENABLED = PD10_QUERY.get('world10') === '1' || PD10_QUERY.get('world10preview') === '1';
 const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
+/* Perf V10 : régulateur de netteté (plancher 1,0, pas de 0,15, hystérésis 18 / 12 ms, jamais pendant un geste ; ?dpr=1 pour les essais) ; sans ?world10=1 rien n'est chargé */
+if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.1.1').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
 // Pack cosmique · LOT 2 : plancher du zoom planète. 0,2 comme avant ; 0,08 seulement si la plongée V10 est prête (?world10=1&cosmic=1, planète earth).
@@ -5308,6 +5315,7 @@ function fade(dt){ const f = $('#flash'); const fo = parseFloat(f.style.opacity 
 function frame(now, once){
   if (!running && !once) return;
   if (!once){ const iv = 1000 / pdCap(); if (now - lastDraw < iv - 3){ pdQueueFrame(); return; } lastDraw = now - lastDraw < iv * 1.5 ? lastDraw + iv : now; } else lastDraw = now; PD_REC_BODIES.length=0; SHOT_PT = null; ambTick(Math.min(.05, (now - last) / 1000));
+  const pdW0 = PD10_GOV ? performance.now() : 0;   // Perf V10 : travail CPU de l'image, pour le régulateur de netteté (?world10=1)
   const rawDt = Math.min(.25, (now - last) / 1000); const dt = Math.min(.05, rawDt); last = now; time = now / 1000 - T0;
   FDT = rawDt; perf(dt); if (PDDIAG) PDDIAG.tick(rawDt); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
   if (mode !== 'splash' && !cine) FOV = lerp(FOV, FOV0, 1 - Math.exp(-dt * 2.2));
@@ -5337,6 +5345,7 @@ function frame(now, once){
   if (tutoI >= 0){ if (mode === 'splash' || (mode !== 'system' && TUTO_ACT === TUTO)) endTuto(); else tutoTick(); }
   if (cine && cine.album) albumFocus(dt); if (cine && cine.dir) pdDirPost(); if (OUTRO) outroTick(); if (INTRO.on) introTick(dt);
   glowFlush(); pdShkTick(); POST.end(); pdRecoveryPaint(); shotTick(); pd9Draw(); if (INTRO.on && PDWARM.done && !PD9.wd) pd9Warm(); if (STORY) storyTick();
+  if (PD10_GOV) PD10_WORK = performance.now() - pdW0;
   if (!once) pdQueueFrame();
 }
 let FERR = 0;
