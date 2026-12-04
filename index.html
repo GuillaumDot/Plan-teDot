@@ -8651,7 +8651,8 @@ function pd9Warm(){ PD9.wd = true; try { const G = pd9Gl(); if (!G) return; pd9P
   gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindVertexArray(quad); } catch(e){} gl.disable(gl.SCISSOR_TEST); }
 function pd9Draw(){ try {
   if(zoneUI){
-    const show = VIEW && mode !== 'splash' && mode !== 'galaxy' && !OUTRO && !INTRO.on && !PDART.on && !document.hidden && !cine?.album && !gl.isContextLost() && pdDive()<.02;
+    if (PD9.bad) return;   // bulles : une erreur coupe la passe une fois, sans avertissement à chaque image
+    const show = !(cine && cine.dir && (cine.dir.fk || 0) > .5) && VIEW && mode !== 'splash' && mode !== 'galaxy' && !OUTRO && !INTRO.on && !PDART.on && !document.hidden && !cine?.album && !gl.isContextLost() && pdDive()<.02;
     zoneUI.frame(show ? VIEW : null,time,cv.clientWidth/W,cv.clientHeight/H,sheetOpen ? innerHeight-sheet.offsetHeight : innerHeight);
     return;
   }
