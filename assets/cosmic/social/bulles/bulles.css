@@ -1,0 +1,18 @@
+.pdZ-field{position:fixed;inset:calc(65px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(196px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));pointer-events:none;z-index:3}
+.pdZ-card{--rock:#434d44;box-sizing:border-box;position:absolute;width:168px;height:52px;padding:4px 8px;display:grid;grid-template-columns:30px minmax(0,1fr) auto;grid-template-rows:1fr 1fr;align-items:center;gap:0 6px;pointer-events:auto;touch-action:manipulation;text-align:left;border:1px solid var(--rock);border-left:3px solid var(--rock);border-radius:16px 16px 16px 4px;background:rgba(9,13,18,.78);color:#e8ecf2;font:600 14px/1.2 system-ui,sans-serif;animation:pdZ-open .28s cubic-bezier(.16,.88,.25,1);transform-origin:bottom center}
+.pdZ-card[hidden]{display:none}
+.pdZ-card:focus-visible,.pdZ-detail button:focus-visible{outline:2px solid #1e8bf1}
+.pdZ-card::after{content:"";position:absolute;top:100%;left:var(--pin);height:8px;border-left:2px solid var(--rock)}
+.pdZ-seal{width:30px;height:30px;grid-row:span 2;display:grid;place-items:center;background:var(--stamp) center/contain no-repeat;font-size:10px;text-shadow:0 1px 2px black}
+.pdZ-card strong,.pdZ-card small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdZ-card strong{grid-column:2/4;font-size:14px}
+.pdZ-card small,.pdZ-card time{color:#c6cbd2;font:500 11px/1.2 system-ui}
+.pdZ-detail{box-sizing:border-box;width:min(320px,90vw);max-height:55vh;border:1px solid #47505b;border-radius:18px;background:rgba(9,13,18,.78);color:#e8ecf2;padding:16px;font:14px/1.45 system-ui}
+.pdZ-detail::backdrop{background:rgba(0,0,0,.7)}
+.pdZ-detail h2{margin:0;font-size:17px}.pdZ-detail ul{list-style:none;padding:0}.pdZ-detail li{padding:8px 0;border-bottom:1px solid #3b4146;overflow-wrap:anywhere}
+.pdZ-detail small{display:block;color:#c6cbd2}.pdZ-detail button{min-height:44px;min-width:44px;color:inherit;background:rgba(28,34,41,.76);border:1px solid #49515b;border-radius:12px;padding:0 14px}
+body:has(.pdBz.on,.pdSoSheet.on) .pdZ-field{display:none}
+@keyframes pdZ-open{from{opacity:0;transform:translateY(4px) scale(.96)}}
+@media(prefers-reduced-motion:reduce){.pdZ-card{animation:none}}
+.pdZ-card[data-kind="reply"]{border-radius:4px 16px 16px 4px;border-left-style:double;border-left-width:5px}
+.pdZ-card[data-kind="dot"]{border-radius:4px 16px 4px 16px;border-top:2px solid #5b5443}
