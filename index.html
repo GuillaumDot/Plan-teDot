@@ -4815,6 +4815,13 @@ const PD10_QUERY = new URLSearchParams(location.search);
 // V10.0.4 (audit Grok, 27/11) : le rendu V10 au zoom remplaçait la planète V9 texturée (couleurs c1/c2, atlas, anneaux, atmosphère, terminateur)
 // par des cartes de 64 px : il devient opt-in (?world10=1) jusqu'à la parité visuelle. Les sauvegardes gardent generatorVersion 10.
 const PD10_ENABLED = PD10_QUERY.get('world10') === '1' || PD10_QUERY.get('world10preview') === '1';
+const zonePack = PD10_QUERY.get('world10') === '1' && PD10_QUERY.get('cosmic') === '1';
+let zoneUI = null, zoneGeometry = null;
+const zoneFocus = zonePack ? {vw:new Float32Array(9), ang:0, tilt:0, t:-1} : null;
+if (zonePack) import('./src/social/zone-bubbles.mjs').then(m => {
+  zoneGeometry = m;
+  zoneUI = m.mountZoneBubbles(pdZonePoint, pdZoneReplay, pd9Ping);
+}).catch(e => console.warn('[PlanèteDot] Bulles cosmiques indisponibles', e));
 const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
 /* Perf V10 : régulateur de netteté (plancher 1,0, pas de 0,15, hystérésis 18 / 12 ms, jamais pendant un geste ; ?dpr=1 pour les essais) ; sans ?world10=1 rien n'est chargé */
 if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.2.0').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
@@ -4860,6 +4867,10 @@ function pd10FocusDraw(p,b,dt){
     A.era=X.era;A.eraPc=X.eraPc;A.playing=X.playing;A.reducedMotion=X.reducedMotion;A.inApp=X.inApp;A.audioIn=X.audioIn;A.reactivity=X.reactivity;
     const ok=PD10Host.draw(A);
     if(ok)pd9OccAdd(b);
+    if(ok && zoneUI && b.pd9){
+      const S=zoneFocus; S.p=p; S.x=b.x; S.y=b.y; S.r=b.r; S.w=b.w; S.cq=b.cq; S.a=b.alpha ?? 1; S.t=time;
+      for(let i=0;i<3;i++) for(let j=0;j<3;j++) S.vw[i*3+j]=basis[j][i];
+    }
     if(ok&&b.pd9&&PD10_QUERY.get('v10act')==='1'){const fr=!b.vw&&b.x===b.x&&b.y===b.y?pdFrame(b.x,b.y):null;pd9Seen(b,b.uq?pdVWq(b.uq,fr?PDB_VW:(b.vw||VWM)):(fr?PDB_VW:(b.vw||VWM)));}   // V10fp interactions : les réactions de zone (comète, faisceau, carte) suivent aussi la planète rendue par V10
     if(ok&&!PD10ACT.el&&PD10_QUERY.get('v10act')==='1')pd10ActTag();   // V10fp : panneau créé dès la première image V10, jamais au moment du tap
     if(PD10ACT.i>=0)pd10ActTick(p,dt);
@@ -5344,7 +5355,7 @@ function frame(now, once){
   if (MENU.open && mode !== 'system') closeMenu(true);
   if (tutoI >= 0){ if (mode === 'splash' || (mode !== 'system' && TUTO_ACT === TUTO)) endTuto(); else tutoTick(); }
   if (cine && cine.album) albumFocus(dt); if (cine && cine.dir) pdDirPost(); if (OUTRO) outroTick(); if (INTRO.on) introTick(dt);
-  glowFlush(); pdShkTick(); POST.end(); pdRecoveryPaint(); shotTick(); pd9Draw(); if (INTRO.on && PDWARM.done && !PD9.wd) pd9Warm(); if (STORY) storyTick();
+  glowFlush(); pdShkTick(); POST.end(); pdRecoveryPaint(); shotTick(); pd9Draw(); if (INTRO.on && PDWARM.done && !PD9.wd && !zoneUI) pd9Warm(); if (STORY) storyTick();
   if (PD10_GOV) PD10_WORK = performance.now() - pdW0;
   if (!once) pdQueueFrame();
 }
@@ -8315,16 +8326,16 @@ const PD9_BAD = /(^|[^\p{L}])(conn(?:ard|asse)s?|salopes?|putes?|encul[ée]e?s?|
 function pd9Clean(s){ return String(s || '').replace(PD9_BAD, (m, a, w) => a + w[0] + '•'.repeat(Math.max(2, w.length - 1))); }
 
 /* ---------- données : envoyées (SYS.rx, public) et reçues (instantanés des autres + transmissions) ---------- */
-function pd9RxOut(){ const a = SYS && Array.isArray(SYS.rx) ? SYS.rx : []; return a.slice(-40).map(e => ({o: e.o, p: e.p, z: e.z, r: e.r, t: e.t, at: e.at})); }
+function pd9RxOut(){ const a = SYS && Array.isArray(SYS.rx) ? SYS.rx : []; return a.slice(-40).map(e => ({o: e.o, p: e.p, z: e.z, r: e.r, t: e.t, at: e.at, ...(e.reply === true ? {reply:true} : {})})); }
 function pd9RxIn(a){ if (!Array.isArray(a)) return []; const out = [];
   for (const e of a.slice(-40)){ if (!e || typeof e !== 'object' || !pd9IsR(e.r)) continue; const o = e.o === GD_ID || pdUuid(e.o) ? e.o : null; if (!o) continue;
-    out.push({o, p: sid(e.p, ''), z: String(e.z || '').slice(0, 141), r: e.r, t: num(e.t, 0, 1e15, 0), at: num(e.at, -1, 36000, -1)}); }
+    out.push({o, p: sid(e.p, ''), z: String(e.z || '').slice(0, 141), r: e.r, t: num(e.t, 0, 1e15, 0), reply:e.reply === true, at: num(e.at, -1, 36000, -1)}); }
   return out; }
-function pd9Collect(K){ const out = [], seen = new Set(), add = (from, e) => { const k = from + ':' + e.t + ':' + e.r; if (seen.has(k)) return; seen.add(k); out.push({from, o: e.o, p: e.p, z: e.z, r: e.r, t: e.t, at: e.at}); };
+function pd9Collect(K){ const out = [], seen = new Set(), add = (from, e) => { const k = from + ':' + e.t + ':' + e.r; if (seen.has(k)) return; seen.add(k); out.push({from, o: e.o, p: e.p, z: e.z, r: e.r, t: e.t, at: e.at, ...(e.reply === true ? {reply:true} : {})}); };
   OTHERS.forEach((s, id) => { if (s && Array.isArray(s.rx) && !pd9Muted(id)) for (const e of s.rx) if (e.o === K) add(id, e); });
   if (SYS && Array.isArray(SYS.rx)) for (const e of SYS.rx) if (e.o === K) add(ME || 'me', e);
   if (K && K === ME) for (const x of INBOX) if (x && x.v === 9 && pd9IsR(x.react) && x.on && !pd9Muted(x.from))
-    add(x.from, {o: K, p: sid(x.on.p, ''), z: String(x.on.z || '').slice(0, 141), r: x.react, t: num(x.rt, 0, 1e15, 0) || x.ts || 0, at: num(x.at, -1, 36000, -1)});
+    add(x.from, {reply:x.reply === true, o: K, p: sid(x.on.p, ''), z: String(x.on.z || '').slice(0, 141), r: x.react, t: num(x.rt, 0, 1e15, 0) || x.ts || 0, at: num(x.at, -1, 36000, -1)});
   return out.sort((a, b) => a.t - b.t); }
 function pd9List(){ const K = pd9OwnerOf(VIEW); if (!K) return []; const now = performance.now();
   if (PD9.rxK !== K || now - PD9.rxT > 2500){ PD9.rxK = K; PD9.rxT = now; PD9.rx = pd9Collect(K); } return PD9.rx; }
@@ -8332,10 +8343,10 @@ function pd9Count(p){ const L = pd9List(); let n = 0; for (const e of L) if (e.p
 /* les réactions arrivées pendant qu'on regarde popent tout de suite (temps réel des galaxies publiques) */
 function pd9Know(){ OTHERS.forEach((s, id) => { if (!PD9.know.has(id)) PD9.know.set(id, (s && Array.isArray(s.rx) ? s.rx : []).reduce((m, e) => Math.max(m, e.t), 0)); }); PD9.rxT = 0; }
 function pd9Fresh(id, v){ PD9.rxT = 0; if (!v || !Array.isArray(v.rx)) return; const had = PD9.know.has(id), last = PD9.know.get(id) || 0; let mx = last; const K = pd9OwnerOf(VIEW);
-  for (const e of v.rx){ if (e.t > mx) mx = e.t; if (had && K && e.t > last && e.o === K && !pd9Muted(id) && Date.now() - e.t < 180000) pd9Pop({p: e.p, z: e.z, r: e.r, live: 1}); }
+  for (const e of v.rx){ if (e.t > mx) mx = e.t; if (had && K && e.t > last && e.o === K && !pd9Muted(id) && Date.now() - e.t < 180000) pd9Pop({p: e.p, z: e.z, r: e.r, from:id, name:v.user, ts:e.t, reply:e.reply, live: 1}); }
   PD9.know.set(id, mx); }
 function pd9Inbox(){ let mx = 0; const fresh = []; for (const x of INBOX) if (x && x.v === 9 && pd9IsR(x.react)){ if (x.ts > mx) mx = x.ts; if (PD9.inT >= 0 && x.ts > PD9.inT) fresh.push(x); }
-  if (PD9.inT >= 0 && VIEW === SYS) fresh.slice(0, 4).forEach(x => { if (x.on && !pd9Muted(x.from)) pd9Pop({p: sid(x.on.p, ''), z: String(x.on.z || ''), r: x.react, live: 1}); });
+  if (PD9.inT >= 0 && VIEW === SYS) fresh.slice(0, 4).forEach(x => { if (x.on && !pd9Muted(x.from)) pd9Pop({p: sid(x.on.p, ''), z: String(x.on.z || ''), r: x.react, from:x.from, name:x.fromName, ts:x.rt || x.ts, reply:x.reply, live: 1}); });
   PD9.inT = Math.max(PD9.inT, mx, 0); PD9.rxT = 0; }
 
 /* ---------- envoyer une réaction, un j'aime, un titre à écouter ---------- */
@@ -8346,15 +8357,16 @@ function pd9Gate(o, p, z, r){ const now = Date.now(); if (now - PD9.cool < 2000)
 async function pd9React(tg, r, o){
   if (!tg || !pd9IsR(r) || !tg.o) return false; const z = tg.t === 'track' ? String(tg.z || '') : '';
   const at = tg.t === 'track' && tg.live && isFinite(au.currentTime) ? Math.round(au.currentTime * 10) / 10 : -1;
-  if (guestMode || !authUser || !SYS){ const fl = pd96Fly(r, o, tg.p, z); pd9Pop({p: tg.p, z, r, mine: 1, delay: fl, nc: fl > 0}); toast('Connecte-toi pour que ta réaction reste sur la planète'); return true; }
+  if (guestMode || !authUser || !SYS){ const fl = pd96Fly(r, o, tg.p, z); pd9Pop({p: tg.p, z, r, reply:tg.reply, mine: 1, delay: fl, nc: fl > 0}); toast('Connecte-toi pour que ta réaction reste sur la planète'); return true; }
   if (tg.o === ME){ toast('Ce sont les autres voyageurs qui réagissent à ta musique ✦'); return false; }
   const why = pd9Gate(tg.o, tg.p || '', z, r); if (why){ toast(why); return false; }
   const now = Date.now(); PD9.cool = now; PD9.hist.push(now);
   const e = {o: tg.o, p: sid(tg.p, ''), z, r, t: now, at};
+  if (tg.reply) e.reply = true;
   SYS.rx = (Array.isArray(SYS.rx) ? SYS.rx : []).concat([e]).slice(-40); PD9.rxT = 0; save(); publishSoon();
-  { const fl = pd96Fly(r, o, e.p, z); pd9Pop({p: e.p, z, r, mine: 1, delay: fl, nc: fl > 0}); }
+  { const fl = pd96Fly(r, o, e.p, z); pd9Pop({p: e.p, z, r, reply:tg.reply, mine: 1, delay: fl, nc: fl > 0}); }
   try { window.dispatchEvent(new CustomEvent('pd:reaction', {detail: {planet: e.p, zone: z, id: r}})); } catch(_){}
-  if (pdUuid(tg.o)) pushSignal({id: uid(), type: 'signal', to: tg.o, msg: '', v: 9, react: r, rt: now, at,
+  if (pdUuid(tg.o)) pushSignal({id: uid(), type: 'signal', to: tg.o, msg: '', v: 9, react: r, rt: now, at, ...(e.reply ? {reply:true} : {}),
     on: {t: tg.t === 'track' ? 'track' : 'playlist', p: e.p, pn: String(tg.pn || '').slice(0, 40), z, ti: String(tg.ti || '').slice(0, 80), ar: String(tg.ar || '').slice(0, 60)}, fromName: SYS.user, fromSys: SYS.name, ts: now});
   toast(`${pd9Txt(r)} · envoyé${tg.pn ? ' sur ' + tg.pn : ''}`, 2200); return true; }
 async function pd9Like(x){ if (!x || !pdUuid(x.from) || guestMode || !authUser) return false; SYS.lk = Array.isArray(SYS.lk) ? SYS.lk : []; if (SYS.lk.includes(x.id)) return true;
@@ -8450,7 +8462,7 @@ function pd9Sheet(o, V, pre){ // réagir à la musique d'une galaxie : toute une
 function pd9TrackSheet(x){ // réagir à un titre reçu en transmission
   const t = x.track || [x.on && x.on.ti, x.on && x.on.ar], s = OTHERS.get(x.from), k = pd9Key(t[0], t[1]);
   const p = s && (s.planets || []).find(q => q.isPublic !== false && (q.tracksRO || []).some(y => pd9Key(y[0], y[1]) === k));
-  const tg = {o: x.from, p: p ? p.id : '', pn: p ? p.name : '', t: 'track', ti: t[0], ar: t[1] || '', z: k, live: false};
+  const tg = {reply:zonePack, o: x.from, p: p ? p.id : '', pn: p ? p.name : '', t: 'track', ti: t[0], ar: t[1] || '', z: k, live: false};
   openSheet('signal', head('Réagir à ce titre', `${esc(t[0] || '')}${t[1] ? ' · ' + esc(t[1]) : ''}`) + `<p class="note" style="margin-top:0">${esc(x.fromName || 'Un voyageur')} te l’a fait écouter.${p ? ' Ta réaction popera sur sa planète ' + esc(p.name) + '.' : ''}</p>${pd9Grid()}`, () => pd9Bind(sbody.querySelector('.rx9'), () => tg)); }
 function pd9InboxLine(x, when){ const tr = x.track ? ` · ${esc(x.track[0])} — ${esc(x.track[1])}${x.track[2] ? ` <span class="src">${srcName(x.track[2])}</span>` : ''}` : '';
   if (x.v === 9 && pd9IsR(x.react)) return `a réagi ${pd9Pill(x.react)} sur ${x.on && x.on.t === 'track' ? '« ' + esc(x.on.ti || '') + ' »' + (x.on.pn ? ' (' + esc(x.on.pn) + ')' : '') : 'ta playlist ' + esc(x.on && x.on.pn || '')} · ${when}`;
@@ -8541,7 +8553,38 @@ function pd9Hue(x){ const h = x && x.hue != null ? x.hue : .58; return [0, 4, 2]
 function pd9LiveZ(S){ const cq = S && S.cq; if (!cq || !cq.items) return null; for (const x of cq.items) if (x.live) return x; return null; }
 function pd9Ready(P){ const S = PD9.scr.get(P.pid); if (!S || S.t !== time || S.r < 9 * RS) return null; const L = pd9LiveZ(S); if (!L || (P.z && P.z !== pd9ZKey(L))) return null;
   if (pd9At(S, pd9Dir(S, P, L), PD9_Q)[2] < .3 || pd9Hid(S, PD9_Q[0], PD9_Q[1])) return null; return S; }   // V9.7 : on attend que la zone jouée soit tournée vers nous et à découvert
+function pdZonePoint(pid, key, out){
+  const S = zoneFocus.t === time && zoneFocus.p.id === pid ? zoneFocus : PD9.scr.get(pid);
+  if (!S || S.t !== time || S.a < .1 || S.r < 9*RS || !S.cq) return false;
+  const items = S.cq.items;
+  for (let i=0;i<items.length;i++){
+    const z=items[i];
+    if (key) {
+      if (!z.sc && readonly) { if (key !== z.id) continue; }
+      else {
+        const track = z.sc ? null : TRACKS.get(z.id);
+        if (!z.sc && !track) { if (key !== z.id) continue; }
+        else if (!zoneGeometry.trackMatches(key,z.sc ? z.title : track.title,z.sc ? z.ar : track.artist)) continue;
+      }
+    } else if (!z.live) continue;
+    if (!zoneGeometry.projectSurface(S,z.dir,out) || zoneGeometry.occluded(S,out,PD9.dl,PD9.dlT === time)) return false;
+    out[2]=z.biome; return true;
+  }
+  return false;
+}
+function pdZoneReplay(){
+  PD9.occ.length=0;
+  PD9.scr.forEach(S => { if(S.t===time && !(zoneFocus.t===time && zoneFocus.p===S.p)) PD9.occ.push(S); });
+  if(zoneFocus.t===time) PD9.occ.push(zoneFocus);
+  if(PD9.occ.length) pd9Tick();
+}
 function pd9Pop(s){ if (!s || !VIEW || !Array.isArray(VIEW.planets) || !s.p) return; const p = VIEW.planets.find(x => x.id === s.p); if (!p) return;
+  if(zoneUI){
+    const from = s.mine ? ME : s.from, artist = from === GD_ID;
+    const author = artist ? 'Dot' : s.name || (s.mine || (from && from === ME) ? SYS?.user : OTHERS.get(from)?.user) || 'Voyageur';
+    zoneUI.add(VIEW,p.id,s.z || '',pd9Txt(s.r),author,s.ts ?? (s.mine ? Date.now() : 0),artist ? 2 : s.reply ? 1 : 0,time+(s.delay || 0),!!(s.mine || s.live));
+    return;
+  }
   PD9.pops.push({pid: p.id, z: s.z || '', r: s.r, due: time + (s.delay || 0), t0: -1, dur: s.dur || (s.mine ? 4.1 : 3.7), seed: Math.random(), s2: Math.random(), big: s.mine ? 1.12 : 1, ping: !!(s.mine || s.live), nc: !!s.nc, dir: null, col: null});
   if (PD9.pops.length > 16) PD9.pops.splice(0, PD9.pops.length - 16); }
 function pd9Dir(S, P, L){ if (P.dir) return P.dir; const x = P.z ? pd9Zone(S, P.z) : L;
@@ -8589,16 +8632,16 @@ function pd9NowKey(){ if (au.paused || !Q.length || !VIEW) return null; const t 
 function pd9Tick(){ const L = pd9List(); if (!L.length){ PD9.curK = ''; return; }
   const k = pd9NowKey(), me = ME || 'me', nw = Date.now(), old = e => !(e.from === me && nw - e.t < 20000);   // V9.6 : ta réaction qui vient de s'envoler ne revient pas en double
   if (k){ const cur = au.currentTime || 0, kk = k.pid + '|' + k.z;
-    if (PD9.curK === kk && cur >= PD9.cur && cur - PD9.cur < 1.5){ let c = 0; for (const e of L) if (c < 3 && e.p === k.pid && e.z === k.z && e.at >= 0 && e.at > PD9.cur && e.at <= cur && old(e)){ pd9Pop({p: e.p, z: e.z, r: e.r, delay: c * .45}); c++; } }
+    if (PD9.curK === kk && cur >= PD9.cur && cur - PD9.cur < 1.5){ let c = 0; for (const e of L) if (c < 3 && e.p === k.pid && e.z === k.z && e.at >= 0 && e.at > PD9.cur && e.at <= cur && old(e)){ pd9Pop({p: e.p, z: e.z, r: e.r, from:e.from, ts:e.t, reply:e.reply, delay: c * .45}); c++; } }
     PD9.cur = cur; PD9.curK = kk; } else PD9.curK = '';
   if (!PD9.amb) PD9.amb = time + 2.5;
   if (time >= PD9.amb){ const live = new Map(); for (const S of PD9.occ){ const x = pd9LiveZ(S); if (x && S.r > 14 * RS) live.set(S.p.id, pd9ZKey(x)); }
     const src = L.filter(e => live.has(e.p) && (!e.z || e.z === live.get(e.p)) && old(e));   // V9.6 : seulement les réactions de la partie jouée
-    if (src.length){ let e = src[Math.floor(Math.random() * src.length)]; if (src.length > 1 && e === PD9.lastE) e = src[(src.indexOf(e) + 1) % src.length]; PD9.lastE = e; pd9Pop({p: e.p, z: e.z, r: e.r}); }
+    if (src.length){ let e = src[Math.floor(Math.random() * src.length)]; if (src.length > 1 && e === PD9.lastE) e = src[(src.indexOf(e) + 1) % src.length]; PD9.lastE = e; pd9Pop({p: e.p, z: e.z, r: e.r, from:e.from, ts:e.t, reply:e.reply}); }
     PD9.amb = time + (cine ? 2.6 : mode === 'planet' ? 4 : 6.5) * (.75 + Math.random() * .5) * (src.length > 8 ? .8 : src.length > 2 ? 1 : 1.3); } }
 /* V9 · plan « foule » : les réactions reçues par la zone jouée popent ensemble (V9.6 : seulement celles de la partie jouée) */
 function pd9Burst(p){ try { if (!p) return; const lv = conquest(p).items.find(x => x.live); if (!lv) return; const lk = pd9ZKey(lv);
-  pd9List().filter(e => e.p === p.id && (e.z === lk || !e.z)).slice(-5).forEach((e, i) => pd9Pop({p: e.p, z: e.z, r: e.r, delay: .3 + i * .55})); } catch(e){} }
+  pd9List().filter(e => e.p === p.id && (e.z === lk || !e.z)).slice(-5).forEach((e, i) => pd9Pop({p: e.p, z: e.z, r: e.r, from:e.from, ts:e.t, reply:e.reply, delay: .3 + i * .55})); } catch(e){} }
 /* V9.7 · stabilité : le rendu des messages (programme, atlas des cartes, envoi à la carte graphique) se prépare pendant le logo,
    plus au premier message en plein morceau (c'était un à-coup) */
 function pd9Warm(){ PD9.wd = true; try { const G = pd9Gl(); if (!G) return; pd9Put(PD9_IN, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0);
@@ -8607,6 +8650,11 @@ function pd9Warm(){ PD9.wd = true; try { const G = pd9Gl(); if (!G) return; pd9P
   gl.bindVertexArray(G.vao); gl.bindBuffer(gl.ARRAY_BUFFER, G.ib); gl.bufferSubData(gl.ARRAY_BUFFER, 0, PD9_IN, 0, 12); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
   gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindVertexArray(quad); } catch(e){} gl.disable(gl.SCISSOR_TEST); }
 function pd9Draw(){ try {
+  if(zoneUI){
+    const show = VIEW && mode !== 'splash' && mode !== 'galaxy' && !OUTRO && !INTRO.on && !PDART.on && !document.hidden && !cine?.album && !gl.isContextLost() && pdDive()<.02;
+    zoneUI.frame(show ? VIEW : null,time,cv.clientWidth/W,cv.clientHeight/H,sheetOpen ? innerHeight-sheet.offsetHeight : innerHeight);
+    return;
+  }
   if (!VIEW || PD9.bad || mode === 'splash' || mode === 'galaxy' || OUTRO || INTRO.on || PDART.on || document.hidden || (cine && cine.album) || (gl.isContextLost && gl.isContextLost())) return;
   const ga = cine && cine.dir ? clamp(1 - (cine.dir.fk || 0), 0, 1) : 1; if (ga < .02) return;
   PD9.occ.length = 0; PD9.scr.forEach(S => { if (S.t === time) PD9.occ.push(S); }); if (!PD9.occ.length) return;

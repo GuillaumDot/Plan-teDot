@@ -1,0 +1,17 @@
+# Bulles de zone
+
+Rendu mobile sous `?world10=1&cosmic=1`. Les SVG de 44 unités forment le sceau derrière l’initiale. Le texte et l’heure sont du texte natif. Aucun atlas ni tampon GPU supplémentaire.
+
+| Gabarit | Source | Forme |
+| --- | --- | --- |
+| message.svg | Réaction à un titre ou à une playlist | Orbite et bord souple |
+| reponse.svg | Réaction à un titre reçu en transmission, marquée dans la charge sociale existante | Flèche de retour et double liseré |
+| dot.svg | Identifiant auteur canonique `GD_ID` | Étoile à quatre pointes et filet supérieur |
+
+Un pseudonyme « Dot », le propriétaire de la planète cible et le nom de l’artiste du morceau ne prouvent pas l’identité de l’expéditeur. Les comptes UUID nécessitent une correspondance officielle pour recevoir ce sceau.
+
+La carte reprend le biome numérique de la zone de conquête (lave, canyon, métal, cristal, toundra, forêt, savane, prairie). Taille 168 × 52 px CSS. Les aplats décoratifs restent sous #5B par canal. Le texte clair suit la typographie du HUD et le focus utilise un trait bleu de 2 px.
+
+Le rendu projette la direction de la zone dans le repère du corps déjà dessiné. Un message de playlist suit la zone en écoute. La face arrière, un astre occultant le point, les marges sûres, la rangée du pouce et la fiche limitent la visibilité. Les cartes de surface s’effacent à l’entrée du diorama. Toucher une carte ouvre le détail des messages regroupés. Le détail reste lisible après expiration.
+
+`src/social/zone-bubbles.mjs` prépare 16 boutons, les libellés de comptage et les coordonnées CSS au montage/redimensionnement. La passe de positionnement emprunte la RAF existante. Un rappel de 100 ms relit l’historique hors du rendu. Une carte DOM appartient à l’interface et ne figure pas dans un export brut du canvas.
