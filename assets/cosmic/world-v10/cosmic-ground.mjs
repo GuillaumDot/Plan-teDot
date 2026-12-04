@@ -206,7 +206,7 @@ void main(){
  color+=worldAtmosphere(n,v,l,uAtmosphereTint,uAtmosphereDensity)*(1.+.08*mid+min(.12*cpAudDrop,clamp(uCosmicPack[6].w,0.,.25)))*vec3(1.+.05*mid,1.,1.-.04*mid)*(1.-close);   // drop : plafonné
  float dist=length(uEyeU-vPos);
  color=mix(color,uFog.rgb,(1.-exp(-dist*uFog.w*(1.+.35*cpAudM)))*close);   // brume qui respire aux médiums
- color=color/(1.+color);
+ color=worldTone(color);   // même tonalité ACES que la planète (rendu V10, 04/12)
  float r=length(vLocal)*uUnit;
  gl_FragColor=vec4(pow(max(color,vec3(0.)),vec3(1./2.2)),uView.z*(1.-smoothstep(.75*uView.w,uView.w,r)));
 }`;
