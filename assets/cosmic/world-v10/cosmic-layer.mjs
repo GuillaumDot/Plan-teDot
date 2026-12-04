@@ -300,7 +300,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       hideMaquettes = hideMaquettes ? dive > .06 : dive > .12;
       const mask = tickRates(clock, dt);   // cadences partagées : chaque image, 15 Hz, 2 Hz, 0,2 Hz (rôle du multi-rate-scheduler)
       audio?.music(dt, frame.fp?.aud?.u, c); social?.begin(c, lifeCtx, dt);   // LOT 7 : 4 signaux, avant le Blitz (paquet V10 à 30 %) ; LOT 8 : bascule de planète
-      blitz?.step(dt, mask, ok && placed > 0, frame.fp?.aud?.u, reducedNow, lifeCtx);   // LOT 6 : Blitz (tick 15 Hz, Diorama Nord), musique à 30 %
+      blitz?.step(dt, mask, ok && placed > 0, frame.fp?.aud?.u, reducedNow, lifeCtx, !!c.gesture);   // LOT 6 : Blitz (tick 15 Hz, Diorama Nord), musique à 30 %
       tempo.update(frame.fp?.aud?.u, dt, !!c.reducedMotion, t0);
       if (mask & RATE.STATISTIC){ const h = healthCtx; h.surfaceCiv = civ.surfaceCiv; h.surfaceBuildings = placed ? builtOnGround : 0; h.houses = placed ? census.houses : 0;
         h.citizens = placed ? census.citizens : 0; h.gpuBytes = layer.bytes; h.budgetBytes = packBudgetBytes(c.tier); health = assertWorldHealth(views, h); }

@@ -19,9 +19,11 @@ import {ACT_LABELS, gridToScreen} from './zero-misclick-input.mjs';
 export const DIORAMA = Object.freeze({sec: .65, omega: 9, omegaOut: 4.5, pitch: 45 * Math.PI / 180, pitchGas: 42 * Math.PI / 180, fov: 40 * Math.PI / 180, shift: -.3, below: .4, margin: 1.1});
 // Verrou tactique de la caméra : lock.w (0 plongée libre → 1 Diorama Nord) suit un ressort critique exact (stable quel que soit dt).
 export function createDioramaLock() {
-  const lock = {w: 0, v: 0, x: 0, y: 0, z: 0, pitch: DIORAMA.pitch, fov: DIORAMA.fov, halfW: GRID_HALF[0] * DIORAMA.margin, halfH: GRID_HALF[1], shift: DIORAMA.shift, below: DIORAMA.below};
-  return {lock, update(dt, on, reduced, grid, gas) {
-    const target = on ? 1 : 0, d = Math.max(0, Math.min(.1, dt || 0)), om = on ? DIORAMA.omega : DIORAMA.omegaOut;   // Phase 5 : entrée sèche (9), retour doux (4,5 : 98 % en 1,3 s)
+  const lock = {w: 0, v: 0, fast: 0, x: 0, y: 0, z: 0, pitch: DIORAMA.pitch, fov: DIORAMA.fov, halfW: GRID_HALF[0] * DIORAMA.margin, halfH: GRID_HALF[1], shift: DIORAMA.shift, below: DIORAMA.below};
+  // Phase 5 : entrée sèche (9), retour doux (4,5 : 98 % en 1,3 s) ; un doigt posé pendant le retour le rend sec (9) jusqu'au bout.
+  return {lock, update(dt, on, reduced, grid, gas, touch) {
+    if (on || lock.w <= 0) lock.fast = 0; else if (touch) lock.fast = 1;
+    const target = on ? 1 : 0, d = Math.max(0, Math.min(.1, dt || 0)), om = on || lock.fast ? DIORAMA.omega : DIORAMA.omegaOut;
     if (reduced){ lock.w = target; lock.v = 0; }
     else {
       const x0 = lock.w - target, k = lock.v + om * x0, e = Math.exp(-om * d);

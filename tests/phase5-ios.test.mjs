@@ -180,3 +180,19 @@ test('zéro allocation par image : ressort, caméra de plongée (LOT 2 + inertie
     assert.ok(r < 4000, k + ' : +' + r + ' octets pour 1 000 images');
   }
 });
+
+test('Blitz : retour doux (4,5) sans doigt, sec (9) dès un toucher pendant le retour', () => {
+  const run = touchAt => { const d = createDioramaLock(); d.lock.w = 1; let s = 0;
+    while (d.lock.w > .02 && s < 600){ d.update(DT, false, false, null, false, touchAt >= 0 && s === touchAt); s++; } return s * DT; };
+  const soft = run(-1), fast = run(3);
+  assert.ok(soft > 1.2 && soft < 1.4, 'retour doux ≈ 1,3 s : ' + soft);
+  assert.ok(fast < .8, 'un toucher bref garde le retour sec jusqu\'au bout : ' + fast);
+  const d = createDioramaLock(); d.update(DT, true, false, null, false, false); assert.equal(d.lock.fast, 0);
+});
+
+test('Écran verrouillé : vignettes de la planète plus calculées (retour ?pdArt=1)', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /const PD_ART_OFF = !\/\[\?&\]pdArt=1/);
+  assert.match(html, /function shotTick\(\)\{ if \(PD_ART_OFF\) return;/);
+  assert.match(html, /const pdArtWanted = \(\) => !PD_ART_OFF &&/);
+});

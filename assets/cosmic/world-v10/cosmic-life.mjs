@@ -258,9 +258,9 @@ export function createLife(views) {
   function exitBlitzBattle() { if (!battle) return false; battle = false; blitz.exit(); return true; }
   // Chaque image (avant la caméra) : moteur (temps effectif, tick tactique sur la cadence HEROIC à 15 Hz du multi-rate) et verrou
   // Diorama Nord (0,65 s) ; la réactivité musicale (1 → 0,3 pendant le Blitz) se lit ensuite dans blitz.duck.
-  function blitzStep(dt, mask, reduced) {
+  function blitzStep(dt, mask, reduced, touch) {
     blitz.frame(dt, battle && (mask & RATE.HEROIC) !== 0);
-    dio.update(dt, battle, reduced, blitz.grid, gas);
+    dio.update(dt, battle, reduced, blitz.grid, gas, !!touch);
   }
   function battleModel(T, k) {
     const kd = blitz.kind[k];

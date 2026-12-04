@@ -50,12 +50,12 @@ export function createBlitzLink(life, views, relayout, onSfx = null) {   // LOT 
     },
     // Avant la caméra : demandes du HUD, sortie automatique (planète quittée, site perdu), moteur et verrou Diorama Nord (pont de la
     // vie), puis réactivité musicale (paquet de l'image × 0,3 → 1, adouci) ; ok = gros plan prêt avec un site disposé.
-    step(dt, mask, ok, au, red, ctx) {
+    step(dt, mask, ok, au, red, ctx, touch) {
       reduced = !!red;
       if (life.battle && (want < 0 || !ok)){ input.cancel(input.state.id); life.exitBlitzBattle(); hud?.show(false); relayout(); }
       else if (want > 0 && ok && !life.battle && gridReady() && life.startBlitzBattle(ctx, reduced)){ relayout(); hud?.show(true); }
       want = 0;
-      life.blitzStep(dt, mask, reduced);
+      life.blitzStep(dt, mask, reduced, touch);
       const duck = E.duck;
       if (au && duck < 1) for (let k = 0; k < 5; k++) au[k] *= duck;
     },

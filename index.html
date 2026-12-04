@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.1.0">
+<meta name="pd-version" content="10.1.1">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PlanèteDot">
@@ -744,7 +744,7 @@ const PD_MS_ARTIST = 'Dot', PD_MS_ALBUM = 'Planète Dot';
 // Pochette en data URI (assets/mediasession/cover-art.mjs), changée en adresses blob: (même chemin que l'ancienne image de l'écran verrouillé,
 // éprouvé sur iPhone), chargée une seule fois au premier morceau ; l'événement pd-ms-art refait les métadonnées en cours.
 const PD_MS_ART = []; let pdMsArtP = null;
-function pdMsArtLoad(){ if (pdMsArtP) return pdMsArtP; pdMsArtP = import('./assets/mediasession/cover-art.mjs?v=10.1.0').then(async m => { const out = [];
+function pdMsArtLoad(){ if (pdMsArtP) return pdMsArtP; pdMsArtP = import('./assets/mediasession/cover-art.mjs?v=10.1.1').then(async m => { const out = [];
     for (const [n, u] of m.COVERS){ let src = u; try { src = URL.createObjectURL(await (await fetch(u)).blob()); } catch(_){} out.push({src, sizes: n + 'x' + n, type: 'image/png'}); }
     PD_MS_ART.push(...out); try { dispatchEvent(new Event('pd-ms-art')); } catch(_){} }).catch(() => { pdMsArtP = null; }); return pdMsArtP; }
 const pdMsArtist = a => String(a || '').replace(/GuillaumDot/g, PD_MS_ARTIST) || PD_MS_ARTIST;   // « GuillaumDot ft. Solver Inn » → « Dot ft. Solver Inn »
@@ -4819,7 +4819,7 @@ function pdDive(){return mode==='planet'&&PD10Host&&!PD10Failed?(PD10Host.dive||
 let PDDV=false;
 // Pack cosmique · LOT 1 (Claude, 02/12/2026) : diagnostic opt-in ?diagnostics=1 (docs/pack-cosmique). Sans ce paramètre, rien n'est chargé et PDDIAG reste null.
 var PDDIAG = null;
-if (PD10_QUERY.get('diagnostics') === '1') import('./assets/cosmic/world-v10/cosmic-diagnostics.mjs?v=10.1.0').then(m => { PDDIAG = m.mountDiagnostics({version: () => document.querySelector('meta[name="pd-version"]')?.content, engine: pd10Status, mode: () => { const c = PD10Host && PD10Host.stats.cosmic; return mode + (c && c.state !== 'idle' ? ' · pack ' + c.state + ' · P' + c.palier + ' (plongée ' + c.dive + ', ' + c.instances + ' objets, ' + (c.bytes / 1048576).toFixed(2) + ' Mio)' : ''); }, tier: () => TIER, scale: () => scale, fcap: () => FCAP, host: () => PD10Host && PD10Host.stats, shaderErr: () => PDTX.shaderErr || '', health: () => { const c = PD10Host && PD10Host.stats.cosmic; return c ? c.healthText : 'pack éteint'; }, cosmicErrors: () => { const c = PD10Host && PD10Host.stats.cosmic; return c ? c.errors : null; }}); }).catch(e => console.warn('[PlanèteDot] diagnostic indisponible :', e && e.message || e));
+if (PD10_QUERY.get('diagnostics') === '1') import('./assets/cosmic/world-v10/cosmic-diagnostics.mjs?v=10.1.1').then(m => { PDDIAG = m.mountDiagnostics({version: () => document.querySelector('meta[name="pd-version"]')?.content, engine: pd10Status, mode: () => { const c = PD10Host && PD10Host.stats.cosmic; return mode + (c && c.state !== 'idle' ? ' · pack ' + c.state + ' · P' + c.palier + ' (plongée ' + c.dive + ', ' + c.instances + ' objets, ' + (c.bytes / 1048576).toFixed(2) + ' Mio)' : ''); }, tier: () => TIER, scale: () => scale, fcap: () => FCAP, host: () => PD10Host && PD10Host.stats, shaderErr: () => PDTX.shaderErr || '', health: () => { const c = PD10Host && PD10Host.stats.cosmic; return c ? c.healthText : 'pack éteint'; }, cosmicErrors: () => { const c = PD10Host && PD10Host.stats.cosmic; return c ? c.errors : null; }}); }).catch(e => console.warn('[PlanèteDot] diagnostic indisponible :', e && e.message || e));
 if(PD10_ENABLED){
   window.__pdWorld10=()=>({state:pd10Status(),preview:PD10_PREVIEW});
   cv.addEventListener('webglcontextlost',()=>{PD10Failed=true;PD10Host?.contextLost();});
@@ -4829,7 +4829,7 @@ function pd10FocusDraw(p,b,dt){
   if(!PD10_ENABLED||PD10Failed||PD10Closed||PD_REC_ACTIVE||!p||b.kind!==0||(!PD10_PREVIEW&&p.generatorVersion!==10))return false;
   if(![0,1,2,3,4,6,9,10,11].includes(p.type))return false;
   if(!PD10Host){
-    if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.1.0').then(m=>{
+    if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.1.1').then(m=>{
       if(PD10Closed||PD10Failed)return;
       PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
     }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);});}
@@ -6549,6 +6549,8 @@ function listenTick(dt){
 function addXP(n){ if (!n || !SYS) return; const before = level(SYS.xp); SYS.xp = (SYS.xp || 0) + n; const after = level(SYS.xp); save();
   if (after > before){ $('#flash').style.opacity = .45; toast(`Ton étoile atteint l’âge stellaire ${after}. ${slots(SYS) > SYS.planets.length ? 'Une nouvelle orbite s’est ouverte.' : ''}`, 6000); updUI(); } }
 let QPL = null, AMB = null, SHOT_PT = null, shotT = -9, ART = null, wakeL = null;
+// Phase 5 : l'écran verrouillé montre la pochette alien ; les vignettes de la planète (captures, image nette, images de fond) ne servent plus : plus calculées. Retour : ?pdArt=1.
+const PD_ART_OFF = !/[?&]pdArt=1(&|$)/.test(location.search);
 function playList(ids, start, planetId, pl){ QPL = pl || null; sfx('confirm'); cineArm = performance.now(); lastInteract = performance.now() - 0; unlockAudio(); Q = ids.filter(id => TRACKS.has(id)); if (!Q.length){ toast('Aucun morceau à jouer ici'); return; } qi = clamp(start, 0, Q.length - 1); qPlanet = planetId; load(); }
 let switching = false;
 function load(){ const t = TRACKS.get(Q[qi]); if (!t) return; if (!t.blob && !t.url){ toast('Le son se prépare…', 1500); ensureBlob(t).then(ok => { if (ok && Q[qi] === t.id) load(); }); updNP(); return; }
@@ -6593,12 +6595,12 @@ function shotPoll(){ if (!SHOTR.sync) return; const G = gl;
     const px = SHOTR.px || (SHOTR.px = new Uint8ClampedArray(240 * 240 * 4)); G.bindBuffer(G.PIXEL_PACK_BUFFER, SHOTR.pb); G.getBufferSubData(G.PIXEL_PACK_BUFFER, 0, px); G.bindBuffer(G.PIXEL_PACK_BUFFER, null);
     shotCv.getContext('2d').putImageData(new ImageData(px, 240, 240), 0, 0); shotSave(SHOTR.nowS);
   } catch(e){ SHOTR.bad = true; SHOTR.sync = null; try { G.bindBuffer(G.PIXEL_PACK_BUFFER, null); } catch(_){} } }
-function shotTick(){ shotPoll(); if (PDART.on) return; if (!SHOT_PT || time - (SHOT_PT.t || 0) > .6 || (isAlbumTrack(Q[qi]) && !(cine && (cine.album || cine.dir))) || (cine && cine.dir && !PDZOOM.includes(cine.shot)) || au.paused || !Q.length || !('mediaSession' in navigator)) return; const nowS = performance.now() / 1000; if (STORY || nowS - shotT < (document.hidden ? 4 : 9)) return; shotT = nowS;
+function shotTick(){ if (PD_ART_OFF) return; shotPoll(); if (PDART.on) return; if (!SHOT_PT || time - (SHOT_PT.t || 0) > .6 || (isAlbumTrack(Q[qi]) && !(cine && (cine.album || cine.dir))) || (cine && cine.dir && !PDZOOM.includes(cine.shot)) || au.paused || !Q.length || !('mediaSession' in navigator)) return; const nowS = performance.now() / 1000; if (STORY || nowS - shotT < (document.hidden ? 4 : 9)) return; shotT = nowS;
   if (artPid !== qPlanet){ artPid = qPlanet; ARTF.splice(0).forEach(u => setTimeout(() => { if (u !== ART) URL.revokeObjectURL(u); }, 9000)); }
   try { const sz = clamp(SHOT_PT.r * 2.7, 40, Math.min(W, H)), x = clamp(SHOT_PT.x - sz / 2, 0, W - sz), y = clamp(SHOT_PT.y - sz / 2, 0, H - sz);
     if (shotAsync(x, y, sz, nowS)) return; shotCv.getContext('2d').drawImage(cv, x, y, sz, sz, 0, 0, 240, 240); shotSave(nowS); } catch(e){} }
 // locked screen: the captured frames play in a loop, so the planet turns on the media card
-setInterval(() => { if (PDART.on || !document.hidden || au.paused || !Q.length || ARTF.length < 3 || artPid !== qPlanet || !('mediaSession' in navigator)) return; const n = ARTF.length, p = 2 * n - 2; artI = (artI + 1) % p; ART = ARTF[artI < n ? artI : p - artI]; msMeta(); }, 1100);
+setInterval(() => { if (PD_ART_OFF || PDART.on || !document.hidden || au.paused || !Q.length || ARTF.length < 3 || artPid !== qPlanet || !('mediaSession' in navigator)) return; const n = ARTF.length, p = 2 * n - 2; artI = (artI + 1) % p; ART = ARTF[artI < n ? artI : p - artI]; msMeta(); }, 1100);
 /* the whole galaxy, planet after planet */
 function playGalaxy(){ if (VIEW && VIEW.gd){ playAlbum(0); return; } if(readonly){pdPlayRemoteGalaxy();return;} const ids = [], pl = [];
   if (!readonly) VIEW.planets.forEach(p => p.tracks.forEach(id => { if (TRACKS.has(id)){ ids.push(id); pl.push(p.id); } }));
@@ -6617,7 +6619,7 @@ function ambTick(dt){ if (!AMB) return; if (mode !== 'system' || VIEW !== SYS){ 
 addEventListener('pointerdown', e => { if (AMB && performance.now() - AMB.t > 900){ e.stopPropagation(); e.preventDefault(); ambient(false); } }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && AMB && navigator.wakeLock) try { navigator.wakeLock.request('screen').then(w => { wakeL = w; }).catch(() => {}); } catch(e){} });
 /* while the app is in the background and music plays, one frame every few seconds keeps the planet turning on the media card */
-setInterval(() => { if (!PDART.on && document.hidden && !au.paused && Q.length && 'mediaSession' in navigator){ try { const n = performance.now(); last = n - 40; frame(n, true); } catch(e){} } }, 4000);
+setInterval(() => { if (!PD_ART_OFF && !PDART.on && document.hidden && !au.paused && Q.length && 'mediaSession' in navigator){ try { const n = performance.now(); last = n - 40; frame(n, true); } catch(e){} } }, 4000);
 /* a zone (a track) can be copied onto any of your planets */
 function openCopyTo(ref, from){ const key = (ref.title + '|' + (ref.artist || '')).toLowerCase(); const lib = ref.id && TRACKS.has(ref.id) ? ref.id : ([...TRACKS.values()].find(t => (t.title + '|' + (t.artist || '')).toLowerCase() === key) || {}).id;
   const dst = SYS.planets.filter(p => !(from && VIEW === SYS && p.id === from.id));
@@ -7842,7 +7844,7 @@ new MutationObserver(() => { const out = document.getElementById('aOut'); if (!o
 if (/compte_supprime=1/.test(location.search)){ try { history.replaceState(null, '', location.pathname); } catch(e){} setTimeout(() => { try { authMessage('Ton compte a été supprimé. Merci d’avoir voyagé dans PlanèteDot ✦'); } catch(e){} }, 400); }
 /* ---------- lock screen: one sharp image of the planet, its played zone turned toward you (instead of the turning planet) ---------- */
 const PDART = {on: false, url: null, size: '', S: null, busy: false};
-const pdArtWanted = () => document.hidden && !au.paused && Q.length && ('mediaSession' in navigator) && !(SCP && SCP.playing);
+const pdArtWanted = () => !PD_ART_OFF && document.hidden && !au.paused && Q.length && ('mediaSession' in navigator) && !(SCP && SCP.playing);
 function pdArtStill(){
   if (!pdArtWanted() || PDART.busy || (gl.isContextLost && gl.isContextLost())) return; const pid = playingPlanet() || pdVisitPid() || (isAlbumTrack(Q[qi]) ? 'album' : null); if (!pid) return;
   if (!PDART.on && !(mode === 'system' || mode === 'planet' || (mode === 'galaxy' && isAlbumTrack(Q[qi])))) return;

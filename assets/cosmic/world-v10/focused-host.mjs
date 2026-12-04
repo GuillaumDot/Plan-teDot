@@ -1,8 +1,8 @@
 // Host-driven focused-planet integration; no RAF, audio engine or persistence.
-import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs';
-import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs';
-import {registrySnapshot} from './resource-registry.mjs';
-import {fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,visibleWindow} from './full-potential.mjs';
+import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs?v=10.1.1';
+import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.1.1';
+import {registrySnapshot} from './resource-registry.mjs';   // sans ?v= : aussi importé sans ?v= ailleurs (living-cities, vegetation…) ; une autre adresse = un second registre vide
+import {fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,visibleWindow} from './full-potential.mjs';   // sans ?v= : partagé avec renderer.mjs (intact) et scene-bridge
 const NOLIVE=Object.freeze({live:0});
 const TYPES=Object.freeze({0:'rock',1:'aquatic',2:'gas',3:'ice',4:'volcanic',6:'spectralMetallic',9:'spectralMetallic',10:'rock',11:'earth'});
 export function legacyDescriptor(p){
@@ -26,7 +26,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   if(closed||failed||!enabled)return false;
   if(initializing)return initializing;
   initializing=(async()=>{try{
-   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
+   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.1.1')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
    if(closed||failed)return false;
    adapter=makeAdapter(cosmic?{enabled:true,onFallback:fail,createRenderer:g=>cosmic.wrap(g)}:{enabled:true,onFallback:fail});
    const owner=adapter,ok=await owner.init(gl);
