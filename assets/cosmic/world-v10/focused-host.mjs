@@ -1,9 +1,10 @@
 // Host-driven focused-planet integration; no RAF, audio engine or persistence.
 import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs?v=10.1.1';
 import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.1.1';
+import {glState} from './gl-state.mjs';   // sans ?v= : une seule instance avec scene-bridge
 import {registrySnapshot} from './resource-registry.mjs';   // sans ?v= : aussi importé sans ?v= ailleurs (living-cities, vegetation…) ; une autre adresse = un second registre vide
 import {fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,visibleWindow} from './full-potential.mjs';   // sans ?v= : partagé avec renderer.mjs (intact) et scene-bridge
-const NOLIVE=Object.freeze({live:0});
+const NOLIVE=Object.freeze({live:0}),ONE3=Object.freeze([1,1,1]);
 const TYPES=Object.freeze({0:'rock',1:'aquatic',2:'gas',3:'ice',4:'volcanic',6:'spectralMetallic',9:'spectralMetallic',10:'rock',11:'earth'});
 export function legacyDescriptor(p){
  if(!p||!Object.hasOwn(TYPES,p.type))return null;
@@ -11,11 +12,15 @@ export function legacyDescriptor(p){
  return eligibleWorld(d)?d:null;
 }
 export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapter,makeCompositor=createSceneCompositor,onFallback=()=>{},search=''}={}){
+ if(enabled&&gl&&typeof gl.getParameter==='function'){try{glState(gl);}catch(_){}}   // Perf V10 : miroir d'état GL (plus de getParameter bloquant par image)
  const fx=fpFlags(search);let lod=null,lastTier=-1,grow=0,growKey=null,fade=0;
  // Pack cosmique · LOT 2 : couche chargée seulement sous ?cosmic=1 (import dynamique) ; sans ce drapeau, rien ne change.
  const cosmicOn=new URLSearchParams(search||'').get('cosmic')==='1';let cosmic=null;
  const aud={},audOpts={reducedMotion:false,reactivity:'full'};   // paquet audio et options réutilisés : aucune allocation par image
  let focusI=-1,focusT=9,cityDirs=null,cityKey=null;const focusOut={city:-1,level:0};   // objets réutilisés : aucune allocation par image ni au tap
+ // Perf V10 : image, arguments, fenêtre et descripteur réutilisés : aucune allocation par image.
+ const FR={},FA={},PA={},WIN={px:[0,0,0,0],local:[0,0,0,0],w:0,h:0,scale:1};let dP=null,dT=-1,dS=NaN,dG=NaN,dD=null,dK=null;
+ function descr(planet){if(planet&&planet===dP&&planet.type===dT&&planet.seed===dS&&planet.generatorVersion===dG)return dD;dP=planet;dT=planet?.type;dS=planet?.seed;dG=planet?.generatorVersion;dD=legacyDescriptor(planet);dK=dD?JSON.stringify([dD.type,dD.seed,dD.generatorVersion]):null;return dD;}
  const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
  const fp={aud,part:false,partAudio:true,reduced:false,pop:0,living:false,traffic:false,trafficDraws:0,era:5,growth:1,motion:1,wind:0,gain:1,focusCity:-1,focus:0,draws:0};
  let adapter=null,compositor=null,initializing=null,requested=null,readyKey=null,epoch=0,closed=false,failed=false;
@@ -61,9 +66,9 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
      return false;
     }
    }
-   const d=legacyDescriptor(planet);
+   const d=descr(planet);
    if(!d){if(requested!==null)stop();cosmic?.away();return false;}   // planète sans gros plan V10 : HUD et ambiance du pack coupés
-   const key=JSON.stringify([d.type,d.seed,d.generatorVersion]);
+   const key=dK;
    if(requested!==key)request(d,key);
    // V10fp villes : ère atteinte, croissance pendant l'écoute du morceau de la planète, lumière la nuit suivant la basse.
    if(growKey!==key){growKey=key;grow=0;fade=0;}
@@ -78,8 +83,9 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
    if(fx.act&&focusI>=0){focusT+=gesture?0:Math.max(0,Math.min(.25,delta||0));const f=tier<1||reducedMotion?(focusT<5.5?1:0):focusT<.6?ease(focusT/.6):focusT<5.5?1:ease(1-(focusT-5.5)/1.2);/* palier 0 ou réduire les animations : rien d'animé (allumé puis éteint net) */fp.focusCity=focusI;fp.focus=f;fp.pop=reducedMotion||tier<1?0:f;if(f<=0&&focusT>5.5)focusI=-1;}
    else{fp.focusCity=-1;fp.focus=fp.pop=0;}
    if(readyKey!==key||!adapter?.ready||!compositor||adapter.detailReady===false)return false;
-   try{const fr=sceneFrame({basis,light,audio,time,delta,tier,growth,sunIntensity:body.sunI??1,sunColor:body.sun??[1,1,1],lod:fx.lod&&lod!==null?lod:2,targetCap,fp,gesture,flow:fx.flow,targetPixels:fx.win&&appTier!==undefined?targetPixelsForTier(tier):0});
-    if(cosmic){const w=fr.targetPixels>0?visibleWindow(body,width,height,fr.targetPixels):null;cosmic.prepare(fr,{basis,win:w?w.local:null,zoom,delta,gesture,reducedMotion,tier,lod:fr.lod,type:d.type,body,width,height,music:!!(audioIn?.live||playing),react:audOpts.reactivity,planet});}   // LOT 8 : planète de l'appli (traces, constellation, Code-Planète)
+   try{FA.basis=basis;FA.light=light;FA.audio=audio;FA.time=time;FA.delta=delta;FA.tier=tier;FA.growth=growth;FA.sunIntensity=body.sunI??1;FA.sunColor=body.sun??ONE3;FA.lod=fx.lod&&lod!==null?lod:2;FA.targetCap=targetCap;FA.fp=fp;FA.gesture=gesture;FA.flow=fx.flow;FA.targetPixels=fx.win&&appTier!==undefined?targetPixelsForTier(tier):0;
+    const fr=sceneFrame(FA,FR);
+    if(cosmic){const w=fr.targetPixels>0?visibleWindow(body,width,height,fr.targetPixels,WIN):null;PA.basis=basis;PA.win=w?w.local:null;PA.zoom=zoom;PA.delta=delta;PA.gesture=gesture;PA.reducedMotion=reducedMotion;PA.tier=tier;PA.lod=fr.lod;PA.type=d.type;PA.body=body;PA.width=width;PA.height=height;PA.music=!!(audioIn?.live||playing);PA.react=audOpts.reactivity;PA.planet=planet;cosmic.prepare(fr,PA);}   // LOT 8 : planète de l'appli (traces, constellation, Code-Planète)
     const ok=compositor.draw(adapter,body,fr,width,height);if(!ok)fail(Error('V10 composition failed'));return ok;}
    catch(e){fail(e);return false;}
   },
