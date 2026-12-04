@@ -14,6 +14,8 @@ import {livingPlacement,livingBatches,loadLivingModels,uploadLiving,uploadLiving
 import {stormCenter} from './weather.mjs';
 import {createParticleProgram} from './particles.mjs';
 import {WAVE_PERIOD,STORM_PERIOD,particleBudget} from './full-potential.mjs';
+import {planetLook} from './planet-look.mjs';
+export const DIVE_CUT=1;   // 1 = sans éclats, 2 = + sans SSS Glacée, 3 = + sans atmosphère dans le shader (halo du compositeur gardé)
 const families=Object.keys(ARCHETYPES);
 const cullSave=[0,0,0];   // Perf V10 : sauvegarde réutilisée (aucune allocation)
 const tints=[[.18,.45,1],[.12,.65,1],[.45,.38,.3],[1,.25,.08],[.4,.7,1],[.9,.65,.4],[.5,.3,1]];
@@ -83,6 +85,9 @@ export async function createPlanetRenderer(gl){
  // Audio V10 : paquet complet de l'hôte (2 vec4) ; sans paquet (anciens appelants), seul le niveau global existe et les phases suivent le temps.
  const au=fp?.aud?.u??(fallbackAudio[3]=planet.audioEnergy,fallbackAudio[5]=(Number.isFinite(time)?time:0)%WAVE_PERIOD,fallbackAudio[6]=(Number.isFinite(time)?time:0)%STORM_PERIOD,fallbackAudio[7]=1,fallbackAudio);
  gl.uniform4f(u.uAudA,au[0],au[1],au[2],au[3]);gl.uniform4f(u.uAudB,au[4],au[5],au[6],au[7]);
+ // Rendu V10 (réalisme) : réglages du type de planète (planet-look.mjs) ; éclats seulement au palier 2.
+ const lk=fp?.look||planetLook(-1,planet.family);const dv=cosmic&&cosmic.active&&cosmic.dive>.001?DIVE_CUT:0;   // budget de la plongée : coupes dans l'ordre Dot Visuels (éclats, SSS Glacée, halo)
+ gl.uniform4f(u.uLookA,lk.w,lk.rim,lk.halo,tier>=2&&dv<1?lk.flare:0);gl.uniform4f(u.uLookB,dv<2?lk.sss:0,0,lk.sunsetK,dv<3?lk.density:0);gl.uniform3fv(u.uAtmoLin,lk.atmoLin);gl.uniform3fv(u.uSunsetLin,lk.sunsetLin);gl.uniform3fv(u.uNightPre,lk.nightPre);
  // Perf V10 : faces arrière de la sphère écartées en vue orbitale (projection orthographique de l'hôte) : le shader de surface,
  // le plus coûteux de l'image, n'est plus exécuté pour l'hémisphère caché. Sens déduit du déterminant de la matrice ; en plongée
  // (caméra du pack cosmique) rien ne change. Mode et sens de l'hôte remis ensuite.

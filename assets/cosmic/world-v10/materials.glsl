@@ -39,3 +39,19 @@ vec3 shadeWorld(WorldMaterial m,vec3 N,vec3 L,vec3 V,float visibility,vec3 sunRa
  return m.color*(.025+.035*m.metal)+direct+m.emission;
 }
 // Prototype direct lighting, not a complete PBR/IBL pipeline.
+// Rendu V10 « réalisme » (04/12/2026, décision de Guillaume) : GGX, Fresnel de Schlick et masquage de Smith pour le soleil ;
+// terminateur doux réglé par type (w, Dot Visuels) ; « éclats » = lobe spéculaire élargi, analytique (palier 2). Sans IBL ni passe.
+vec3 shadeWorldPBR(WorldMaterial m,vec3 N,vec3 L,vec3 V,float visibility,vec3 sunRadiance,float geometricNL,float w,float flare){
+ float nlr=dot(N,L),nl=max(nlr,0.);vec3 H=normalize(L+V);
+ float nv=max(dot(N,V),.001),nh=max(dot(N,H),0.),vh=max(dot(V,H),0.);
+ vec3 f0=mix(vec3(.04),m.color,m.metal);vec3 F=f0+(1.-f0)*pow(1.-vh,5.);
+ float a=max(m.roughness*m.roughness,.003),a2=a*a,d=nh*nh*(a2-1.)+1.,D=a2/(3.14159*d*d);
+ float k=(m.roughness+1.)*(m.roughness+1.)*.125,vis=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));
+ float day=smoothstep(-w,w,geometricNL);
+ float wrap=clamp((nlr+w)/(1.+w),0.,1.);   // brume : la lumière déborde un peu au-delà du terminateur, nulle sans air (w≈0)
+ vec3 lit=m.color*(1.-m.metal)*(1.-F)*wrap+F*(min(D*vis,64.)*3.14159+(flare>0.?flare*pow(nh,10.):0.))*nl;
+ return lit*visibility*day*sunRadiance;
+}
+// Tonalité ACES (ajustement de Narkowicz) : remplace x/(1+x) ; exposition 0,6 ≈ mêmes tons moyens, hautes lumières plus franches.
+vec3 worldAces(vec3 c){c=max(c,vec3(0.));return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);}
+vec3 worldTone(vec3 c){return worldAces(c*.6);}

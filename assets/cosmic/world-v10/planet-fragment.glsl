@@ -24,6 +24,13 @@ uniform float uTime;
 uniform vec4 uAudA;
 uniform vec4 uAudB;
 uniform vec3 uStormCenter;
+// Rendu V10 (planet-look.mjs, Dot Visuels) : uLookA=(terminateur w, liseré en fraction du rayon, halo, éclats) ;
+// uLookB=(sous-surface Glacée, -, coucher de soleil, densité d'air) ; couleurs linéaires ; plancher de nuit déjà avant ACES.
+uniform vec4 uLookA;
+uniform vec4 uLookB;
+uniform vec3 uAtmoLin;
+uniform vec3 uSunsetLin;
+uniform vec3 uNightPre;
 // Triplanar detail: no longitude seam or polar singularity. Mirrored repeat
 // works on NPOT textures in WebGL 1 without changing sampler wrap modes.
 vec2 detailUV(vec2 p){return 1.-abs(mod(p*4.,2.)-1.);}
@@ -126,7 +133,13 @@ void main(){
   float shadow=uShadowQuality>.5?worldTerrainShadow(uTerrain,n,l,terrain.r,uRelief,uTexel):worldTerrainShadowLite(uTerrain,n,l,terrain.r,uRelief,uTexel);
   visibility=mix(1.,shadow,land);
  }
- vec3 color=shadeWorld(m,normal,l,v,visibility,clamp(uSunColor,vec3(0.),vec3(2.))*uSunIntensity, dot(n,l));
+ float nlg=dot(n,l),dayW=smoothstep(-uLookA.x-.06,uLookA.x+.06,nlg);
+ vec3 color=shadeWorldPBR(m,normal,l,v,visibility,clamp(uSunColor,vec3(0.),vec3(2.))*uSunIntensity,nlg,uLookA.x,uLookA.w);
+ // Glacée : la lumière traverse la glace juste après le terminateur (bande bleue, #3a6f9a × 0,3).
+ if(uLookB.x>0.)color+=uLookB.x*vec3(.042,.155,.32)*smoothstep(-.18,0.,nlg)*(1.-smoothstep(0.,.2,nlg))*uSunIntensity;
+ // Ce qui luit sans soleil (ambiance, côté nuit, base du halo, lave, villes, lueur spectrale) : plafonné à #5B après ACES (voir plus bas).
+ // Décision de Guillaume (04/12) : la lave et les villes émettent sans soleil, elles suivent le même plafond.
+ vec3 unlit=m.color*(.025+.035*m.metal)+m.color*.05*(1.-dayW)+m.emission;
  if(uFamily==0||uFamily==1){
  float a=uTime*(.015+.008*cos(n.y*6.));
  vec3 q=rotateAtmosphere(n,a);
@@ -138,10 +151,21 @@ void main(){
   cloud=max(cloud,worldStorm(n,center,uAudB.z,.24)*stormActivity*.88);
  }
  color*=worldCloudShadow(uClimate,q,l,.7);
- color=mix(color,vec3(.85)*(.08+.92*max(dot(n,l),0.)),cloud*(.55+.06*mid));
+ float cl=cloud*(.55+.06*mid);
+ color=mix(color,vec3(.85)*.92*max(nlg,0.)*dayW*uSunIntensity,cl);unlit=mix(unlit,vec3(.068),cl);
  }
- // Atmosphère : limbe +8 % sur les médiums, teinte à peine plus chaude sur les voix.
- color+=worldAtmosphere(n,v,l,uAtmosphereTint,uAtmosphereDensity)*(1.+.08*mid)*vec3(1.+.05*mid,1.,1.-.04*mid);
- color=color/(1.+color);
- gl_FragColor=vec4(pow(max(color,vec3(0.)),vec3(1./2.2)),1.);
+ // Atmosphère par diffusion (approximation analytique, sans passe) : liseré d'épaisseur réglée par type, éclairé par le soleil
+ // au-delà du terminateur, diffusion vers l'avant quand on regarde le terminateur de côté, coucher de soleil orangé (Terre),
+ // voile bleuté sur le disque côté jour. Limbe +8 % sur les médiums, teinte à peine plus chaude sur les voix.
+ if(uLookB.w>0.){
+ float t=clamp(1.-dot(n,v),0.,1.),rimF=pow(t,mix(5.,2.2,clamp(uLookA.y/.08,0.,1.)))*uLookB.w;
+ float sunAt=smoothstep(-.25,.45,nlg),fwd=1.+.6*pow(1.-abs(dot(v,l)),3.);
+ vec3 atmoC=mix(uAtmoLin,uSunsetLin,uLookB.z*(1.-smoothstep(0.,.35,abs(nlg)))*sunAt);
+ color=mix(color,atmoC*sunAt*.9*uSunIntensity,clamp(uLookB.w*uLookA.y*4.*(.3+.7*rimF),0.,.35));
+ color+=atmoC*rimF*sunAt*fwd*1.6*uSunIntensity*(1.+.08*mid)*vec3(1.+.05*mid,1.,1.-.04*mid);
+ unlit+=atmoC*rimF*.045;
+ }
+ // Tonalité ACES ; la part sans soleil (plancher de nuit compris) est bornée à .075 avant ACES, soit ≤ #5B à l'écran.
+ color=worldAces(color*.6+min(unlit*.6+uNightPre*(1.-dayW),vec3(.075)));
+ gl_FragColor=vec4(pow(color,vec3(1./2.2)),1.);
 }
