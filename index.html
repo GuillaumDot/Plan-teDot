@@ -4088,9 +4088,10 @@ const CV = {yaw: 0, pitch: 0, dist: 0, t: [0, 0, 0]};
 function camReset(){ CV.yaw = CV.pitch = CV.dist = 0; CV.t = [0, 0, 0]; }
 function updateCam(dt, speed = 3.2){
   if (dt > 0){ const w = speed * 1.35, n = Math.ceil(Math.min(dt, .1) / .016), h = Math.min(dt, .1) / n;
-    const st = (x, g, v) => { const a = w * w * (g - x) - 2 * w * v; v += a * h; return [x + v * h, v]; };
-    for (let s2 = 0; s2 < n; s2++){ let r; r = st(cam.yaw, cam.g.yaw, CV.yaw); cam.yaw = r[0]; CV.yaw = r[1]; r = st(cam.pitch, cam.g.pitch, CV.pitch); cam.pitch = r[0]; CV.pitch = r[1];
-      r = st(cam.dist, cam.g.dist, CV.dist); cam.dist = Math.max(.3, r[0]); CV.dist = r[1]; for (let i = 0; i < 3; i++){ r = st(cam.t[i], cam.g.t[i], CV.t[i]); cam.t[i] = r[0]; CV.t[i] = r[1]; } } }
+    // V10.3 : même ressort, mêmes opérations dans le même ordre, sans tableau [x, v] par sous-pas (≈2,7 Ko/image)
+    UC_W = w; UC_H = h; const st = ucSt;
+    for (let s2 = 0; s2 < n; s2++){ cam.yaw = st(cam.yaw, cam.g.yaw, CV.yaw); CV.yaw = UC_V; cam.pitch = st(cam.pitch, cam.g.pitch, CV.pitch); CV.pitch = UC_V;
+      cam.dist = Math.max(.3, st(cam.dist, cam.g.dist, CV.dist)); CV.dist = UC_V; for (let i = 0; i < 3; i++){ cam.t[i] = st(cam.t[i], cam.g.t[i], CV.t[i]); CV.t[i] = UC_V; } } }
   const cp = Math.cos(cam.pitch);
   EYE = [cam.t[0] + cam.dist * cp * Math.sin(cam.yaw), cam.t[1] + cam.dist * Math.sin(cam.pitch), cam.t[2] + cam.dist * cp * Math.cos(cam.yaw)];
   const z = norm(sub(EYE, cam.t)), x = norm(cross([0,1,0], z)), y = cross(z, x);
@@ -4122,6 +4123,7 @@ function trackBiome(id, p){ const m = META[id] || {}; if (m.a && m.a.sono){ cons
   if (/metal|indus/.test(g)) return 2; if (/rock|punk|grunge/.test(g)) return 1; if (/electro|techno|house|synth|edm|trance/.test(g)) return 3; if (/ambient|chill|lo-?fi|calm/.test(g)) return 4;
   if (/classi|piano|jazz|folk|acoust|soul/.test(g)) return 5; if (/hip|rap|drum|afro|latin|reggae|perc/.test(g)) return 6; if (/bass|dub|trap|drill/.test(g)) return 0;
   return TYPE_BIOME[p.type] ?? 7; }
+let UC_W = 0, UC_H = 0, UC_V = 0; function ucSt(x, g, v){ const w = UC_W, h = UC_H, a = w * w * (g - x) - 2 * w * v; v += a * h; UC_V = v; return x + v * h; }
 const FIB = (() => { const out = []; for (let i = 0; i < 16; i++){ const y = 1 - 2 * (i + .5) / 16, r = Math.sqrt(1 - y * y), a = i * 2.39996; out.push([Math.cos(a) * r, y * .94, Math.sin(a) * r]); } return out; })();
 const CQ = new WeakMap();
 function conquest(p){ const c0 = CQ.get(p); if (c0 && time - c0.t < 1) return hlApply(p, c0);
@@ -4241,11 +4243,13 @@ function drawBG(camx, camy, warp, lights, ring, exp = 1.3){
 }
 const NOL = new Float32Array(12);
 // V9.8.2: explicit texture bindings; ensure partial uploads cannot replace active samplers.
-const PD_FIX_TEXTURES=new Map();
+const PD_FIX_TEXTURES=new Map(),PD_FIX_EMPTY={},PD_FIX_NAMES=['uPDNormal','uVS0','uVS1','uTx','uRingT','uGal','uGz','uBr'],PD_FIX_UNITS=[4,5,6,8,9,10,13,14],PD_FIX_ARR=[0,0,0,1,0,1,1,1];
 function pdRepairSamplers(){
- const t=PDTX.t||{},g=gl,old=GLR.at;
- const slots=[['uPDNormal',4,g.TEXTURE_2D,PD9PBR.neutral],['uVS0',5,g.TEXTURE_2D,PDRV.tx?.[0]],['uVS1',6,g.TEXTURE_2D,PDRV.tx?.[1]],['uTx',8,g.TEXTURE_2D_ARRAY,t.arr],['uRingT',9,g.TEXTURE_2D,t.ring],['uGal',10,g.TEXTURE_2D_ARRAY,t.gal],['uGz',13,g.TEXTURE_2D_ARRAY,t.gz],['uBr',14,g.TEXTURE_2D_ARRAY,t.br]];
- for(const [name,unit,target,tex] of slots){
+ const t=PDTX.t||PD_FIX_EMPTY,g=gl,old=GLR.at;
+ // V10.3 : tables fixes au lieu d'un tableau de tableaux recréé à chaque image (≈1,4 Ko/image) ; mêmes appels GL, même ordre
+ for(let k=0;k<8;k++){
+  const name=PD_FIX_NAMES[k],unit=PD_FIX_UNITS[k],target=PD_FIX_ARR[k]?g.TEXTURE_2D_ARRAY:g.TEXTURE_2D;
+  const tex=k===0?PD9PBR.neutral:k===1?PDRV.tx?.[0]:k===2?PDRV.tx?.[1]:k===3?t.arr:k===4?t.ring:k===5?t.gal:k===6?t.gz:t.br;
   if(!SP.u[name])continue;
   g.activeTexture(g.TEXTURE0+unit);
   let b=tex;
