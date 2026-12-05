@@ -4,6 +4,16 @@ Mis à jour le 05/12/2026 vers 2 h 40 (Paris) par Claude : **V10.2.0 EN LIGNE su
 
 **Règle automatique** : chaque mise en ligne ou étape importante met à jour ce fichier dans le même commit (Claude comme ChatGPT), pour que l'autre puisse toujours reprendre à jour.
 
+## Audit V10.3 · branche `audit/v10-3` (Dot, 05/12/2026, NON fusionnée)
+
+Partie de main 8e86a26 (10.2.2). **Rien sur main sans validation iPhone de Guillaume.** Lien : https://raw.githack.com/GuillaumDot/Plan-teDot/audit/v10-3/index.html?world10=1&cosmic=1
+- Sécurité : supabase-js épinglé sur `dist/umd/supabase.js` avec SRI sha384 + crossorigin ; CSP méta `object-src 'none'; base-uri 'self'; form-action 'self'` ; `referrer` strict-origin-when-cross-origin. Audit innerHTML : données distantes passées par `sanitize()`/`esc()`, liens distants filtrés `^https?://` ; rien d'exploitable trouvé.
+- Allocations : `updateCam` (ressort sans tableau [x,v]) et `pdRepairSamplers` (tables fixes) ; mêmes calculs, V9 identique au pixel.
+- Dot Visuels (§1 galaxies sans points, §2 tramage ±0,5/255) sous drapeaux via `PD_GLSL` ; §3 et §4 déjà en place. Dot Design : bloc `<style id="pdV103">` sous `html.pdThumb`. Dot Son & Com : méta OG/Twitter/canonical, `role="img"`, manifest `id`/`categories`. Détail : docs/equipe/v10-3-*.md.
+- Vérifs : V9 sans drapeau identique au pixel (capture déterministe) et 30 sources GLSL identiques à l'octet (planète et galaxie) ; Node 158/159 comme main (échec Ocular audio préexistant, verrou audio) ; 0 erreur de page ni de shader.
+- À la mise en ligne : passer pd-version à 10.3.0 et changer les `?v=` (planet-fragment.glsl est chargé via program.mjs en `?v=10.2.0`).
+- Restes : allocations de l'audio (`update` ~44 Ko/image en plongée, verrou audio), de `updateCam` (matrices recréées), ciel : étoiles ≈ 15 ms sur 33 ms en rendu logiciel (piste : champ fixe en texture).
+
 ## Bulles cosmiques de zone · essai iPhone du 04/12/2026
 
 Branche `dev/chatgpt-bulles-cosmiques` depuis `e6d2d95`. Validation de Guillaume sur iPhone en attente. Lien de branche : https://raw.githack.com/GuillaumDot/Plan-teDot/dev/chatgpt-bulles-cosmiques/index.html?world10=1&cosmic=1
