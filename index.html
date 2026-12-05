@@ -8562,7 +8562,7 @@ function pd9Pop(s){ if (!s || !VIEW || !Array.isArray(VIEW.planets) || !s.p) ret
   if(zoneUI){
     const from = s.mine ? ME : s.from, artist = from === GD_ID;
     const author = artist ? 'Dot' : s.name || (s.mine || (from && from === ME) ? SYS?.user : OTHERS.get(from)?.user) || 'Voyageur';
-    zoneUI.add(VIEW,p.id,s.z || '',pd9Txt(s.r),author,s.ts ?? (s.mine ? Date.now() : 0),artist ? 2 : s.reply ? 1 : 0,time+(s.delay || 0),!!(s.mine || s.live));
+    zoneUI.add(VIEW,p.id,s.z || '',pd9Txt(s.r),author,s.ts ?? (s.mine ? Date.now() : 0),artist ? 2 : s.reply ? 1 : (s.mine || (from && from === ME)) ? 3 : 0,time+(s.delay || 0),!!(s.mine || s.live),s.r);
     return;
   }
   PD9.pops.push({pid: p.id, z: s.z || '', r: s.r, due: time + (s.delay || 0), t0: -1, dur: s.dur || (s.mine ? 4.1 : 3.7), seed: Math.random(), s2: Math.random(), big: s.mine ? 1.12 : 1, ping: !!(s.mine || s.live), nc: !!s.nc, dir: null, col: null});
