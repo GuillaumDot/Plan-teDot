@@ -843,7 +843,17 @@ const GB = {n: 0, busy: false, on: false};
 })();
 function pdTry(f, what){ try { return f(); } catch(e){ console.warn('[PlanèteDot] ' + what + ' indisponible', e); return null; } }
 const DEMO = false;
-const PD_RECOVERY = /type=recovery/.test(location.hash + location.search);   // V6.9 · lien « mot de passe oublié »
+const PD_RECOVERY = /type=recovery/.test(location.hash + location.search);
+/* V10.3 (audit Dot) : morceaux de shaders réservés aux drapeaux. Sans ?world10=1 chaque chaîne vaut '' ou le texte d'origine,
+   donc les sources GLSL de V9 restent identiques à l'octet près (vérifié par empreinte des sources compilées). */
+const PD_W10 = (() => { try { return new URLSearchParams(location.search).get('world10') === '1'; } catch(e){ return false; } })();
+const PD_CZ = PD_W10 && (() => { try { return new URLSearchParams(location.search).get('cosmic') === '1'; } catch(e){ return false; } })();
+const PD_GLSL = {
+  // Dot Visuels §1 : plus de points d'étoiles dans les galaxies du pack cosmique, un nœud diffus à la place
+  galPts: PD_CZ ? 'c+=vec3(.9,.95,1.)*exp(-r2*40.)*.25;' : 'c+=vec3(.9,.95,1.)*step(.982,h3(vec3(floor(q*55.),uSeed)))*exp(-r2*2.5)*.9;',
+  // Dot Visuels §2 : tramage anti-bandes ±0,5/255 (bruit en gradient entrelacé) sur le ciel
+  bgDith: PD_W10 ? 'o.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;' : ''
+};   // V6.9 · lien « mot de passe oublié »
 const SAMPLES = false, SPEED = 1, TICK = 10, STAR_SPEED = 1;
 /* ================= helpers ================= */
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;
@@ -1616,7 +1626,7 @@ void main(){
   col*=1.-.28*dot(q,q);
   col+=vec3(.5,.72,1.)*uWarp*uWarp*.2;
   col=1.-exp(-col*uExp);
-  o=vec4(col,1.);
+  o=vec4(col,1.);${PD_GLSL.bgDith}
 }`, `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
@@ -1651,7 +1661,7 @@ void main(){
   col*=1.-.28*dot(q,q);
   col+=vec3(.5,.72,1.)*uWarp*uWarp*.2;
   col=1.-exp(-col*uExp);
-  o=vec4(col,1.);
+  o=vec4(col,1.);${PD_GLSL.bgDith}
 }`);
 
 const LG = compile(`#version 300 es
@@ -3112,7 +3122,7 @@ void main(){
     float lane=smoothstep(.4,0.,abs(sw+.5))*exp(-r2*1.8)*.6; float knots=smoothstep(.7,.9,n3(vec3(q*13.,uSeed+2.)))*arm; float arm2=pow(.5+.5*sin(4.*(an-log(r2+.04)*2.6)+uT*.1+uSeed*3.),4.)*exp(-r2*3.2)*.35;
     vec3 c=uC1*(arm+arm2)*dust*1.25*(1.-lane)+mix(uC1,vec3(1.,.9,.75),.65)*core; c+=vec3(1.,.42,.6)*knots*.65; c+=mix(uC1,vec3(.45,.65,1.),.7)*exp(-r2*1.5)*.13*(.5+.5*fbm3(vec3(q*3.,uSeed+5.)));
     c+=vec3(1.,.92,.8)*exp(-pow(q.y*9.,2.)-pow(q.x*3.5,2.))*.35;
-    c+=vec3(.9,.95,1.)*step(.982,h3(vec3(floor(q*55.),uSeed)))*exp(-r2*2.5)*.9;
+    ${PD_GLSL.galPts}
     if(uTxOn>.5){ float ga=uT*.012+uSeed; vec2 gq=mat2(cos(ga),sin(ga),-sin(ga),cos(ga))*q; vec3 gt=textureLod(uGal,vec3(gq*.5+.5,mod(floor(uSeed*7.),2.)),log2(max(256./(max(uR,1.)*sqrt(max(uRingS,.22))),1e-3))).rgb;
       c=mix(c,gt*mix(vec3(1.),uC1*1.5+.15,.4)*1.7,.82); }
     c*=1.+.4*dot(normalize(p+1e-4),uL.xy)*smoothstep(0.,.25,r2); c+=vec3(1.,.85,.6)*max(dot(normalize(p+1e-4),uL.xy),0.)*arm*.25*length(uL.xy);
@@ -3643,7 +3653,7 @@ void main(){
     float lane=smoothstep(.4,0.,abs(sw+.5))*exp(-r2*1.8)*.6; float knots=smoothstep(.7,.9,n3(vec3(q*13.,uSeed+2.)))*arm; float arm2=pow(.5+.5*sin(4.*(an-log(r2+.04)*2.6)+uT*.1+uSeed*3.),4.)*exp(-r2*3.2)*.35;
     vec3 c=uC1*(arm+arm2)*dust*1.25*(1.-lane)+mix(uC1,vec3(1.,.9,.75),.65)*core; c+=vec3(1.,.42,.6)*knots*.65; c+=mix(uC1,vec3(.45,.65,1.),.7)*exp(-r2*1.5)*.13*(.5+.5*fbm3(vec3(q*3.,uSeed+5.)));
     c+=vec3(1.,.92,.8)*exp(-pow(q.y*9.,2.)-pow(q.x*3.5,2.))*.35;
-    c+=vec3(.9,.95,1.)*step(.982,h3(vec3(floor(q*55.),uSeed)))*exp(-r2*2.5)*.9;
+    ${PD_GLSL.galPts}
     c*=1.+.4*dot(normalize(p+1e-4),uL.xy)*smoothstep(0.,.25,r2); c+=vec3(1.,.85,.6)*max(dot(normalize(p+1e-4),uL.xy),0.)*arm*.25*length(uL.xy);
     c*=smoothstep(1.,.65,r2)*(1.+uHi*.6);
     if(uHi>0.){ float rr=abs(length(p)-.95); c+=uC1*uHi*exp(-rr*rr*700.)*.8; }
@@ -4113,6 +4123,7 @@ const pxR = (r, w) => r * (H / 2) * P5 / w;
 const toView = v => [V[0]*v[0]+V[4]*v[1]+V[8]*v[2], V[1]*v[0]+V[5]*v[1]+V[9]*v[2], V[2]*v[0]+V[6]*v[1]+V[10]*v[2]];
 
 /* ================= world ================= */
+let UC_W = 0, UC_H = 0, UC_V = 0; function ucSt(x, g, v){ const w = UC_W, h = UC_H, a = w * w * (g - x) - 2 * w * v; v += a * h; UC_V = v; return x + v * h; }
 let ORB_K = 1, ORB_V = null;
 const orbitR = i => (3.4 + i * 2.35) * ORB_K;
 const BIOMES = ['Coulées de lave', 'Canyons rouges', 'Plaines de métal', 'Champs de cristal', 'Toundra', 'Forêts anciennes', 'Savane', 'Prairies et lacs'];
@@ -4123,7 +4134,6 @@ function trackBiome(id, p){ const m = META[id] || {}; if (m.a && m.a.sono){ cons
   if (/metal|indus/.test(g)) return 2; if (/rock|punk|grunge/.test(g)) return 1; if (/electro|techno|house|synth|edm|trance/.test(g)) return 3; if (/ambient|chill|lo-?fi|calm/.test(g)) return 4;
   if (/classi|piano|jazz|folk|acoust|soul/.test(g)) return 5; if (/hip|rap|drum|afro|latin|reggae|perc/.test(g)) return 6; if (/bass|dub|trap|drill/.test(g)) return 0;
   return TYPE_BIOME[p.type] ?? 7; }
-let UC_W = 0, UC_H = 0, UC_V = 0; function ucSt(x, g, v){ const w = UC_W, h = UC_H, a = w * w * (g - x) - 2 * w * v; v += a * h; UC_V = v; return x + v * h; }
 const FIB = (() => { const out = []; for (let i = 0; i < 16; i++){ const y = 1 - 2 * (i + .5) / 16, r = Math.sqrt(1 - y * y), a = i * 2.39996; out.push([Math.cos(a) * r, y * .94, Math.sin(a) * r]); } return out; })();
 const CQ = new WeakMap();
 function conquest(p){ const c0 = CQ.get(p); if (c0 && time - c0.t < 1) return hlApply(p, c0);

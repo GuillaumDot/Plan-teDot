@@ -167,5 +167,6 @@ void main(){
  }
  // Tonalité ACES ; la part sans soleil (plancher de nuit compris) est bornée à .075 avant ACES, soit ≤ #5B à l'écran.
  color=worldAces(color*.6+min(unlit*.6+uNightPre*(1.-dayW),vec3(.075)));
- gl_FragColor=vec4(pow(color,vec3(1./2.2)),1.);
+ // Tramage anti-bandes ±0,5/255 (Dot Visuels, V10.3) : bruit en gradient entrelacé, après ACES et gamma, invisible à l'œil
+ gl_FragColor=vec4(pow(color,vec3(1./2.2))+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1.);
 }
