@@ -137,7 +137,7 @@ test('index.html : le diagnostic ne se charge qu\'avec ?diagnostics=1 et n\'ajou
   assert.match(html, /if \(PD10_QUERY\.get\('diagnostics'\) === '1'\) import\('\.\/assets\/cosmic\/world-v10\/cosmic-diagnostics\.mjs/);
   assert.match(html, /perf\(dt\); if \(PDDIAG\) PDDIAG\.tick\(rawDt\);/);
   assert.equal((html.match(/requestAnimationFrame/g) || []).length, 7, 'aucune nouvelle boucle (Phase 5 : le fondu auFade ne passe plus par l\'image)');
-  assert.match(html, /name="pd-version" content="10\.2\.0"/);
+  assert.match(html, /name="pd-version" content="10\.2\.1"/);
   for (const f of ['cosmic-contracts.mjs', 'cosmic-guard.mjs', 'cosmic-diagnostics.mjs']){
     const src = readFileSync(new URL('../assets/cosmic/world-v10/' + f, import.meta.url), 'utf8');
     assert.ok(!/requestAnimationFrame|createAnalyser|createMediaElementSource|AudioContext|getError\(|readPixels|finish\(\)|supabase|\.from\(/.test(src), f + ' : interdit dans le LOT 1');
