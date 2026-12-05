@@ -4,6 +4,15 @@ const ROCK = ['#5b3731','#5b4435','#4a505b','#55445b','#40555b','#365341','#5b50
 const folder = new URL('../../assets/cosmic/social/bulles/', import.meta.url);
 const stamps = ['message','reponse','dot'].map(key => 'url("' + new URL(key + '.svg', folder) + '")');
 const counts = Array.from({length:SIZE+1}, (_,i) => i + ' messages');
+// Cosmic Reactions V3 posters (pack social) used as the card's seal; the emoji text stays the accessible fallback.
+const art = new URL('../assets/', folder);
+const POSTER = {b1:'mind-1',b2:'fire-1',b3:'bass-1',b4:'diamond-1',b5:'repeat-1',b6:'chills-1',b7:'groove',b8:'headphones-1',b9:'love-1',b10:'space-1',b11:'salsa',b12:'magic-1',
+  e1:'hiphop',e2:'salsa',e3:'music-1',e4:'fire-2',e5:'headphones-2',e6:'applause-2',e7:'magic-2',e8:'night-1',e9:'love-2',e10:'space-2',e11:'applause-1',e12:'music-3'};
+for (const k in POSTER) POSTER[k] = 'url("' + new URL(POSTER[k] + '.png', art) + '")';
+// Silent Signals V6 signatures (operator, social, ghost), stable per author; own messages get the « sent » layout.
+const SIGN = ['operator','social','ghost'], KIND = ['message','reply','dot','sent'];
+const LIFE = Array.from({length:61}, (_,i) => (-i/10) + 's'), TTL = 6, OUT = .18;
+function hash(s) { let h = 2166136261; for (let i=0;i<s.length;i++) h = Math.imul(h ^ s.charCodeAt(i),16777619); return h >>> 0; }
 const clock = new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit'});
 
 function node(tag, name, parent) {
@@ -51,8 +60,9 @@ export function mountZoneBubbles(project, replay, ping) {
     const seal = node('span','pdZ-seal',card), label = node('strong','',card);
     seal.setAttribute('aria-hidden','true');
     const caption = document.createTextNode(''); label.append(caption);
-    slots.push({card,seal,caption,by:node('small','',card),stamp:node('time','',card),
-      seq:0,start:-1,group:-1,count:0,shown:0,x:0,y:0,pin:-1,biome:-1});
+    const by = node('small','',card), stamp = node('time','',card), life = node('i','pdZ-life',card);
+    slots.push({card,seal,caption,by,stamp,life,
+      seq:0,start:-1,group:-1,count:0,shown:0,x:0,y:0,pin:-1,biome:-1,out:false});
   }
   measure();
   // Historical timeline selection, collection and label formatting stay outside the frame.
@@ -60,7 +70,7 @@ export function mountZoneBubbles(project, replay, ping) {
     if (active && !document.hidden) { if (pendingPing) ping(); replay(); }
     pendingPing = false;
   },100);
-  function add(view, pid, zone, message, author, timestamp, variant, due, sound) {
+  function add(view, pid, zone, message, author, timestamp, variant, due, sound, rx) {
     for (const old of slots) if (timestamp && old.seq && old.view === view && old.pid === pid &&
       old.zone === zone && old.author === author && old.ts === timestamp && old.message === message) return;
     let s = slots[0];
@@ -69,9 +79,13 @@ export function mountZoneBubbles(project, replay, ping) {
     s.sound = sound; s.ts = timestamp; s.message = message; s.author = author; s.group = -1; s.shown = -1;
     s.when = timestamp > 0 && timestamp < 8.64e15 ? clock.format(timestamp) : '';
     s.seal.textContent = author.trim().slice(0,1).toLocaleUpperCase('fr');
-    s.card.dataset.kind = variant === 2 ? 'dot' : variant === 1 ? 'reply' : 'message';
-    s.by.textContent = variant === 2 ? 'Dot · Artiste' : variant === 1 ? '↳ ' + author : author; s.stamp.textContent = s.when;
-    s.card.style.setProperty('--stamp',stamps[variant]); s.card.hidden = true;
+    s.card.dataset.kind = KIND[variant] || 'message';
+    s.card.dataset.sign = variant === 0 ? SIGN[hash(author) % 3] : '';
+    s.by.textContent = variant === 2 ? 'Dot · Artiste' : variant === 1 ? '↳ ' + author : variant === 3 ? 'Toi · envoyé' : author; s.stamp.textContent = s.when;
+    s.card.style.setProperty('--stamp',stamps[variant === 3 ? 0 : variant]);
+    s.card.style.setProperty('--art',POSTER[rx] || 'none'); s.card.dataset.art = POSTER[rx] ? '1' : '';
+    if (s.out) { s.out = false; s.card.classList.remove('out'); }
+    s.card.hidden = true;
   }
   function frame(view, t, sx, sy, bottom) {
     active = !!view;
@@ -81,7 +95,7 @@ export function mountZoneBubbles(project, replay, ping) {
       const s = slots[i];
       s.group = -1; s.count = 0;
       if (!s.seq) continue;
-      if (s.view !== view || t > (s.start < 0 ? s.due + 10 : s.start + 6)) { s.seq = 0; continue; }
+      if (s.view !== view || t > (s.start < 0 ? s.due + 10 : s.start + TTL)) { s.seq = 0; continue; }
       if (t < s.due || !project(s.pid,s.zone,point)) continue;
       const ax = Math.round(point[0]*sx-left), ay = Math.round(point[1]*sy-top);
       if (width < WIDTH || ax < 2 || ax > width-2 || ay < HEIGHT+STEM || ay >= limit) continue;
@@ -103,7 +117,13 @@ export function mountZoneBubbles(project, replay, ping) {
     }
     for (let i=0;i<SIZE;i++) {
       const s = slots[i], hide = s.group !== i;
-      if (s.card.hidden !== hide) s.card.hidden = hide;
+      if (s.card.hidden !== hide) {
+        // the duration bar resumes where it was after an occlusion (precomputed delays, no string built here)
+        if (!hide) s.life.style.animationDelay = LIFE[Math.min(60,Math.max(0,Math.round((t-s.start)*10)))];
+        s.card.hidden = hide;
+      }
+      const out = !hide && t > s.start + TTL - OUT;
+      if (s.out !== out) { s.out = out; s.card.classList.toggle('out',out); }
       if (!hide && s.count !== s.shown) {
         s.shown = s.count;
         s.caption.data = s.count === 1 ? s.message : counts[s.count];
