@@ -664,6 +664,26 @@ html.pdThumb body.pd93z #dock{opacity:.5}
 <div id="authGate" class="pdi" role="dialog" aria-modal="true" aria-labelledby="authTitle">
   <div class="auth-card">
     <div class="auth-mark"><img id="authLogo" alt=""></div>
+<style id="pdV103">
+/* V10.3 · retours de Dot Design (audit du 05/12/2026), seulement sous le pack cosmique (html.pdThumb = ?world10=1&cosmic=1) : V9 inchangée.
+   Une seule courbe, trois durées : 160 ms (appui), 320 ms (apparition), 600 ms (feuille). Aucun backdrop-filter. */
+html.pdThumb{--e-out:cubic-bezier(.16,1,.3,1)}
+/* 1 · zones d'appui ≥ 44 px sans changer le dessin (onglets du dock 30 px, ronds 30–38 px) */
+html.pdThumb .tab,html.pdThumb .playbig{position:relative}
+html.pdThumb .tab::before,html.pdThumb .circ::before,html.pdThumb .playbig::before{content:"";position:absolute;inset:-7px;border-radius:inherit}
+/* 2 · texte lu ≥ 12 px */
+html.pdThumb #np span,html.pdThumb .lab,html.pdThumb #toast{font-size:12px}
+/* 3 · apparitions sans flou (le flou par-dessus le WebGL coûte cher sur iPhone) : fondu + translateY(8px) / scale(.96) */
+html.pdThumb #dock.down,html.pdThumb #sheet.off,html.pdThumb .hide,html.pdThumb #mpanel.off,html.pdThumb #gp.off,html.pdThumb #card.off{filter:none}
+@keyframes pdIn3{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pdPop3{from{opacity:0;scale:.96}to{opacity:1;scale:1}}
+html.pdThumb #sbody.swap,html.pdThumb #mpanel.sw .mph,html.pdThumb #np.swap .t{animation:pdIn3 .32s var(--e-out)}
+html.pdThumb #tuto.swap,html.pdThumb #evo.pop{animation:pdPop3 .32s var(--e-out)}
+/* 4 · retour d'appui homogène : scale(.96) (propriété scale, indépendante des transform existants) */
+html.pdThumb .tab:active,html.pdThumb .circ:active,html.pdThumb .chip:active,html.pdThumb .tr:active{scale:.96}
+/* 5 · une seule règle « réduire les animations », boucles comprises (tpulse, ttap, todop, bar) */
+@media (prefers-reduced-motion:reduce){html.pdThumb *,html.pdThumb *::before,html.pdThumb *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
     <p class="auth-kicker">TON UNIVERS MUSICAL</p>
     <h1 id="authTitle">Entre dans PlanèteDot</h1>
     <p class="auth-intro">Explore les galaxies. Crée un compte pour partager ton univers.</p>
@@ -4103,6 +4123,7 @@ function updateCam(dt, speed = 3.2){
     for (let s2 = 0; s2 < n; s2++){ cam.yaw = st(cam.yaw, cam.g.yaw, CV.yaw); CV.yaw = UC_V; cam.pitch = st(cam.pitch, cam.g.pitch, CV.pitch); CV.pitch = UC_V;
       cam.dist = Math.max(.3, st(cam.dist, cam.g.dist, CV.dist)); CV.dist = UC_V; for (let i = 0; i < 3; i++){ cam.t[i] = st(cam.t[i], cam.g.t[i], CV.t[i]); CV.t[i] = UC_V; } } }
   const cp = Math.cos(cam.pitch);
+let UC_W = 0, UC_H = 0, UC_V = 0; function ucSt(x, g, v){ const w = UC_W, h = UC_H, a = w * w * (g - x) - 2 * w * v; v += a * h; UC_V = v; return x + v * h; }
   EYE = [cam.t[0] + cam.dist * cp * Math.sin(cam.yaw), cam.t[1] + cam.dist * Math.sin(cam.pitch), cam.t[2] + cam.dist * cp * Math.cos(cam.yaw)];
   const z = norm(sub(EYE, cam.t)), x = norm(cross([0,1,0], z)), y = cross(z, x);
   CR = x; CU = y; CF = [-z[0], -z[1], -z[2]]; VWM = new Float32Array([x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]]);
@@ -4123,7 +4144,6 @@ const pxR = (r, w) => r * (H / 2) * P5 / w;
 const toView = v => [V[0]*v[0]+V[4]*v[1]+V[8]*v[2], V[1]*v[0]+V[5]*v[1]+V[9]*v[2], V[2]*v[0]+V[6]*v[1]+V[10]*v[2]];
 
 /* ================= world ================= */
-let UC_W = 0, UC_H = 0, UC_V = 0; function ucSt(x, g, v){ const w = UC_W, h = UC_H, a = w * w * (g - x) - 2 * w * v; v += a * h; UC_V = v; return x + v * h; }
 let ORB_K = 1, ORB_V = null;
 const orbitR = i => (3.4 + i * 2.35) * ORB_K;
 const BIOMES = ['Coulées de lave', 'Canyons rouges', 'Plaines de métal', 'Champs de cristal', 'Toundra', 'Forêts anciennes', 'Savane', 'Prairies et lacs'];
