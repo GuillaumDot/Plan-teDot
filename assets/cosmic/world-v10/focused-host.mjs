@@ -1,6 +1,6 @@
 // Host-driven focused-planet integration; no RAF, audio engine or persistence.
-import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs?v=10.1.1';
-import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.1.1';
+import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs?v=10.2.0';
+import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.2.0';
 import {glState} from './gl-state.mjs';   // sans ?v= : une seule instance avec scene-bridge
 import {PLANET_LOOKS} from './planet-look.mjs';   // rendu V10 : identité de chaque type d'appli (Dot Visuels)
 import {registrySnapshot} from './resource-registry.mjs';   // sans ?v= : aussi importé sans ?v= ailleurs (living-cities, vegetation…) ; une autre adresse = un second registre vide
@@ -32,7 +32,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   if(closed||failed||!enabled)return false;
   if(initializing)return initializing;
   initializing=(async()=>{try{
-   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.1.1')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
+   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.2.0')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
    if(closed||failed)return false;
    adapter=makeAdapter(cosmic?{enabled:true,onFallback:fail,createRenderer:g=>cosmic.wrap(g)}:{enabled:true,onFallback:fail});
    const owner=adapter,ok=await owner.init(gl);

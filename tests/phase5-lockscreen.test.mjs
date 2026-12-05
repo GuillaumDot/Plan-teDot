@@ -50,7 +50,7 @@ test('c) lecteur de secours : play, pause, suivant, précédent, position ; éta
 });
 test('MediaSession : artiste « Dot », album « Planète Dot », titre inchangé, pochette alien 96 à 512 px (PNG < 80 Ko) dans les deux lecteurs', async () => {
   assert.match(html, /const PD_MS_ARTIST = 'Dot', PD_MS_ALBUM = 'Planète Dot';/);
-  assert.match(html, /import\('\.\/assets\/mediasession\/cover-art\.mjs\?v=10\.1\.1'\)/); assert.match(html, /out\.push\(\{src, sizes: n \+ 'x' \+ n, type: 'image\/png'\}\)/);
+  assert.match(html, /import\('\.\/assets\/mediasession\/cover-art\.mjs\?v=10\.2\.0'\)/); assert.match(html, /out\.push\(\{src, sizes: n \+ 'x' \+ n, type: 'image\/png'\}\)/);
   const pdMsArtist = new Function('PD_MS_ARTIST', 'return ' + between('const pdMsArtist = ', ';   //').slice('const pdMsArtist = '.length))('Dot');
   assert.equal(pdMsArtist('GuillaumDot'), 'Dot'); assert.equal(pdMsArtist('GuillaumDot ft. Solver Inn'), 'Dot ft. Solver Inn'); assert.equal(pdMsArtist(''), 'Dot');
   const meta = between('function msMeta(){', '\n/* the playing planet');

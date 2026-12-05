@@ -4,7 +4,7 @@ uniform mat4 uMVP;
 varying vec3 vDirection;
 void main(){vDirection=aPosition;gl_Position=uMVP*vec4(aPosition,1.);}`;
 export async function loadPlanetProgram(gl){
- const sources=await Promise.all(['materials.glsl','relief-atmosphere.glsl','planet-fragment.glsl'].map(async name=>{const r=await fetch(new URL(name,import.meta.url));if(!r.ok)throw new Error(name+': HTTP '+r.status);return r.text();}));
+ const sources=await Promise.all(['materials.glsl','relief-atmosphere.glsl','planet-fragment.glsl'].map(async name=>{const r=await fetch(new URL(name+'?v=10.2.0',import.meta.url));if(!r.ok)throw new Error(name+': HTTP '+r.status);return r.text();}));
  const precision=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision?'highp':'mediump';
  const shaders=[];let program=null;
  function compile(type,source){const s=gl.createShader(type);if(!s)throw new Error('Shader allocation failed');shaders.push(s);gl.shaderSource(s,shaderSource(source,type===gl.VERTEX_SHADER?'vertex':'fragment',isWebGL2(gl)));gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s)||'Shader compile failed');return s;}
