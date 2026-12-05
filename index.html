@@ -18,8 +18,14 @@
 <meta property="og:image" content="https://guillaumdot.github.io/Plan-teDot/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Logo chromé PlanèteDot et le texte « L’album de GuillaumDot · Chaque planète est un morceau. Explore-le en 3D. »">
+<link rel="canonical" href="https://guillaumdot.github.io/Plan-teDot/">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PlanèteDot · chaque planète est un morceau">
+<meta name="twitter:description" content="Explore l’album de GuillaumDot en 3D et crée ton propre univers musical.">
 <meta name="twitter:image" content="https://guillaumdot.github.io/Plan-teDot/share.jpg">
+<meta name="twitter:image:alt" content="Logo chromé PlanèteDot et le texte « L’album de GuillaumDot · Chaque planète est un morceau. Explore-le en 3D. »">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -658,12 +664,6 @@ html.pdThumb body.pd93z #top,html.pdThumb body.pd93z #filters,html.pdThumb body.
 html.pdThumb body.pd93z #dock{opacity:.5}
 </style>
 <link rel="stylesheet" href="pd-cinematic.css?v=85-preview">
-</head>
-<body>
-<div id="pdIntro" aria-hidden="true"><div id="pdIntroBg"></div><div id="pdIntroImg"><video id="pdIntroV" src="intro.mp4" muted autoplay loop playsinline webkit-playsinline preload="auto" disablepictureinpicture></video></div><div id="pdScan"></div><canvas id="pdIntroFx"></canvas><p id="pdIntroHint">Touche pour entrer</p></div>
-<div id="authGate" class="pdi" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-  <div class="auth-card">
-    <div class="auth-mark"><img id="authLogo" alt=""></div>
 <style id="pdV103">
 /* V10.3 · retours de Dot Design (audit du 05/12/2026), seulement sous le pack cosmique (html.pdThumb = ?world10=1&cosmic=1) : V9 inchangée.
    Une seule courbe, trois durées : 160 ms (appui), 320 ms (apparition), 600 ms (feuille). Aucun backdrop-filter. */
@@ -684,6 +684,12 @@ html.pdThumb .tab:active,html.pdThumb .circ:active,html.pdThumb .chip:active,htm
 /* 5 · une seule règle « réduire les animations », boucles comprises (tpulse, ttap, todop, bar) */
 @media (prefers-reduced-motion:reduce){html.pdThumb *,html.pdThumb *::before,html.pdThumb *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
+</head>
+<body>
+<div id="pdIntro" aria-hidden="true"><div id="pdIntroBg"></div><div id="pdIntroImg"><video id="pdIntroV" src="intro.mp4" muted autoplay loop playsinline webkit-playsinline preload="auto" disablepictureinpicture></video></div><div id="pdScan"></div><canvas id="pdIntroFx"></canvas><p id="pdIntroHint">Touche pour entrer</p></div>
+<div id="authGate" class="pdi" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="auth-card">
+    <div class="auth-mark"><img id="authLogo" alt=""></div>
     <p class="auth-kicker">TON UNIVERS MUSICAL</p>
     <h1 id="authTitle">Entre dans PlanèteDot</h1>
     <p class="auth-intro">Explore les galaxies. Crée un compte pour partager ton univers.</p>
@@ -704,7 +710,7 @@ html.pdThumb .tab:active,html.pdThumb .circ:active,html.pdThumb .chip:active,htm
 </div>
 <button id="guestExit" type="button" aria-label="Quitter le mode spectateur" title="Retour à la connexion" style="display:none;position:fixed;z-index:101;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);padding:10px 15px;border:1px solid rgba(175,215,255,.35);border-radius:22px;background:rgba(8,13,28,.82);color:#e6f2ff;font:12px var(--font)">Quitter la visite</button>
 <button id="accountBtn" type="button" aria-label="Se déconnecter" title="Compte · se déconnecter">Compte ↗</button>
-<canvas id="gl" aria-label="Univers planèteDot"></canvas>
+<canvas id="gl" role="img" aria-label="Univers PlanèteDot"></canvas>
 <div id="labels"></div>
 <div id="ret" class="hide"><i></i><i></i><i></i><i></i></div>
 <svg id="cross" class="hide" viewBox="0 0 64 64"><circle cx="32" cy="32" r="14" stroke-width="1.2"/><path d="M32 4v12M32 48v12M4 32h12M48 32h12" stroke-width="1.4"/><circle cx="32" cy="32" r="1.6" fill="currentColor" stroke="none"/></svg>
@@ -4116,6 +4122,7 @@ let camSpeed = 0, camAppr = 0, prevCam = null;
 const speedFx = () => clamp((camSpeed - .6) * .13, 0, .24);
 const CV = {yaw: 0, pitch: 0, dist: 0, t: [0, 0, 0]};
 function camReset(){ CV.yaw = CV.pitch = CV.dist = 0; CV.t = [0, 0, 0]; }
+let UC_W = 0, UC_H = 0, UC_V = 0; function ucSt(x, g, v){ const w = UC_W, h = UC_H, a = w * w * (g - x) - 2 * w * v; v += a * h; UC_V = v; return x + v * h; }
 function updateCam(dt, speed = 3.2){
   if (dt > 0){ const w = speed * 1.35, n = Math.ceil(Math.min(dt, .1) / .016), h = Math.min(dt, .1) / n;
     // V10.3 : même ressort, mêmes opérations dans le même ordre, sans tableau [x, v] par sous-pas (≈2,7 Ko/image)
@@ -4123,7 +4130,6 @@ function updateCam(dt, speed = 3.2){
     for (let s2 = 0; s2 < n; s2++){ cam.yaw = st(cam.yaw, cam.g.yaw, CV.yaw); CV.yaw = UC_V; cam.pitch = st(cam.pitch, cam.g.pitch, CV.pitch); CV.pitch = UC_V;
       cam.dist = Math.max(.3, st(cam.dist, cam.g.dist, CV.dist)); CV.dist = UC_V; for (let i = 0; i < 3; i++){ cam.t[i] = st(cam.t[i], cam.g.t[i], CV.t[i]); CV.t[i] = UC_V; } } }
   const cp = Math.cos(cam.pitch);
-let UC_W = 0, UC_H = 0, UC_V = 0; function ucSt(x, g, v){ const w = UC_W, h = UC_H, a = w * w * (g - x) - 2 * w * v; v += a * h; UC_V = v; return x + v * h; }
   EYE = [cam.t[0] + cam.dist * cp * Math.sin(cam.yaw), cam.t[1] + cam.dist * Math.sin(cam.pitch), cam.t[2] + cam.dist * cp * Math.cos(cam.yaw)];
   const z = norm(sub(EYE, cam.t)), x = norm(cross([0,1,0], z)), y = cross(z, x);
   CR = x; CU = y; CF = [-z[0], -z[1], -z[2]]; VWM = new Float32Array([x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]]);
