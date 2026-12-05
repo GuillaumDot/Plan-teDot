@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.2.1">
+<meta name="pd-version" content="10.2.2">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PlanèteDot">
@@ -4815,10 +4815,10 @@ const PD10_QUERY = new URLSearchParams(location.search);
 // V10.0.4 (audit Grok, 27/11) : le rendu V10 au zoom remplaçait la planète V9 texturée (couleurs c1/c2, atlas, anneaux, atmosphère, terminateur)
 // par des cartes de 64 px : il devient opt-in (?world10=1) jusqu'à la parité visuelle. Les sauvegardes gardent generatorVersion 10.
 const PD10_ENABLED = PD10_QUERY.get('world10') === '1' || PD10_QUERY.get('world10preview') === '1';
-const zonePack = PD10_QUERY.get('world10') === '1' && PD10_QUERY.get('cosmic') === '1';
+const zonePack = PD10_QUERY.get('bulles') !== '0';   // V10.2.2 (choix de Guillaume, 05/12) : bulles cosmiques pour tous ; ?bulles=0 = anciennes bulles V9
 let zoneUI = null, zoneGeometry = null;
 const zoneFocus = zonePack ? {vw:new Float32Array(9), ang:0, tilt:0, t:-1} : null;
-if (zonePack) import('./src/social/zone-bubbles.mjs?v=10.2.1').then(m => {
+if (zonePack) import('./src/social/zone-bubbles.mjs?v=10.2.2').then(m => {
   zoneGeometry = m;
   zoneUI = m.mountZoneBubbles(pdZonePoint, pdZoneReplay, pd9Ping);
 }).catch(e => console.warn('[PlanèteDot] Bulles cosmiques indisponibles', e));

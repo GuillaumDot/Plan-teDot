@@ -194,7 +194,7 @@ const legacyIndex=readFileSync(new URL('../../../index.html',import.meta.url),'u
 const recoverySource=legacyIndex.slice(legacyIndex.indexOf('function drawBody(o){'),legacyIndex.indexOf('function pdAdvancedBody(o){'));
 assert.ok(recoverySource.length>100);
 assert.doesNotMatch(recoverySource,/readPixels|getError/);
-assert.match(legacyIndex,/name="pd-version" content="10\.2\.1"/);
+assert.match(legacyIndex,/name="pd-version" content="10\.2\.2"/);
 assert.match(legacyIndex,/focused-host\.mjs\?v=10\.2\.0/);
 const inlineScripts=[...legacyIndex.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m=>!m[1].includes('src='));
 assert.ok(inlineScripts.length>0);for(const m of inlineScripts)new Script(m[2],{filename:'index.html:inline'});

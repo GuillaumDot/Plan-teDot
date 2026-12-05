@@ -1,6 +1,6 @@
 # Bulles de zone
 
-Rendu mobile sous `?world10=1&cosmic=1`. Les SVG de 44 unités forment le sceau derrière l’initiale. Le texte et l’heure sont du texte natif. Aucun atlas ni tampon GPU supplémentaire.
+Rendu par défaut depuis la V10.2.2 (rendu V9 et gros plan V10) ; `?bulles=0` revient aux anciennes bulles V9. Les SVG de 44 unités forment le sceau derrière l’initiale. Le texte et l’heure sont du texte natif. Aucun atlas ni tampon GPU supplémentaire.
 
 | Gabarit | Source | Forme |
 | --- | --- | --- |
