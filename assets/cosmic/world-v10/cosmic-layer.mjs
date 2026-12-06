@@ -26,7 +26,8 @@ import {createAudioLink} from './cosmic-audio.mjs';
 import {createSocialLink} from './cosmic-social.mjs';
 import {createSprings, springStep, springFlag, DIVE_OMEGA, DIVE_OMEGA_FREE, SP} from './cosmic-spring.mjs';   // Phase 5 : ressort critique (?cosmicSpring=0 : retour)
 import {createThumbHud, thumbFlag, TH} from '../../../src/ui/thumb-hud.mjs';   // Phase 5 : HUD à une main, Pochette Vivante (?cosmicHud=0 : retour)
-import {createPlanetRenderer} from './renderer.mjs?v=10.3.0';
+import {createDiveGauge} from '../../../src/ui/dive-gauge.mjs'; import {atmoFlags} from './atmo-layers.mjs';   // V10.4 : jauge de plongée (Dot Design, ?cpackUi=0 : retour)
+import {createPlanetRenderer} from './renderer.mjs?v=10.4.0';
 import {createLife} from './cosmic-life.mjs';
 // Réexport : le village (stades, sites) vit dans cosmic-village.mjs ; les essais du LOT 2 l'importent toujours d'ici.
 export {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule, stageParam};
@@ -36,7 +37,7 @@ const FOG_LAYER = 80, FOG_DENSITY = 1 / 700;
 // Géante gazeuse : la plongée s'arrête à la vue 3/4 (aucun sol sous les nuages) ; plancher du zoom de l'appli correspondant.
 export const GAS_PZ_MIN = DIVE_PZ_TOP * Math.pow(DIVE_PZ_MIN / DIVE_PZ_TOP, DIVE_P3);
 export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = {}) {
-  const enabled = cosmicFlag(search), forcedStage = stageParam(search), springOn = springFlag(search), hudOn = thumbFlag(search);
+  const enabled = cosmicFlag(search), forcedStage = stageParam(search), springOn = springFlag(search), hudOn = thumbFlag(search), gaugeOn = hudOn && atmoFlags(search).ui;
   const views = enabled ? allocateViews() : null, life = views ? createLife(views) : null;   // LOT 5 : habitants, héros, props
   const audio = life ? createAudioLink({views, life}) : null;   // LOT 7 : 4 signaux musicaux, ambiance Ocular, sons du Blitz
   const blitz = life ? createBlitzLink(life, views, () => { if (placed) placeLayout(siteKey, 0); }, name => !!audio?.sfx(name)) : null;   // LOT 6 : Blitz 60 s
@@ -55,7 +56,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
   const st = {active: false, dive: 0, p3: 0, p4: 0, out: null, hasSite: false};
   // Phase 5 · zéro allocation : entrée de la caméra et compteurs de santé réutilisés (avant : un objet neuf par image et toutes les 5 s).
   const DS = createSprings(1, DIVE_OMEGA), camIn = {basis: null, win: null, dive: 0, dt: 0, gesture: false, reduced: false, pick: null, lock: null};
-  const healthCtx = {surfaceCiv: false, surfaceBuildings: 0, houses: 0, citizens: 0, gpuBytes: 0, budgetBytes: 0}; let thumb = null;
+  const healthCtx = {surfaceCiv: false, surfaceBuildings: 0, houses: 0, citizens: 0, gpuBytes: 0, budgetBytes: 0}; let thumb = null, gauge = null;
   const eyeShade = new Float32Array(3);
   const U = {mvp: new Float32Array(16), east: new Float32Array(3), up: new Float32Array(3), north: new Float32Array(3), eye: new Float32Array(3), light: new Float32Array(3),
     sun: new Float32Array(3), sky: new Float32Array(3), bounce: new Float32Array(3), night: 0, lamp: new Float32Array(4), fog: new Float32Array(4), beat: new Float32Array(4)};
@@ -253,7 +254,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     enabled,
     // Remplace createPlanetRenderer pour l'adaptateur V10 : même objet planète, dessin du pack dans la même passe.
     async wrap(context, createBase = createPlanetRenderer) {
-      const base = await createBase(context);
+      const base = await createBase(context, {pack: atmoFlags(search).atmo});
       gl = context;
       return {
         upload(w) {
@@ -313,6 +314,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       social?.frame(dt, mask, ok ? out : null, ok && placed > 0, c, frame, tempo);   // LOT 8 : capsules, visiteurs, ceinture, impacts, HUD social
       if (hudOn && !thumb && social?.hudShown) thumb = createThumbHud({doc: gl?.canvas?.ownerDocument || globalThis.document});   // Phase 5
       if (thumb){ thumb.io[TH.DT] = dt; thumb.frame(!!social?.hudShown, !!life?.battle || !!social?.sheetOpen || !!c.gesture); }
+      if (gaugeOn && !gauge && ok) gauge = createDiveGauge({doc: gl?.canvas?.ownerDocument || globalThis.document}); gauge?.frame(palier, gasMode, ok && !!c.gesture && !life?.battle);   // V10.4
       if (!out || !ok){ frame.cosmic = st; return frame; }
       st.active = true; st.dive = out.dive; st.p3 = out.p3; st.p4 = out.p4; st.out = out; st.hasSite = out.hasSite;
       frame.mvp = out.mvp;
@@ -337,12 +339,12 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       return {state: closed ? 'closed' : res, palier, dive: Math.round(dive * 1000) / 1000, draws: drawsLast, bytes: layer.bytes, instances: life && placed ? life.count : placed, statics: placed, site: siteKey,
         stage: placed && !gasMode ? stage : 0, growing: growT < STAGE_GROW_SEC, gas: gasMode, fleet: fleetReady, models: table ? table.length : 0, drawnTriangles: objects?.drawnTriangles || 0, drawnModels: objects?.drawnModels || 0,
         triangles: (objects?.triangles || 0) + (ground?.triangles || 0), bpm: Math.round(tempo.bpm), health, healthText: res === 'ready' || res === 'loading' ? healthText(health) : res === 'error' ? 'pack en erreur' : 'pack éteint',
-        life: life && placed ? life.stats : null, blitz: life ? life.blitzStats : null, audio: audio ? audio.stats : null, social: social ? social.stats : null, hud: thumb ? thumb.stats : null, spring: springOn, errors: errors.slice(0, 4)};
+        life: life && placed ? life.stats : null, blitz: life ? life.blitzStats : null, audio: audio ? audio.stats : null, social: social ? social.stats : null, hud: thumb ? thumb.stats : null, gauge: gauge ? gauge.stats : null, spring: springOn, errors: errors.slice(0, 4)};
     },
     // LOT 6 : Blitz 60 s lancé ou quitté à l'image suivante (même chemin que les boutons du HUD).
-    startBlitzBattle() { return !!blitz && blitz.request(1); }, exitBlitzBattle() { return !!blitz && blitz.request(-1); }, away() { blitz?.away(); audio?.away(); social?.away(); thumb?.wake(); },
+    startBlitzBattle() { return !!blitz && blitz.request(1); }, exitBlitzBattle() { return !!blitz && blitz.request(-1); }, away() { blitz?.away(); audio?.away(); social?.away(); thumb?.wake(); gauge?.frame(palier, gasMode, false); },
     contextLost() { res = 'error'; objects = ground = packGpu = null; layer.diveable = false; dive = 0; DS[SP.X] = DS[SP.V] = 0; blitz?.contextLost(); social?.contextLost(); },
-    dispose() { if (closed) return; closed = true; layer.diveable = false; blitz?.dispose(); audio?.dispose(); social?.dispose(); thumb?.dispose(); thumb = null; disposeGL(); world = planet = null; }
+    dispose() { if (closed) return; closed = true; layer.diveable = false; blitz?.dispose(); audio?.dispose(); social?.dispose(); thumb?.dispose(); thumb = null; gauge?.dispose(); gauge = null; disposeGL(); world = planet = null; }
   };
   return layer;
 }

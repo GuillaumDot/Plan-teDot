@@ -1,5 +1,5 @@
 // Host-driven focused-planet integration; no RAF, audio engine or persistence.
-import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs?v=10.3.0';
+import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs?v=10.4.0';
 import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.2.0';
 import {glState} from './gl-state.mjs';   // sans ?v= : une seule instance avec scene-bridge
 import {PLANET_LOOKS} from './planet-look.mjs';   // rendu V10 : identité de chaque type d'appli (Dot Visuels)
@@ -16,7 +16,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
  if(enabled&&gl&&typeof gl.getParameter==='function'){try{glState(gl);}catch(_){}}   // Perf V10 : miroir d'état GL (plus de getParameter bloquant par image)
  const fx=fpFlags(search);let lod=null,lastTier=-1,grow=0,growKey=null,fade=0;
  // Pack cosmique · LOT 2 : couche chargée seulement sous ?cosmic=1 (import dynamique) ; sans ce drapeau, rien ne change.
- const cosmicOn=new URLSearchParams(search||'').get('cosmic')==='1';let cosmic=null;
+ const cosmicOn=new URLSearchParams(search||'').get('cosmic')==='1';let cosmic=null,atmoL=null;   // V10.4 : calques d'atmosphère du pack (atmo-layers.mjs, ?cpack=0 : retour)
  const aud={},audOpts={reducedMotion:false,reactivity:'full'};   // paquet audio et options réutilisés : aucune allocation par image
  let focusI=-1,focusT=9,cityDirs=null,cityKey=null;const focusOut={city:-1,level:0};   // objets réutilisés : aucune allocation par image ni au tap
  // Perf V10 : image, arguments, fenêtre et descripteur réutilisés : aucune allocation par image.
@@ -26,13 +26,14 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
  const fp={aud,part:false,partAudio:true,reduced:false,pop:0,living:false,traffic:false,trafficDraws:0,era:5,growth:1,motion:1,wind:0,gain:1,focusCity:-1,focus:0,draws:0};
  let adapter=null,compositor=null,initializing=null,requested=null,readyKey=null,epoch=0,closed=false,failed=false;
  function stop(){epoch++;requested=readyKey=null;if(adapter)void adapter.select(null).catch(()=>{});}
- function disposeResources(){compositor?.dispose();adapter?.dispose();compositor=adapter=null;}
+ function disposeResources(){compositor?.dispose();adapter?.dispose();atmoL?.dispose();compositor=adapter=atmoL=null;}
  function fail(error){if(failed||closed)return;failed=true;epoch++;requested=readyKey=null;disposeResources();try{onFallback(error);}catch(_){}}
  async function initialize(){
   if(closed||failed||!enabled)return false;
   if(initializing)return initializing;
   initializing=(async()=>{try{
-   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.3.0')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
+   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.4.0')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
+   if(cosmicOn&&!atmoL){try{atmoL=(await import('./atmo-layers.mjs?v=10.4.0')).createAtmoLayers(gl,{search});}catch(e){atmoL=null;console.warn('[PlanèteDot V10.4] calques d\u2019atmosphère indisponibles :',e?.message||e);}}
    if(closed||failed)return false;
    adapter=makeAdapter(cosmic?{enabled:true,onFallback:fail,createRenderer:g=>cosmic.wrap(g)}:{enabled:true,onFallback:fail});
    const owner=adapter,ok=await owner.init(gl);
@@ -79,6 +80,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
    audOpts.reducedMotion=!!reducedMotion;audOpts.reactivity=reactivity??defaultReactivity(inApp);
    audioPacket(fx.aud?(audioIn??(audio>0?audio:NOLIVE)):NOLIVE,aud,delta,audOpts);
    fp.look=PLANET_LOOKS[planet?.type]||null;
+   fp.atmo=atmoL?atmoL.frame(planet?.type,planet?.seed,delta,reducedMotion,fp.aud?.u):null;   // V10.4 : nuages, gaz, voiles, lave, aurores du pack (état réutilisé)
    fp.part=!!fx.part&&tier>=1&&!(cosmic&&cosmic.dive>.02);
    fp.living=!!fx.city&&tier>=1;fp.flow=!!fx.flow;fp.reveal=fx.flow?fade:1;fp.era=Math.max(0,Math.min(5,Math.trunc(era)||0));fp.growth=grow;fp.motion=reducedMotion||tier<1?0:1;fp.wind=reducedMotion||tier<2?0:.6+.4*aud.level;fp.gain=fade*cityLightGain(aud,1);fp.draws=0;fp.reduced=!!reducedMotion;fp.traffic=!!fx.act&&tier>=1;fp.trafficDraws=0;
    // Interactions (?v10act=1) : la ville touchée s'illumine 0,5 s, tient 5 s, s'éteint en 1 s ; en « réduire les animations », lumière seule.
@@ -103,7 +105,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   leave(){focusI=-1;if(requested!==null)stop();cosmic?.away();},
   contextLost(){fail(Error('V10 context lost'));},
   dispose(){if(closed)return;closed=true;epoch++;requested=readyKey=null;disposeResources();},
-  get stats(){return {bake:adapter?.bake??null,target:compositor?.size??null,targetBytes:compositor?.bytes??0,lod,tier:lastTier,flags:fx,growth:grow,draws:fp.draws,trafficDraws:fp.trafficDraws,focus:{city:focusI,level:fp.focus},audio:{bass:aud.sb,mid:aud.sm,high:aud.sh,level:aud.sl,kick:aud.kick,wave:aud.wave,storm:aud.storm,burstAge:aud.burstAge,cap:aud.cap},gpuBytes:(adapter?.gpuBytes??0)+(cosmic?.bytes||0),cacheBytes:adapter?.cacheBytes??0,registry:registrySnapshot(),cosmic:cosmic?cosmic.stats:null};},
+  get stats(){return {bake:adapter?.bake??null,target:compositor?.size??null,targetBytes:compositor?.bytes??0,lod,tier:lastTier,flags:fx,growth:grow,draws:fp.draws,trafficDraws:fp.trafficDraws,focus:{city:focusI,level:fp.focus},audio:{bass:aud.sb,mid:aud.sm,high:aud.sh,level:aud.sl,kick:aud.kick,wave:aud.wave,storm:aud.storm,burstAge:aud.burstAge,cap:aud.cap},gpuBytes:(adapter?.gpuBytes??0)+(cosmic?.bytes||0)+(atmoL?.bytes||0),cacheBytes:adapter?.cacheBytes??0,registry:registrySnapshot(),cosmic:cosmic?cosmic.stats:null,atmo:atmoL?{on:atmoL.on,ready:atmoL.state.ready,mode:atmoL.state.M[0],bytes:atmoL.bytes}:null};},
   // Pack cosmique : la plongée sous le gros plan n'est permise que si la couche est prête (planète earth, palier ≥ 1).
   get diveable(){return !!cosmic&&cosmic.diveable===true&&!failed&&!closed&&enabled;},
   get diveMinZoom(){return cosmic?cosmic.minZoom:.2;},

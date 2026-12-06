@@ -1,5 +1,5 @@
 import {isWebGL2,withSharedGL} from './gl-compat.mjs';
-import {loadPlanetProgram} from './program.mjs?v=10.3.0';
+import {loadPlanetProgram} from './program.mjs?v=10.4.0';
 import {uploadSphere,SPHERE_LODS} from './sphere.mjs';
 import {uploadWorldMaps} from './gpu-maps.mjs';
 import {ARCHETYPES,planetProfile} from './archetypes.mjs';
@@ -17,12 +17,14 @@ import {WAVE_PERIOD,STORM_PERIOD,particleBudget} from './full-potential.mjs';
 import {planetLook} from './planet-look.mjs';
 export const DIVE_CUT=1;   // 1 = sans éclats, 2 = + sans SSS Glacée, 3 = + sans atmosphère dans le shader (halo du compositeur gardé)
 const families=Object.keys(ARCHETYPES);
-const cullSave=[0,0,0];   // Perf V10 : sauvegarde réutilisée (aucune allocation)
+const cullSave=[0,0,0],atmoSave=[null],ZERO4=new Float32Array(4),atmoSd=new Float32Array(4);   // V10.4 : en plongée (DIVE_CUT ≥ 1), calques s1 et aurores coupés   // Perf V10 : sauvegarde réutilisée (aucune allocation)
 const tints=[[.18,.45,1],[.12,.65,1],[.45,.38,.3],[1,.25,.08],[.4,.7,1],[.9,.65,.4],[.5,.3,1]];
 // Dedicated context or caller-managed GL state. No animation loop is created.
-export async function createPlanetRenderer(gl){
+// V10.4 : pack=true (mode cosmique, ?cpackAtmo≠0) compile le code du pack (PD_PACK) et un programme par famille (PD_FAMILY,
+// compilé à l'upload, jamais au rendu) ; sans pack, programme V10.3 inchangé en coût.
+export async function createPlanetRenderer(gl,{pack=false}={}){
  if(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<4)throw new Error('Four fragment samplers required');
- const p=await loadPlanetProgram(gl),meshes=new Map();let disposed=false,neutral=null,cityProgram=null,vao=null,livingProgram=null,livingBroken=false,trafficProgram=null,trafficBroken=false,particles=null,particlesBroken=false;const fallbackAudio=new Float32Array(8);
+ const PK=pack?'#define PD_PACK 1\n':'',p=await loadPlanetProgram(gl,{defines:PK}),meshes=new Map(),variants=new Map();let disposed=false,neutral=null,cityProgram=null,vao=null,livingProgram=null,livingBroken=false,trafficProgram=null,trafficBroken=false,particles=null,particlesBroken=false;const fallbackAudio=new Float32Array(8);
  try{
  if(isWebGL2(gl)){vao=gl.createVertexArray();if(!vao)throw Error('V10 VAO allocation failed');}
  const previous=gl.getParameter(gl.TEXTURE_BINDING_2D);
@@ -33,7 +35,9 @@ export async function createPlanetRenderer(gl){
  return {
  upload(world){if(disposed)throw new Error('Renderer disposed');const profile=planetProfile(world.type),maps=uploadWorldMaps(gl,world);let alive=true,revision=0,landmarkRevision=0,vegetationRevision=0,cityMesh=null;
  if(cityProgram)try{cityMesh=uploadCities(gl,world);}catch(e){console.warn('City mesh fallback:',e.message);}
- const planet={maps,profile,type:world.type,family:families.indexOf(world.type),size:world.size,stormCenter:stormCenter(world.type,world.seed??0),detail:null,heightDetail:null,audioEnergy:0,cityMesh,landmarks:null,vegetation:null,living:null,cities:(world.natural?.cities??[]).slice(0,16),livingTier:-1,livingInstances:null,traffic:null,trafficTier:-1,
+ const family=families.indexOf(world.type);let prog=null;
+ if(pack&&family>=0){prog=variants.get(family)||null;if(!prog&&!variants.has(family)){try{prog=p.variant(PK+'#define PD_FAMILY '+family+'\n');}catch(e){console.warn('[PlanèteDot V10.4] variante famille:',e?.message||e);}variants.set(family,prog);}}
+ const planet={maps,profile,type:world.type,family,prog,size:world.size,stormCenter:stormCenter(world.type,world.seed??0),detail:null,heightDetail:null,audioEnergy:0,cityMesh,landmarks:null,vegetation:null,living:null,cities:(world.natural?.cities??[]).slice(0,16),livingTier:-1,livingInstances:null,traffic:null,trafficTier:-1,
  // V10fp interactions (?v10act=1) : trafic lumineux sur les routes, placé en CPU une fois par palier, sans téléchargement.
  ensureTraffic(tier){if(!alive||disposed||world.type!=='earth'||planet.trafficTier===tier)return planet.traffic;planet.trafficTier=tier;planet.traffic?.dispose();planet.traffic=uploadTraffic(gl,trafficPlacement(world,{tier}));return planet.traffic;},
  // V10fp villes procédurales : modèles chargés au premier gros plan seulement (palier ≥ 1), jamais au palier 0.
@@ -75,8 +79,8 @@ export async function createPlanetRenderer(gl){
  if(disposed||gl.isContextLost())return;
  return withSharedGL(gl,vao,()=>{
  tier=Math.max(0,Math.min(3,Math.trunc(tier)||0));if(!meshes.has(tier))meshes.set(tier,uploadSphere(gl,...SPHERE_LODS[tier]));
- const mesh=meshes.get(tier),u=p.uniforms;
- gl.useProgram(p.program);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertex);gl.enableVertexAttribArray(p.position);gl.vertexAttribPointer(p.position,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.index);
+ const P=planet.prog||p,mesh=meshes.get(tier),u=P.uniforms;
+ gl.useProgram(P.program);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertex);gl.enableVertexAttribArray(P.position);gl.vertexAttribPointer(P.position,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.index);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_CUBE_MAP,planet.maps.terrain);gl.uniform1i(u.uTerrain,0);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_CUBE_MAP,planet.maps.climate);gl.uniform1i(u.uClimate,1);
  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,planet.detail?.texture??neutral);gl.uniform1i(u.uDetail,2);gl.uniform1f(u.uDetailAtlas,planet.detail?.atlas?1:0);gl.uniform1f(u.uDetailInset,planet.detail?.atlas?0.5/planet.detail.width:0);gl.uniform1f(u.uDetailStrength,planet.detail?Math.max(0,Math.min(1,Number(detailStrength)||0)):0);
@@ -88,6 +92,9 @@ export async function createPlanetRenderer(gl){
  // Rendu V10 (réalisme) : réglages du type de planète (planet-look.mjs) ; éclats seulement au palier 2.
  const lk=fp?.look||planetLook(-1,planet.family);const dv=cosmic&&cosmic.active&&cosmic.dive>.001?DIVE_CUT:0;   // budget de la plongée : coupes dans l'ordre Dot Visuels (éclats, SSS Glacée, halo)
  gl.uniform4f(u.uLookA,lk.w,lk.rim,lk.halo,tier>=2&&dv<1?lk.flare:0);gl.uniform4f(u.uLookB,dv<2?lk.sss:0,0,lk.sunsetK,dv<3?lk.density:0);gl.uniform3fv(u.uAtmoLin,lk.atmoLin);gl.uniform3fv(u.uSunsetLin,lk.sunsetLin);gl.uniform3fv(u.uNightPre,lk.nightPre);
+ // Pack cosmique V10.4 (atmo-layers.mjs, ?cpack=0 : retour) : atlas du pack sur l'unité 4, remise de l'unité après le dessin ; sans pack, mode 0.
+ const at=fp?.atmo?.texture?fp.atmo:null;gl.uniform1i(u.uAtmo,4);gl.uniform4fv(u.uAtmoM,at?at.M:ZERO4);
+ if(at){gl.uniform4fv(u.uAtmoP,at.P);if(dv>=1){atmoSd[0]=at.S[0];atmoSd[1]=0;atmoSd[2]=at.S[2];atmoSd[3]=0;}gl.uniform4fv(u.uAtmoS,dv>=1?atmoSd:at.S);gl.uniform4fv(u.uAtmoT,at.T);gl.activeTexture(gl.TEXTURE4);atmoSave[0]=gl.getParameter(gl.TEXTURE_BINDING_2D);gl.bindTexture(gl.TEXTURE_2D,at.texture);gl.activeTexture(gl.TEXTURE3);}
  // Perf V10 : faces arrière de la sphère écartées en vue orbitale (projection orthographique de l'hôte) : le shader de surface,
  // le plus coûteux de l'image, n'est plus exécuté pour l'hémisphère caché. Sens déduit du déterminant de la matrice ; en plongée
  // (caméra du pack cosmique) rien ne change. Mode et sens de l'hôte remis ensuite.
@@ -95,6 +102,7 @@ export async function createPlanetRenderer(gl){
  if(ortho){const m=mvp,det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]);cullSave[0]=gl.getParameter(gl.CULL_FACE_MODE);cullSave[1]=gl.getParameter(gl.FRONT_FACE);cullSave[2]=gl.isEnabled(gl.CULL_FACE)?1:0;
   gl.frontFace(det<0?gl.CCW:gl.CW);gl.cullFace(gl.BACK);gl.enable(gl.CULL_FACE);}
  gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
+ if(at){gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,atmoSave[0]);atmoSave[0]=null;gl.activeTexture(gl.TEXTURE3);}
  if(ortho){gl.cullFace(cullSave[0]);gl.frontFace(cullSave[1]);if(!cullSave[2])gl.disable(gl.CULL_FACE);}
  const geometry=lod>=2;   // V10fp : sous 256 px à l'écran, les villes ne sont que des lumières dans la carte
  const reveal=fp?.reveal==null?1:fp.reveal,shown=geometry&&reveal>0;
@@ -120,7 +128,7 @@ export async function createPlanetRenderer(gl){
   catch(e){particlesBroken=true;console.warn('[PlanèteDot V10] particles disabled:',e?.message||e);}}
  });
  },
- dispose(){if(!disposed){disposed=true;for(const mesh of meshes.values())mesh.dispose();meshes.clear();gl.deleteTexture(neutral);if(vao)gl.deleteVertexArray(vao);cityProgram?.dispose();livingProgram?.dispose();trafficProgram?.dispose();particles?.dispose();p.dispose();}}
+ dispose(){if(!disposed){disposed=true;for(const mesh of meshes.values())mesh.dispose();meshes.clear();gl.deleteTexture(neutral);if(vao)gl.deleteVertexArray(vao);cityProgram?.dispose();livingProgram?.dispose();trafficProgram?.dispose();particles?.dispose();for(const v of variants.values())v?.dispose();variants.clear();p.dispose();}}
  };
 }
 // Uploaded planets are caller-owned and must be disposed separately.

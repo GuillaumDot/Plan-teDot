@@ -1,7 +1,7 @@
 import {WORLD_CONFIG} from './config.mjs';
 import {ARCHETYPES} from './archetypes.mjs';
 import {createWorldCache} from './world-cache.mjs';
-import {createPlanetRenderer} from './renderer.mjs?v=10.3.0';
+import {createPlanetRenderer} from './renderer.mjs?v=10.4.0';
 import {cacheWorldsForTier,bakeForTier} from './full-potential.mjs';
 // The host owns its animation loop, camera, audio, quality governor and saves.
 // WebGL1 dedicated canvas or WebGL2 host context. Host configures framebuffer,
