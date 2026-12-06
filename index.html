@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.2.2">
+<meta name="pd-version" content="10.3.0">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -19,13 +19,9 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:alt" content="Logo chromé PlanèteDot et le texte « L’album de GuillaumDot · Chaque planète est un morceau. Explore-le en 3D. »">
 <link rel="canonical" href="https://guillaumdot.github.io/Plan-teDot/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="PlanèteDot · chaque planète est un morceau">
-<meta name="twitter:description" content="Explore l’album de GuillaumDot en 3D et crée ton propre univers musical.">
 <meta name="twitter:image" content="https://guillaumdot.github.io/Plan-teDot/share.jpg">
-<meta name="twitter:image:alt" content="Logo chromé PlanèteDot et le texte « L’album de GuillaumDot · Chaque planète est un morceau. Explore-le en 3D. »">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -710,7 +706,7 @@ html.pdThumb .tab:active,html.pdThumb .circ:active,html.pdThumb .chip:active,htm
 </div>
 <button id="guestExit" type="button" aria-label="Quitter le mode spectateur" title="Retour à la connexion" style="display:none;position:fixed;z-index:101;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);padding:10px 15px;border:1px solid rgba(175,215,255,.35);border-radius:22px;background:rgba(8,13,28,.82);color:#e6f2ff;font:12px var(--font)">Quitter la visite</button>
 <button id="accountBtn" type="button" aria-label="Se déconnecter" title="Compte · se déconnecter">Compte ↗</button>
-<canvas id="gl" role="img" aria-label="Univers PlanèteDot"></canvas>
+<canvas id="gl" role="img" aria-label="Univers planèteDot"></canvas>
 <div id="labels"></div>
 <div id="ret" class="hide"><i></i><i></i><i></i><i></i></div>
 <svg id="cross" class="hide" viewBox="0 0 64 64"><circle cx="32" cy="32" r="14" stroke-width="1.2"/><path d="M32 4v12M32 48v12M4 32h12M48 32h12" stroke-width="1.4"/><circle cx="32" cy="32" r="1.6" fill="currentColor" stroke="none"/></svg>
@@ -4893,7 +4889,7 @@ function pd10FocusDraw(p,b,dt){
   if(!PD10_ENABLED||PD10Failed||PD10Closed||PD_REC_ACTIVE||!p||b.kind!==0||(!PD10_PREVIEW&&p.generatorVersion!==10))return false;
   if(![0,1,2,3,4,6,9,10,11].includes(p.type))return false;
   if(!PD10Host){
-    if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.2.0').then(m=>{
+    if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.3.0').then(m=>{
       if(PD10Closed||PD10Failed)return;
       PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
     }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);});}
