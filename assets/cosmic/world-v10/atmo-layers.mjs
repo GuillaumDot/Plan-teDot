@@ -42,33 +42,47 @@ async function decode(blob){
   try { return await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(Error('atmo decode')); i.src = url; }); }
   finally { URL.revokeObjectURL(url); }
 }
+// V10.4.1 : tous les PNG du pack (≈3 Mo) sont lus en mémoire (blobs) pendant l'écran de chargement, et les atlas des planètes de
+// l'utilisateur sont décodés puis envoyés au GPU à ce moment-là (cache LRU de 6 atlas, 6 Mio) : la sélection d'une planète connue
+// n'a plus ni réseau, ni décodage, ni upload (applique() seulement). Les autres planètes se chargent comme en V10.4.0.
+export const ATLAS_CACHE = 6;
+export function allRecipeFiles(flags){
+  const out = new Set(), add = (x, on) => { if (!x || !on) return; if (typeof x[1] === 'number') for (let i = 0; i < x[1]; i++) out.add(x[0] + i + '.png'); else (Array.isArray(x) ? x : [x]).forEach(f => out.add(f + '.png')); };
+  for (const r of Object.values(RECIPES)){ add(r.s0, r.mode === 4 ? flags.fx : flags.atmo); add(r.s1, flags.atmo); add(r.s2, flags.fx); add(r.s3, flags.fx); }
+  return [...out];
+}
 // Hôte : focused-host.mjs (même gl, même boucle). draw : renderer.mjs lit l'état renvoyé par frame() (unité de texture 4).
 export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, o)} = {}){
   const flags = atmoFlags(search), on = flags.atmo || flags.fx;
   const S = {texture: null, ready: false, M: new Float32Array(4), P: new Float32Array(4), S: new Float32Array(4), T: new Float32Array(4), bytes: 0};
-  let kT = null, kS = null, loading = 0, ctrl = null, cur = null, closed = false;
-  function release(){ if (S.texture){ gl.deleteTexture(S.texture); S.texture = null; } S.ready = false; S.bytes = 0; cur = null; }
-  async function load(appType, seed, id){
+  const blobs = new Map(), atlases = new Map();
+  let kT = null, kS = null, loading = 0, ctrl = null, cur = null, curE = null, closed = false;
+  function release(){ if (curE?.dead) gl.deleteTexture(curE.tex); curE = null; S.texture = null; S.ready = false; S.bytes = 0; cur = null; }
+  async function blobOf(path, signal){
+    let b = blobs.get(path); if (b) return b;
+    const res = await fetcher(new URL('../../../' + path, import.meta.url), {signal});
+    if (!res.ok){ trackResource(path, 'failed'); throw Error(path + ' : HTTP ' + res.status); }
+    b = await res.blob(); trackResource(path, 'ready', b.size); blobs.set(path, b); return b;
+  }
+  function filesFor(appType, seed){
     const r = RECIPES[appType], files = recipeFiles(appType, seed);
     if (!flags.atmo){ files[0] = r.mode === 4 ? files[0] : null; files[1] = null; }
     if (!flags.fx){ if (r.mode === 4) files[0] = null; files[2] = null; files[3] = null; }
-    if (!files.some(Boolean)) return;
-    ctrl?.abort(); ctrl = typeof AbortController === 'function' ? new AbortController() : null; const signal = ctrl?.signal;
+    return files.some(Boolean) ? files : null;
+  }
+  // Fichiers → atlas 512² décodé → texture (une seule fois par planète) ; rien n'est appliqué ici.
+  async function compose(appType, seed, signal){
+    const files = filesFor(appType, seed); if (!files) return null;
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512;
-    const c2 = canvas.getContext('2d'); if (!c2) return;
+    const c2 = canvas.getContext('2d'); if (!c2) return null;
     const size = [0, 0, 0, 0];
-    // Les 2 à 4 fichiers partent ensemble (chargement à la sélection seulement, jamais pendant le rendu).
-    const bmps = await Promise.all(files.map(async path => {
-      if (!path) return null;
-      const res = await fetcher(new URL('../../../' + path, import.meta.url), {signal});
-      if (!res.ok){ trackResource(path, 'failed'); throw Error(path + ' : HTTP ' + res.status); }
-      const blob = await res.blob(); trackResource(path, 'ready', blob.size); return decode(blob);
-    }));
+    // Les 2 à 4 fichiers partent ensemble (jamais pendant le rendu).
+    const bmps = await Promise.all(files.map(async path => path ? decode(await blobOf(path, signal)) : null));
     for (let k = 0; k < 4; k++){
       const bmp = bmps[k]; if (!bmp) continue;
       try { const w = Math.min(256, bmp.width); c2.drawImage(bmp, (k % 2) * 256, (k >> 1) * 256, w, w); size[k] = w / 256; } finally { bmp.close?.(); }
     }
-    if (closed || id !== loading || gl.isContextLost()) return;
+    if (closed || gl.isContextLost()) return null;
     const old = gl.getParameter(gl.TEXTURE_BINDING_2D), unit = gl.getParameter(gl.ACTIVE_TEXTURE);
     const keys = [gl.UNPACK_FLIP_Y_WEBGL, gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, gl.UNPACK_ALIGNMENT, gl.UNPACK_COLORSPACE_CONVERSION_WEBGL], prev = keys.map(k => gl.getParameter(k));
     let tex = null;
@@ -83,13 +97,42 @@ export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, 
       gl.bindTexture(gl.TEXTURE_2D, old4);
     } catch (e){ if (tex) gl.deleteTexture(tex); throw e; }
     finally { keys.forEach((k, i) => gl.pixelStorei(k, prev[i])); gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, old); }
-    release();
-    S.texture = tex; S.bytes = 512 * 512 * 4; cur = r;
+    return {tex, size, files, r: RECIPES[appType], dead: false};
+  }
+  function remember(key, e){
+    atlases.set(key, e);
+    while (atlases.size > ATLAS_CACHE){ const [k, o] = atlases.entries().next().value; atlases.delete(k); o.dead = true; if (o !== curE) gl.deleteTexture(o.tex); }
+  }
+  function apply(e){
+    const {r, files, size} = e; release();
+    S.texture = e.tex; curE = e; S.bytes = 512 * 512 * 4; cur = r;
     S.M[0] = r.mode;
     S.M[1] = files[0] ? r.cover : 0; S.M[2] = files[1] ? r.veil : 0; S.M[3] = files[3] ? r.aurora : 0;
     S.S[0] = size[0]; S.S[1] = size[1]; S.S[2] = size[2]; S.S[3] = size[3];
     S.T[0] = r.t[0]; S.T[1] = r.t[1]; S.T[2] = r.t[2]; S.T[3] = r.t[3];
     S.P[0] = S.P[1] = S.P[2] = S.P[3] = 0; S.ready = true;
+  }
+  async function load(appType, seed, id){
+    const key = appType + ':' + seed; let e = atlases.get(key);
+    if (e){ atlases.delete(key); atlases.set(key, e); }   // LRU : le plus récent à la fin
+    else {
+      ctrl?.abort(); ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      e = await compose(appType, seed, ctrl?.signal); if (!e) return; remember(key, e);
+    }
+    if (closed || id !== loading || e.dead) return;
+    apply(e);
+  }
+  // Préchargement (écran de chargement) : tous les PNG en blobs, puis atlas décodés et envoyés au GPU pour les planètes données.
+  async function preload(wanted = [], onProgress = null){
+    if (!on || closed) return {files: 0, atlases: 0};
+    const list = allRecipeFiles(flags), queue = list.slice(), total = list.length + Math.min(wanted.length, ATLAS_CACHE); let n = 0, got = 0, made = 0;
+    await Promise.all(Array.from({length: 6}, async () => { for (let f; (f = queue.shift()) && !closed;){ try { await blobOf(f); got++; } catch (e){ console.warn('[PlanèteDot V10.4.1] préchargement ' + f + ' :', e?.message || e); } onProgress?.(++n / total); } }));
+    for (const w of wanted.slice(0, ATLAS_CACHE)){
+      if (closed) break; const key = w.type + ':' + w.seed;
+      try { if (RECIPES[w.type] && !atlases.has(key)){ const e = await compose(w.type, w.seed, null); if (e){ remember(key, e); made++; } } } catch (e){ console.warn('[PlanèteDot V10.4.1] atlas ' + key + ' :', e?.message || e); }
+      onProgress?.(++n / total);
+    }
+    return {files: got, atlases: made};
   }
   return {
     get on(){ return on; }, flags, state: S,
@@ -108,7 +151,7 @@ export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, 
       if (cur && cur.mode === 2 && au) S.P[3] += d * 6 * (au[3] > 0 ? Math.min(1, au[3]) : 0);
       return S;
     },
-    get bytes(){ return S.bytes; },
-    dispose(){ closed = true; ctrl?.abort(); release(); }
+    get bytes(){ return S.bytes; }, get cachedBytes(){ return atlases.size * 1048576; }, preload,
+    dispose(){ closed = true; ctrl?.abort(); for (const e of atlases.values()){ e.dead = true; gl.deleteTexture(e.tex); } atlases.clear(); curE = null; release(); blobs.clear(); }
   };
 }

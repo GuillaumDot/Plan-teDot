@@ -1,5 +1,5 @@
 import {isWebGL2,withSharedGL} from './gl-compat.mjs';
-import {loadPlanetProgram} from './program.mjs?v=10.4.0';
+import {loadPlanetProgram} from './program.mjs?v=10.4.1';
 import {uploadSphere,SPHERE_LODS} from './sphere.mjs';
 import {uploadWorldMaps} from './gpu-maps.mjs';
 import {ARCHETYPES,planetProfile} from './archetypes.mjs';
@@ -32,7 +32,7 @@ export async function createPlanetRenderer(gl,{pack=false}={}){
  }catch(e){if(neutral)gl.deleteTexture(neutral);if(vao)gl.deleteVertexArray(vao);p.dispose();throw e;}
  try{cityProgram=createCityProgram(gl);}catch(e){console.warn('City shader fallback:',e.message);}
  try{if(isWebGL2(gl)){livingProgram=createLivingProgram(gl);prewarmLivingProgram(gl,livingProgram);}}catch(e){livingBroken=true;console.warn('[PlanèteDot V10] living cities fallback:',e?.message||e);}
- return {
+ const R={
  upload(world){if(disposed)throw new Error('Renderer disposed');const profile=planetProfile(world.type),maps=uploadWorldMaps(gl,world);let alive=true,revision=0,landmarkRevision=0,vegetationRevision=0,cityMesh=null;
  if(cityProgram)try{cityMesh=uploadCities(gl,world);}catch(e){console.warn('City mesh fallback:',e.message);}
  const family=families.indexOf(world.type);let prog=null;
@@ -128,7 +128,34 @@ export async function createPlanetRenderer(gl,{pack=false}={}){
   catch(e){particlesBroken=true;console.warn('[PlanèteDot V10] particles disabled:',e?.message||e);}}
  });
  },
+ // V10.4.1 : préchauffage pendant l'écran de chargement. Compile en parallèle (variantAsync) les programmes de toutes les familles,
+ // crée les 4 sphères et les programmes de particules, puis dessine une fois chaque variante dans un framebuffer 4×4 (finalisation
+ // du pipeline par le pilote) : aucun upload, compilation ni lien de shader ne reste à faire au premier gros plan. État GL rendu intact.
+ async prewarm(){
+  if(disposed||gl.isContextLost())return {variants:0,draws:0};
+  const ids=[];if(pack)for(let i=0;i<families.length;i++)if(!variants.has(i))ids.push(i);let compiled=0,draws=0;
+  const mk=i=>p.variantAsync(PK+'#define PD_FAMILY '+i+'\n').then(v=>{if(disposed||variants.has(i))v.dispose();else{variants.set(i,v);compiled++;}},e=>{console.warn('[PlanèteDot V10.4.1] préchauffage famille '+i+':',e?.message||e);});
+  if(gl.getExtension('KHR_parallel_shader_compile'))await Promise.all(ids.map(mk));else for(const i of ids)await mk(i);
+  if(!particlesBroken)try{withSharedGL(gl,vao,()=>{particles??=createParticleProgram(gl)||false;});}catch(e){particlesBroken=true;}
+  if(disposed||gl.isContextLost()||!isWebGL2(gl))return {variants:compiled,draws};
+  const sv={fb:gl.getParameter(gl.FRAMEBUFFER_BINDING),vp:gl.getParameter(gl.VIEWPORT),sc:gl.isEnabled(gl.SCISSOR_TEST),t2:gl.getParameter(gl.TEXTURE_BINDING_2D),tc:gl.getParameter(gl.TEXTURE_BINDING_CUBE_MAP)};
+  const fb=gl.createFramebuffer(),tx=gl.createTexture(),cube=gl.createTexture(),one=new Uint8Array([128,128,128,255]),id=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+  try{
+   gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);for(let f=0;f<6;f++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+f,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,one);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+   gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,4,4,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tx,0);gl.viewport(0,0,4,4);gl.disable(gl.SCISSOR_TEST);
+   const fake=i=>({maps:{terrain:cube,climate:cube},profile:planetProfile(families[i]),type:families[i],family:i,prog:variants.get(i)||null,size:64,stormCenter:new Float32Array(3),detail:null,heightDetail:null,audioEnergy:0,cityMesh:null,landmarks:null,vegetation:null,living:null});
+   for(let i=0;i<families.length;i++){
+    try{if(i===0)for(const tr of [0,1,3])R.draw(fake(0),{mvp:id,tier:tr});R.draw(fake(i),{mvp:id,tier:2});gl.finish();draws++;}catch(e){console.warn('[PlanèteDot V10.4.1] dessin de chauffe:',e?.message||e);}
+    await new Promise(r=>setTimeout(r,0));if(disposed||gl.isContextLost())break;
+   }
+  }finally{
+   gl.bindFramebuffer(gl.FRAMEBUFFER,sv.fb);gl.viewport(sv.vp[0],sv.vp[1],sv.vp[2],sv.vp[3]);if(sv.sc)gl.enable(gl.SCISSOR_TEST);
+   gl.bindTexture(gl.TEXTURE_2D,sv.t2);gl.bindTexture(gl.TEXTURE_CUBE_MAP,sv.tc);gl.deleteFramebuffer(fb);gl.deleteTexture(tx);gl.deleteTexture(cube);
+  }
+  return {variants:compiled,draws};
+ },
  dispose(){if(!disposed){disposed=true;for(const mesh of meshes.values())mesh.dispose();meshes.clear();gl.deleteTexture(neutral);if(vao)gl.deleteVertexArray(vao);cityProgram?.dispose();livingProgram?.dispose();trafficProgram?.dispose();particles?.dispose();for(const v of variants.values())v?.dispose();variants.clear();p.dispose();}}
- };
+ };return R;
 }
 // Uploaded planets are caller-owned and must be disposed separately.
