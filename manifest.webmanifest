@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "PlanèteDot",
   "short_name": "PlanèteDot",
   "description": "L’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.",
@@ -7,6 +8,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
+  "categories": ["music", "entertainment"],
   "background_color": "#010208",
   "theme_color": "#010208",
   "icons": [

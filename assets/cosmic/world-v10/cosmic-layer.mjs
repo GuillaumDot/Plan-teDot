@@ -26,7 +26,7 @@ import {createAudioLink} from './cosmic-audio.mjs';
 import {createSocialLink} from './cosmic-social.mjs';
 import {createSprings, springStep, springFlag, DIVE_OMEGA, DIVE_OMEGA_FREE, SP} from './cosmic-spring.mjs';   // Phase 5 : ressort critique (?cosmicSpring=0 : retour)
 import {createThumbHud, thumbFlag, TH} from '../../../src/ui/thumb-hud.mjs';   // Phase 5 : HUD à une main, Pochette Vivante (?cosmicHud=0 : retour)
-import {createPlanetRenderer} from './renderer.mjs';
+import {createPlanetRenderer} from './renderer.mjs?v=10.3.0';
 import {createLife} from './cosmic-life.mjs';
 // Réexport : le village (stades, sites) vit dans cosmic-village.mjs ; les essais du LOT 2 l'importent toujours d'ici.
 export {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule, stageParam};

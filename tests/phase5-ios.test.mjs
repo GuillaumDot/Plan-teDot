@@ -153,8 +153,11 @@ test('règles des fichiers de la Phase 5 : ≤ 350 lignes, imports relatifs, auc
   assert.match(layer, /assertWorldHealth\(views, h\)/);
 });
 // Tas mesuré dans un processus neuf par mesure (comme le LOT 7 ; une fermeture d'essai partagée pollue le JIT) : ressort, caméra, Pochette.
+// Node ≥ 24 (V8 13) : Maglev/Turbolev et la recompilation en tâche de fond rendent le tas mesuré dépendant de la charge de la machine (mêmes
+// octets alloués par le code, mais un code encore interprété pendant la mesure). Réglage du processus de mesure seulement ; seuils inchangés.
 const HEAD = root => `
 import v8 from 'node:v8';
+if (parseInt(process.versions.v8) >= 13){ v8.setFlagsFromString('--no-maglev'); v8.setFlagsFromString('--no-turbolev'); v8.setFlagsFromString('--no-concurrent-recompilation'); }
 const {createSprings, springStep, SP} = await import('${root}assets/cosmic/world-v10/cosmic-spring.mjs');
 const {createDiveCamera} = await import('${root}assets/cosmic/world-v10/cosmic-dive.mjs');
 const {createThumbHud, TH} = await import('${root}src/ui/thumb-hud.mjs');
