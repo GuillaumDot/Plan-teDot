@@ -1,5 +1,5 @@
 import {isWebGL2,withSharedGL} from './gl-compat.mjs';
-import {loadPlanetProgram} from './program.mjs';
+import {loadPlanetProgram} from './program.mjs?v=10.3.0';
 import {uploadSphere,SPHERE_LODS} from './sphere.mjs';
 import {uploadWorldMaps} from './gpu-maps.mjs';
 import {ARCHETYPES,planetProfile} from './archetypes.mjs';
