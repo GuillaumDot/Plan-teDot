@@ -6,7 +6,7 @@ Mis à jour le 06/12/2026 par Dot : **V10.3.0 EN LIGNE sur main** (audit Dot : b
 
 ## V10.4.1 · préchargement et pastille (Dot, 06/12/2026, branche feature/v10-4-cosmic-pack, non fusionnée)
 
-Partie de 8ea9b4b (V10.4.0). Rien sur main, pas de PR. Lien : https://raw.githack.com/GuillaumDot/Plan-teDot/feature/v10-4-cosmic-pack/index.html?world10=1&cosmic=1
+PR [#10](https://github.com/GuillaumDot/Plan-teDot/pull/10) depuis `1ae86ed` (V10.3.0, retour arrière). Correctif de livraison du 06/12 : options V8 au démarrage du banc Ocular, 11 320–11 336 octets par 1 000 images sur dix mesures (seuil 32 704). WebGL 1 active l’extension de dérivées pour le microrelief. Les balises média dynamiques évitent trois URL spéculatives en 404. Suite Node 177/177, contrats V10 et aperçu des sept familles sous Chromium/SwiftShader réussis.
 - Pastille Constellation : « absente depuis X h » retiré (t183u) ; `S.away` inchangé (croissance).
 - Préchargement pendant l'écran de chargement (`?world10=1&cosmic=1` ; `?preload=0` = retour V10.4.0) : PNG du pack en blobs, atlas des planètes de l'utilisateur (LRU 6, 6 Mio), programmes compilés en parallèle et dessin de chauffe, cuisson des mondes et fichiers lourds (terrain, villes, végétation) lus pour le cache HTTP. Garde `BUDGET_MS` = 10 s : l'entrée n'attend pas plus, repli V10.4.0.
 - Version : pd-version 10.4.1 ; `?v=10.4.1` sur program.mjs (GLSL), renderer.mjs, app-adapter.mjs, cosmic-layer.mjs, focused-host.mjs, atmo-layers.mjs et preload-pack.mjs.

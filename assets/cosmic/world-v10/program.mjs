@@ -10,10 +10,12 @@ const NAMES=['uMVP','uTerrain','uClimate','uDetail','uHeight','uMicroStrength','
 // (ou sonde une fois par image s'il manque) : toutes les variantes de famille se compilent ensemble pendant l'écran de chargement.
 function begin(gl,sources,defines){
  const precision=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision?'highp':'mediump';
+ const derivatives=!isWebGL2(gl)&&gl.getExtension('OES_standard_derivatives')
+   ? '#extension GL_OES_standard_derivatives : enable\n#define PD_STANDARD_DERIVATIVES 1\n' : '';
  const shaders=[];let program=null;
  function compile(type,source){const s=gl.createShader(type);if(!s)throw new Error('Shader allocation failed');shaders.push(s);gl.shaderSource(s,shaderSource(source,type===gl.VERTEX_SHADER?'vertex':'fragment',isWebGL2(gl)));gl.compileShader(s);return s;}
  try{
- const vs=compile(gl.VERTEX_SHADER,vertex),fs=compile(gl.FRAGMENT_SHADER,'precision '+precision+' float;\n'+defines+sources.join('\n'));
+ const vs=compile(gl.VERTEX_SHADER,vertex),fs=compile(gl.FRAGMENT_SHADER,derivatives+'precision '+precision+' float;\n'+defines+sources.join('\n'));
  program=gl.createProgram();if(!program)throw new Error('Program allocation failed');gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
  return {program,shaders,vs,fs};
  }catch(e){if(program)gl.deleteProgram(program);for(const s of shaders)gl.deleteShader(s);throw e;}

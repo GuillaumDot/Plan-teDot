@@ -804,7 +804,8 @@ function pdLite(why, err){
   document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'pdLite';
   let logo = ''; try { logo = LOGO; } catch(_){}
-  el.innerHTML = '<div class="pl">' + (logo ? '<img class="pl-logo" alt="PlanèteDot" src="' + logo + '">' : '') +
+  // Dans les chaînes JS, échapper le début des balises média dynamiques évite leur préchargement spéculatif comme URL littérale.
+  el.innerHTML = '<div class="pl">' + (logo ? '\x3cimg class="pl-logo" alt="PlanèteDot" src="' + logo + '">' : '') +
     '<h1>' + head + '</h1><p class="pl-why">Tu peux quand même écouter l’album ici, tout de suite.</p>' +
     '<ul class="pl-tips">' + tips.map(t => '<li>' + t + '</li>').join('') + '</ul>' +
     '<div class="pl-row"><button class="pl-again" type="button">Réessayer l’univers 3D</button></div>' +
@@ -5025,7 +5026,7 @@ function playAlbum(i){ unlockAudio(); if (radio) stopRadio(); playList(GD_IDS, i
 function fetchBlob(url){ return new Promise((res, rej) => { try { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'blob'; x.onload = () => (x.status === 200 || x.status === 0) && x.response && x.response.size ? res(x.response) : rej(); x.onerror = rej; x.send(); } catch(e){ rej(e); } }); }
 function openAlbum(){ const p = GD.planets[0];
   openSheet('album', head('PlanèteDot', 'Album de GuillaumDot · sortie le ??/??/2026', '<button class="rx9k" id="aRxK" aria-label="Réagir à l’album" aria-haspopup="dialog" aria-expanded="false">' + ICON_RX + '</button>') +
-    `<div class="alb"><img src="${GD_COVER}" alt="Pochette de l’album PlanèteDot"><p>Le logo de planèteDot est la pochette de cet album. L’appli le fait vivre : chaque titre est une zone de la planète PlanèteDot, qui grandit avec les écoutes de toute la communauté.</p></div>
+    `<div class="alb">\x3cimg src="${GD_COVER}" alt="Pochette de l’album PlanèteDot"><p>Le logo de planèteDot est la pochette de cet album. L’appli le fait vivre : chaque titre est une zone de la planète PlanèteDot, qui grandit avec les écoutes de toute la communauté.</p></div>
      <div class="row"><button class="btn pri wide" id="aPlay">${ICON.play}Écouter l’album</button>${VIEW === GD ? `<button class="btn wide" id="aCopy">${ICON.plus}Copier la planète</button>` : `<button class="btn wide" id="aGo">${ICON.jump}Y aller</button>`}</div>
      <div id="pdAlStats"></div><h4 class="pdal-t">Titres</h4>
      <ul class="list" id="aList">${GD_TR.map((t, i) => `<li class="tr${Q[qi] === GD_IDS[i] && !au.paused ? ' on' : ''}" data-i="${i}" style="cursor:pointer"><span class="n">${i + 1}</span><div class="m"><b>${esc(t[0])}</b><span data-pc="${i}">GuillaumDot</span></div><span class="spk-w" data-sp="${i}"></span><span class="d">${fmt(t[1])}</span><button class="rx9k" data-rxi="${i}" aria-label="Réagir à ${esc(t[0])}" aria-haspopup="dialog" aria-expanded="false">${ICON_RX}</button></li>`).join('')}</ul>`, () => {
@@ -5204,7 +5205,7 @@ function lockSys(o, manual){ if (manual && (!gLock || gLock.id !== o.id)){ FOV =
 function renderGP(){
   const gp = $('#gp'); if (mode !== 'galaxy' || !gLock){ gp.classList.add('off'); return; }
   const o = gLock, s = o.s;
-  if (o.gd){ gp.innerHTML = `<h3>PlanèteDot</h3><p>Système de GuillaumDot · au cœur d’Andromède</p><div class="alb sm"><img src="${GD_COVER}" alt=""><p>Le logo de planèteDot est la pochette de cet album, sortie le ??/??/2026. 8 titres, une planète Terre qui évolue avec les écoutes de toute la communauté. Libre à l’écoute et à la copie.</p></div><button type="button" class="pdal-gp" id="gStat">${pdAlGpTxt()}</button>
+  if (o.gd){ gp.innerHTML = `<h3>PlanèteDot</h3><p>Système de GuillaumDot · au cœur d’Andromède</p><div class="alb sm">\x3cimg src="${GD_COVER}" alt=""><p>Le logo de planèteDot est la pochette de cet album, sortie le ??/??/2026. 8 titres, une planète Terre qui évolue avec les écoutes de toute la communauté. Libre à l’écoute et à la copie.</p></div><button type="button" class="pdal-gp" id="gStat">${pdAlGpTxt()}</button>
       <div class="row" style="margin:0;align-items:center"><button class="btn pri wide" id="gGo">${ICON.jump}Voyager</button><button class="btn" id="gAl">${ICON.play}Écouter</button></div>`;
     gp.classList.remove('off'); $('#gGo').onclick = () => jumpTo(o); $('#gAl').onclick = () => playAlbum(0); return; }
   const gen = sysGenres(s); const me = sysPos(ME || 'me'), q = sysPos(o.id); const ly = Math.round(Math.hypot(me[0]-q[0], me[2]-q[2]) * 137);
@@ -5832,7 +5833,7 @@ function openStar(){
     `<p class="note">${sk < 5 ? `${STARS[sk + 1][0]} : ${Math.floor(starPts(SYS))} / ${STAR_P[sk + 1]} points · 1 par écoute, 30 par ère de planète` : 'Taille maximale'}</p>` +
     `<div class="grp"><h3>Âge stellaire ${L}</h3><div class="xpbar"><i style="width:${(pct * 100).toFixed(1)}%"></i></div><p class="note" style="margin-top:4px">${Math.round(SYS.xp - a)} / ${b - a} · nouvelle orbite au niveau ${L + 1}</p></div>
      <div class="stats"><div><b>${fmtLong(SYS.secs)}</b><span>Écoute</span></div><div><b>${TRACKS.size}</b><span>Morceaux</span></div><div><b>${SYS.planets.length}/${slots(SYS)}</b><span>Orbites</span></div><div><b>${flags}</b><span>Pavillons reçus</span></div></div>
-     <button class="albrow" id="sAlbum"><img src="${GD_COVER}" alt=""><span><b>Le logo, c’est un album</b>« PlanèteDot » de GuillaumDot · écouter</span></button>
+     <button class="albrow" id="sAlbum">\x3cimg src="${GD_COVER}" alt=""><span><b>Le logo, c’est un album</b>« PlanèteDot » de GuillaumDot · écouter</span></button>
      <label class="field"><span>Nom du système solaire</span><input type="text" id="sN" maxlength="32" value="${esc(SYS.name)}"></label>
      <label class="field"><span>Nom de ton étoile</span><input type="text" id="sU" maxlength="24" value="${esc(SYS.user)}"></label>
      <div class="grp"><h3>Ciel de ta galaxie</h3><div class="chips" id="sTh">${THEMES.map((t, i) => `<button class="chip${SYS.theme === i ? ' on' : ''}" data-t="${i}"><i style="background:${css(t.n[0])}"></i>${t.name}</button>`).join('')}</div></div>
@@ -5958,7 +5959,7 @@ function onboard(step){
     card.innerHTML = `<h2>Bienvenue</h2><p>Ta musique va devenir un système solaire. Il lui faut d’abord une étoile.</p>
       <label class="field"><span>Ton pseudo</span><input type="text" id="oU" maxlength="24" placeholder="Ce sera le nom de ton étoile" autocomplete="nickname"></label>
       <p class="note" style="margin:-4px 0 12px">On te retrouvera sous ce nom sur la carte d’Andromède.</p>
-      <p class="note alb-note" style="margin:0 0 12px"><img src="${GD_COVER}" alt="">Le logo de planèteDot est la pochette de « PlanèteDot », l’album de GuillaumDot. Écoute-le au cœur de la galaxie.</p>
+      <p class="note alb-note" style="margin:0 0 12px">\x3cimg src="${GD_COVER}" alt="">Le logo de planèteDot est la pochette de « PlanèteDot », l’album de GuillaumDot. Écoute-le au cœur de la galaxie.</p>
       <button class="btn pri" id="oGo" style="width:100%">Faire naître mon étoile</button>`;
     card.classList.remove('off'); dock.classList.add('down'); setTimeout(() => { const i = $('#oU'); if (i) i.focus(); }, 300);
     const go = () => { const u = $('#oU').value.trim(); if (!u){ $('#oU').focus(); return; }
@@ -7366,7 +7367,7 @@ function storyEnd(cancel){ const S = STORY; if (!S) return; STORY = null; try { 
   const blob = S.blob || (S.chunks.length ? new Blob(S.chunks, {type: S.mt || 'video/mp4'}) : null); if (!blob || !blob.size){ toast('La story n’a pas pu être créée sur cet appareil'); return; }
   const isImg = blob.type.startsWith('image'), ext = isImg ? 'png' : /webm/.test(blob.type) ? 'webm' : 'mp4', url = URL.createObjectURL(blob), file = new File([blob], 'planetedot-story.' + ext, {type: blob.type});
   PDWA = false; openSheet('story', head(S.wa ? 'Ta vidéo WhatsApp' : 'Ta story', esc(S.info.title) + ' · ' + esc(S.info.list)) +
-    `${isImg ? `<img class="stv" src="${url}" alt="">` : `<video class="stv" src="${url}" autoplay muted loop playsinline></video>`}
+    `${isImg ? `\x3cimg class="stv" src="${url}" alt="">` : `\x3cvideo class="stv" src="${url}" autoplay muted loop playsinline></video>`}
      <div class="row">${S.wa ? `<button class="btn pri wide" id="stWa">${ICON_SHARE}Envoyer sur WhatsApp</button>` : `<button class="btn pri wide" id="stShare">${ICON_SHARE}Partager en story</button>`}</div><div class="row">${S.wa ? `<button class="btn wide" id="stShare">Story Instagram</button>` : `<button class="btn wide" id="stWa">WhatsApp</button>`}</div>
      <div class="row"><button class="btn wide" id="stTxt">Partager en texte</button><a class="btn wide" id="stDl" download="planetedot-story.${ext}" href="${url}">Enregistrer</a></div>
      <p class="note">${S.withSound ? 'Avec la musique · ' + Math.round(S.dur / 1000) + ' s. ' : S.info.sc ? 'Sans le son : SoundCloud ne laisse pas enregistrer sa musique. ' : 'Sans le son : ce morceau n’a pas pu être lu. '}${S.wa ? 'Choisis WhatsApp : envoie-la à un contact ou mets-la en statut.' : 'Choisis Instagram ou Facebook, puis « Story ». Le lien de l’appli est copié : ajoute le sticker « Lien » et colle-le, il sera cliquable.'}</p>`, () => {

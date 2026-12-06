@@ -153,7 +153,12 @@ void main(){
  // Perf V10 : micro-relief (9 lectures) seulement là où il se voit : pas sur l'eau ni la glace, et fondu quand son motif devient plus petit
  // qu'un pixel (empreinte du pixel sur la sphère, fwidth), où il ne donnait que du scintillement.
  if(uFamily!=5&&uMicroStrength>0.){float land=(uFamily==0||uFamily==1)?(1.-terrain.g)*(1.-terrain.b):1.;
-  float foot=length(fwidth(vDirection)),ms=uMicroStrength*land*microConfidence*(1.-smoothstep(.0025,.007,foot));
+#if __VERSION__ >= 300 || defined(PD_STANDARD_DERIVATIVES)
+  float foot=length(fwidth(vDirection));
+#else
+  float foot=0.; // WebGL 1 sans dérivées : conserver le relief à sa force d'origine.
+#endif
+  float ms=uMicroStrength*land*microConfidence*(1.-smoothstep(.0025,.007,foot));
   if(ms>.004)normal=microRelief(n,normal,microTile,ms);}
  if(uFamily==0||uFamily==1){
   float openWater=terrain.g*(1.-terrain.b);
