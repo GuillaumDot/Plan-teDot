@@ -4,14 +4,20 @@ Mis à jour le 06/12/2026 par Dot : **V10.3.0 EN LIGNE sur main** (audit Dot : b
 
 **Règle automatique** : chaque mise en ligne ou étape importante met à jour ce fichier dans le même commit (Claude comme ChatGPT), pour que l'autre puisse toujours reprendre à jour.
 
+## V10.4.1 · préchargement et pastille (Dot, 06/12/2026, branche feature/v10-4-cosmic-pack, non fusionnée)
+
+Partie de 8ea9b4b (V10.4.0). Rien sur main, pas de PR. Lien : https://raw.githack.com/GuillaumDot/Plan-teDot/feature/v10-4-cosmic-pack/index.html?world10=1&cosmic=1
+- Pastille Constellation : « absente depuis X h » retiré (t183u) ; `S.away` inchangé (croissance).
+- Préchargement pendant l'écran de chargement (`?world10=1&cosmic=1` ; `?preload=0` = retour V10.4.0) : PNG du pack en blobs, atlas des planètes de l'utilisateur (LRU 6, 6 Mio), programmes compilés en parallèle et dessin de chauffe, cuisson des mondes et fichiers lourds (terrain, villes, végétation) lus pour le cache HTTP. Garde `BUDGET_MS` = 10 s : l'entrée n'attend pas plus, repli V10.4.0.
+- Version : pd-version 10.4.1 ; `?v=10.4.1` sur program.mjs (GLSL), renderer.mjs, app-adapter.mjs, cosmic-layer.mjs, focused-host.mjs, atmo-layers.mjs et preload-pack.mjs.
+- Essais (06/12, Paris) : Node 177/177 (`tests/*.test.mjs` + `render-audio.test.cjs`), world-v10/test.mjs OK. V9 identique au pixel (`v9cmp/shot3.mjs`, 30 sources GLSL, 0 pixel). 0 erreur en v9, `?world10=1`, orbite et plongée (`tests/perf-v10-browser.mjs`, SwiftShader, pas un iPhone). Chargement (même script que load-avant) : préchargement ok en 2,5 s ; après l'entrée, 0 requête sur Terre et géante préchargées ; volcan (non préchargé) charge encore albedo/height.
+
 ## V10.4.0 · pack cosmique (Dot, 06/12/2026, branche feature/v10-4-cosmic-pack, non fusionnée)
 
 Partie de main `1ae86ed` (V10.3.0 en ligne). Rien poussé sur main, pas de PR. Lien de test : https://raw.githack.com/GuillaumDot/Plan-teDot/feature/v10-4-cosmic-pack/index.html?world10=1&cosmic=1
-- Calques d'atmosphère du pack (nuages, géante, voiles spectraux, lave, cendres, cyclone, aurores), jauge de plongée, réactions visuelles à la musique par environnement (lecture seule de l'audio). Drapeaux de repli : `?cpack=0` (tout le lot, rendu V10.3), `?cpackAtmo=0`, `?cpackFx=0`, `?cpackUi=0`.
-- Plongée : calque s1 et aurores coupés dès `DIVE_CUT ≥ 1`. Programme spécialisé (`PD_PACK`, `PD_FAMILY`) : hors pack, le shader garde le coût V10.3.
-- Version : pd-version 10.4.0 ; `?v=10.4.0` sur program.mjs (GLSL dont planet-fragment.glsl), renderer.mjs, app-adapter.mjs, cosmic-layer.mjs, focused-host.mjs et atmo-layers.mjs (les modules inchangés gardent leur `?v=`).
-- Essais (06/12, heure de Paris) : Node `tests/*.test.mjs` 140/140 + `render-audio.test.cjs` 25/25, `world-v10/test.mjs` OK (harnais TurboFan / processus neuf pour Ocular déjà dans les essais). V9 sans drapeau identique au pixel (capture déterministe `v9cmp/shot3.mjs`, 30 sources GLSL identiques, 0 pixel différent). 0 erreur de page, de shader ni WebGL en v9, `?world10=1`, orbite et plongée (`tests/perf-v10-browser.mjs`, Chromium + SwiftShader, pas un iPhone).
-- Détail des branchements et idées de l'équipe : `docs/equipe/v10-4-inventaire-pack.md`. Texte « absente depuis X h » inchangé (attend l'accord de Guillaume).
+- Calques d'atmosphère du pack, jauge de plongée, réactions à la musique (lecture seule). Repli : `?cpack=0` (rendu V10.3), `?cpackAtmo=0`, `?cpackFx=0`, `?cpackUi=0`. Plongée : s1 et aurores coupés dès `DIVE_CUT ≥ 1`. Programme spécialisé (`PD_PACK`, `PD_FAMILY`) : hors pack, coût V10.3.
+- Version : pd-version 10.4.0 ; `?v=10.4.0` sur program.mjs (GLSL dont planet-fragment.glsl), renderer.mjs, app-adapter.mjs, cosmic-layer.mjs, focused-host.mjs et atmo-layers.mjs.
+- Essais (06/12, Paris) : Node 140/140 + render-audio 25/25, world-v10/test.mjs OK. V9 identique au pixel (`v9cmp/shot3.mjs`, 30 sources GLSL, 0 pixel différent). 0 erreur en v9, `?world10=1`, orbite et plongée (`tests/perf-v10-browser.mjs`, SwiftShader, pas un iPhone). Détail : `docs/equipe/v10-4-inventaire-pack.md`.
 
 ## V10.3.0 en ligne · audit (Dot, 05/12–06/12/2026, branche audit/v10-3, fusionnée)
 
