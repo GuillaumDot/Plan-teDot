@@ -1,7 +1,7 @@
 import {WORLD_CONFIG} from './config.mjs';
 import {ARCHETYPES} from './archetypes.mjs';
 import {createWorldCache} from './world-cache.mjs';
-import {createPlanetRenderer} from './renderer.mjs?v=10.3.0';
+import {createPlanetRenderer} from './renderer.mjs?v=10.4.1';
 import {cacheWorldsForTier,bakeForTier} from './full-potential.mjs';
 // The host owns its animation loop, camera, audio, quality governor and saves.
 // WebGL1 dedicated canvas or WebGL2 host context. Host configures framebuffer,
@@ -41,7 +41,10 @@ export function createWorldAdapter({enabled=WORLD_CONFIG.enabled,createCache=cre
   }catch(e){if(!closed&&id===revision)fallback(e);return false;}finally{if(pending?.id===id)pending=null;}})();
   pending={id,key,promise};return promise;
  }
+ // V10.4.1 : préchargement (écran de chargement) : cuisson du monde sans le sélectionner, et chauffe du moteur de rendu.
  return {init,select,
+  warm(d){if(closed||failed||!cache||!eligibleWorld(d))return Promise.resolve(null);return cache.get(d.type,d.seed,bakeRes,{smooth:bakeSmooth}).catch(()=>null);},
+  prewarm(){return Promise.resolve(renderer?.prewarm?renderer.prewarm():null);},
   draw(frame){if(!planet||closed||failed)return false;try{renderer.draw(planet,frame);return true;}catch(e){fallback(e);return false;}},
   contextLost(){if(!closed){revision++;pending=null;fallback(new Error('V10 context lost'));}},
   dispose(){if(closed)return;closed=true;revision++;pending=null;release();cache?.dispose();renderer?.dispose();cache=renderer=null;},

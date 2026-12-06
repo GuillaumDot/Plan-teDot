@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.3.0">
+<meta name="pd-version" content="10.4.1">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -804,7 +804,8 @@ function pdLite(why, err){
   document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'pdLite';
   let logo = ''; try { logo = LOGO; } catch(_){}
-  el.innerHTML = '<div class="pl">' + (logo ? '<img class="pl-logo" alt="PlanèteDot" src="' + logo + '">' : '') +
+  // Dans les chaînes JS, échapper le début des balises média dynamiques évite leur préchargement spéculatif comme URL littérale.
+  el.innerHTML = '<div class="pl">' + (logo ? '\x3cimg class="pl-logo" alt="PlanèteDot" src="' + logo + '">' : '') +
     '<h1>' + head + '</h1><p class="pl-why">Tu peux quand même écouter l’album ici, tout de suite.</p>' +
     '<ul class="pl-tips">' + tips.map(t => '<li>' + t + '</li>').join('') + '</ul>' +
     '<div class="pl-row"><button class="pl-again" type="button">Réessayer l’univers 3D</button></div>' +
@@ -1394,7 +1395,7 @@ const PD_MOBILE = /iPhone|iPad|iPod|Android|Mobile|Silk|Kindle/i.test(navigator.
 const PDTX = {on: 0, bad: 0, ready: 0, off: 0, sz: (TIER >= 2 && !PD_MOBILE) ? 1024 : 512, t: null, ms: 0, st: 0, q: [], n: 0, lm: '', lt: 0, w0: 0, dn: 0, fail: 0, mipWait: 0};
 /* V9.6 · lancement (26/11) : au toucher du logo, les textures (planètes, ciel, galaxies, souffles) partent toutes en priorité haute pendant que la caméra
    plonge dans le logo ; elles sont envoyées à la carte graphique pendant la plongée et le tunnel, finies au flash d'arrivée. Une barre suit le chargement
-   (5 s au plus après le toucher) ; si le réseau est lent, la fin continue en arrière-plan comme avant. */
+   (5 s au plus après (9 s tant que le préchargement V10.4.1 n'est pas fini) le toucher) ; si le réseau est lent, la fin continue en arrière-plan comme avant. */
 const PDL6 = {go: 0, t0: 0, b84: 0, t84: 0, b9: 0, t9: 0, v: 0, el: null, pc: -1, goR: null, goP: null};
 PDL6.goP = new Promise(r => { PDL6.goR = r; });
 async function pd96Get(file, kb, kt){ const r = await fetch(file + '?v=' + encodeURIComponent((document.querySelector('meta[name="pd-version"]') || {}).content || ''), {priority: PDL6.go ? 'high' : 'low'}); if (!r.ok) throw new Error(file + ' : ' + r.status);
@@ -1490,7 +1491,8 @@ function pdTxFin(){ const G = gl, T = PDTX.t; PDTX.mipWait = 0; if (!T || !T.arr
       G.deleteTexture(T.arr); G.deleteTexture(T.gal); T.arr = T.arr2; T.gal = T.gal2;
       if(T.gz2){G.deleteTexture(T.gz);T.gz=T.gz2;} PDTX.ready = 1; } catch(err){ console.warn('[PlanèteDot] textures', err); pdAtlasFail(err); } } }
 // V9.6 · progression du chargement (0 à 1) : octets reçus, images décodées, images envoyées ; 1 tout de suite si rien n'est à charger sur cet appareil
-function pd96P(){ const br = pd96BrOk() ? (PDBR9.st >= 2 ? 1 : PDBR9.got / 2) : 1;
+function pd96P(){ const r = pd96P0(); return PDPRE.done ? r : Math.min(r, .97 * PDPRE.p); }   // V10.4.1 : la barre attend aussi le préchargement (garde 10 s) ; sans ?world10=1&cosmic=1, PDPRE.done vaut vrai
+function pd96P0(){ const br = pd96BrOk() ? (PDBR9.st >= 2 ? 1 : PDBR9.got / 2) : 1;
   if (PDTX.ready || PDTX.mipWait) return br >= 1 ? 1 : .97 + .03 * br; if (PDTX.fail || PDTX.off || PDTX.bad || pdTxWhy()) return 1;
   const n = PDTX.n || 28, b9 = pd96BrOk() && PDBR9.st !== 3, T = (PDL6.t84 || 1) + (b9 ? PDL6.t9 || 0 : 0), B = (PDL6.b84 || 0) + (b9 ? PDL6.b9 || 0 : 0);
   return Math.min(.97, .6 * Math.min(1, B / T) + .2 * Math.min(1, PDTX.dn / n) + .2 * Math.min(1, (PDTX.got || 0) / n)); }
@@ -4885,14 +4887,36 @@ function pd10ViewInto(p,ax,o){ let c=Math.cos(-(p._ang||0)),s=Math.sin(-(p._ang|
   if(curP&&curP.p===p){pdFrame(curP.x,curP.y);const V=PDB_VW;o[0]=w0*V[0]+w1*V[1]+w2*V[2];o[1]=w0*V[3]+w1*V[4]+w2*V[5];o[2]=w0*V[6]+w1*V[7]+w2*V[8];}
   else{o[0]=w0*CR[0]+w1*CR[1]+w2*CR[2];o[1]=w0*CU[0]+w1*CU[1]+w2*CU[2];o[2]=-(w0*CF[0]+w1*CF[1]+w2*CF[2]);}
   return o; }
+// V10.4.1 : création unique de l'hôte V10 (premier gros plan, ou préchargement de l'écran de chargement) ; promesse partagée.
+let PD10P = null;
+function pd10Create(){
+  if(PD10P)return PD10P;PD10Loading=true;
+  return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.4.1').then(m=>{
+    if(PD10Closed||PD10Failed)return null;
+    return PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
+  }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);return null;});
+}
+/* V10.4.1 · préchargement du pack et des fichiers lourds pendant l'écran de chargement (?world10=1&cosmic=1 ; ?preload=0 : retour V10.4.0).
+   PDPRE.p (0 à 1) alimente la barre « Voyage interdimensionnel » (pd96P) ; PDPRE.done = vrai à la fin ou à la garde de 10 s (l'entrée n'attend jamais plus).
+   Sans les deux drapeaux, PDPRE reste {done:true} et rien ne change (V9 intacte). */
+const PDPRE = {on:false,p:1,done:true,ok:false,ms:0};
+function pd10Wanted(){
+  try{const L=(SYS&&SYS.planets)||[],pp=typeof playingPlanet==='function'?playingPlanet():null;
+    return L.filter(q=>[0,1,2,3,4,6,9,10,11].includes(q.type)&&(PD10_PREVIEW||q.generatorVersion===10)).sort((a,c)=>(c.id===pp)-(a.id===pp)).map(q=>({type:q.type,seed:q.seed,generatorVersion:10}));}
+  catch(e){return [];}
+}
+if(PD10_ENABLED&&PD10_QUERY.get('cosmic')==='1'&&PD10_QUERY.get('preload')!=='0'&&!PD_REC_ACTIVE){
+  PDPRE.on=true;PDPRE.done=false;PDPRE.p=0;
+  const start=()=>setTimeout(()=>{
+    import('./assets/cosmic/world-v10/preload-pack.mjs?v=10.4.1').then(m=>m.runPreload(PDPRE,{getHost:pd10Create,wanted:pd10Wanted,appTier:TIER,mobile:PD_MOBILE})).catch(e=>{PDPRE.done=true;PDPRE.p=1;console.warn('[PlanèteDot V10.4.1] préchargement indisponible',e&&e.message);});
+  },300);
+  if(document.readyState==='complete')start();else addEventListener('load',start,{once:true});
+}
 function pd10FocusDraw(p,b,dt){
   if(!PD10_ENABLED||PD10Failed||PD10Closed||PD_REC_ACTIVE||!p||b.kind!==0||(!PD10_PREVIEW&&p.generatorVersion!==10))return false;
   if(![0,1,2,3,4,6,9,10,11].includes(p.type))return false;
   if(!PD10Host){
-    if(!PD10Loading){PD10Loading=true;import('./assets/cosmic/world-v10/focused-host.mjs?v=10.3.0').then(m=>{
-      if(PD10Closed||PD10Failed)return;
-      PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
-    }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);});}
+    pd10Create();
     return false;
   }
   try{
@@ -5002,7 +5026,7 @@ function playAlbum(i){ unlockAudio(); if (radio) stopRadio(); playList(GD_IDS, i
 function fetchBlob(url){ return new Promise((res, rej) => { try { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'blob'; x.onload = () => (x.status === 200 || x.status === 0) && x.response && x.response.size ? res(x.response) : rej(); x.onerror = rej; x.send(); } catch(e){ rej(e); } }); }
 function openAlbum(){ const p = GD.planets[0];
   openSheet('album', head('PlanèteDot', 'Album de GuillaumDot · sortie le ??/??/2026', '<button class="rx9k" id="aRxK" aria-label="Réagir à l’album" aria-haspopup="dialog" aria-expanded="false">' + ICON_RX + '</button>') +
-    `<div class="alb"><img src="${GD_COVER}" alt="Pochette de l’album PlanèteDot"><p>Le logo de planèteDot est la pochette de cet album. L’appli le fait vivre : chaque titre est une zone de la planète PlanèteDot, qui grandit avec les écoutes de toute la communauté.</p></div>
+    `<div class="alb">\x3cimg src="${GD_COVER}" alt="Pochette de l’album PlanèteDot"><p>Le logo de planèteDot est la pochette de cet album. L’appli le fait vivre : chaque titre est une zone de la planète PlanèteDot, qui grandit avec les écoutes de toute la communauté.</p></div>
      <div class="row"><button class="btn pri wide" id="aPlay">${ICON.play}Écouter l’album</button>${VIEW === GD ? `<button class="btn wide" id="aCopy">${ICON.plus}Copier la planète</button>` : `<button class="btn wide" id="aGo">${ICON.jump}Y aller</button>`}</div>
      <div id="pdAlStats"></div><h4 class="pdal-t">Titres</h4>
      <ul class="list" id="aList">${GD_TR.map((t, i) => `<li class="tr${Q[qi] === GD_IDS[i] && !au.paused ? ' on' : ''}" data-i="${i}" style="cursor:pointer"><span class="n">${i + 1}</span><div class="m"><b>${esc(t[0])}</b><span data-pc="${i}">GuillaumDot</span></div><span class="spk-w" data-sp="${i}"></span><span class="d">${fmt(t[1])}</span><button class="rx9k" data-rxi="${i}" aria-label="Réagir à ${esc(t[0])}" aria-haspopup="dialog" aria-expanded="false">${ICON_RX}</button></li>`).join('')}</ul>`, () => {
@@ -5181,7 +5205,7 @@ function lockSys(o, manual){ if (manual && (!gLock || gLock.id !== o.id)){ FOV =
 function renderGP(){
   const gp = $('#gp'); if (mode !== 'galaxy' || !gLock){ gp.classList.add('off'); return; }
   const o = gLock, s = o.s;
-  if (o.gd){ gp.innerHTML = `<h3>PlanèteDot</h3><p>Système de GuillaumDot · au cœur d’Andromède</p><div class="alb sm"><img src="${GD_COVER}" alt=""><p>Le logo de planèteDot est la pochette de cet album, sortie le ??/??/2026. 8 titres, une planète Terre qui évolue avec les écoutes de toute la communauté. Libre à l’écoute et à la copie.</p></div><button type="button" class="pdal-gp" id="gStat">${pdAlGpTxt()}</button>
+  if (o.gd){ gp.innerHTML = `<h3>PlanèteDot</h3><p>Système de GuillaumDot · au cœur d’Andromède</p><div class="alb sm">\x3cimg src="${GD_COVER}" alt=""><p>Le logo de planèteDot est la pochette de cet album, sortie le ??/??/2026. 8 titres, une planète Terre qui évolue avec les écoutes de toute la communauté. Libre à l’écoute et à la copie.</p></div><button type="button" class="pdal-gp" id="gStat">${pdAlGpTxt()}</button>
       <div class="row" style="margin:0;align-items:center"><button class="btn pri wide" id="gGo">${ICON.jump}Voyager</button><button class="btn" id="gAl">${ICON.play}Écouter</button></div>`;
     gp.classList.remove('off'); $('#gGo').onclick = () => jumpTo(o); $('#gAl').onclick = () => playAlbum(0); return; }
   const gen = sysGenres(s); const me = sysPos(ME || 'me'), q = sysPos(o.id); const ly = Math.round(Math.hypot(me[0]-q[0], me[2]-q[2]) * 137);
@@ -5809,7 +5833,7 @@ function openStar(){
     `<p class="note">${sk < 5 ? `${STARS[sk + 1][0]} : ${Math.floor(starPts(SYS))} / ${STAR_P[sk + 1]} points · 1 par écoute, 30 par ère de planète` : 'Taille maximale'}</p>` +
     `<div class="grp"><h3>Âge stellaire ${L}</h3><div class="xpbar"><i style="width:${(pct * 100).toFixed(1)}%"></i></div><p class="note" style="margin-top:4px">${Math.round(SYS.xp - a)} / ${b - a} · nouvelle orbite au niveau ${L + 1}</p></div>
      <div class="stats"><div><b>${fmtLong(SYS.secs)}</b><span>Écoute</span></div><div><b>${TRACKS.size}</b><span>Morceaux</span></div><div><b>${SYS.planets.length}/${slots(SYS)}</b><span>Orbites</span></div><div><b>${flags}</b><span>Pavillons reçus</span></div></div>
-     <button class="albrow" id="sAlbum"><img src="${GD_COVER}" alt=""><span><b>Le logo, c’est un album</b>« PlanèteDot » de GuillaumDot · écouter</span></button>
+     <button class="albrow" id="sAlbum">\x3cimg src="${GD_COVER}" alt=""><span><b>Le logo, c’est un album</b>« PlanèteDot » de GuillaumDot · écouter</span></button>
      <label class="field"><span>Nom du système solaire</span><input type="text" id="sN" maxlength="32" value="${esc(SYS.name)}"></label>
      <label class="field"><span>Nom de ton étoile</span><input type="text" id="sU" maxlength="24" value="${esc(SYS.user)}"></label>
      <div class="grp"><h3>Ciel de ta galaxie</h3><div class="chips" id="sTh">${THEMES.map((t, i) => `<button class="chip${SYS.theme === i ? ' on' : ''}" data-t="${i}"><i style="background:${css(t.n[0])}"></i>${t.name}</button>`).join('')}</div></div>
@@ -5935,7 +5959,7 @@ function onboard(step){
     card.innerHTML = `<h2>Bienvenue</h2><p>Ta musique va devenir un système solaire. Il lui faut d’abord une étoile.</p>
       <label class="field"><span>Ton pseudo</span><input type="text" id="oU" maxlength="24" placeholder="Ce sera le nom de ton étoile" autocomplete="nickname"></label>
       <p class="note" style="margin:-4px 0 12px">On te retrouvera sous ce nom sur la carte d’Andromède.</p>
-      <p class="note alb-note" style="margin:0 0 12px"><img src="${GD_COVER}" alt="">Le logo de planèteDot est la pochette de « PlanèteDot », l’album de GuillaumDot. Écoute-le au cœur de la galaxie.</p>
+      <p class="note alb-note" style="margin:0 0 12px">\x3cimg src="${GD_COVER}" alt="">Le logo de planèteDot est la pochette de « PlanèteDot », l’album de GuillaumDot. Écoute-le au cœur de la galaxie.</p>
       <button class="btn pri" id="oGo" style="width:100%">Faire naître mon étoile</button>`;
     card.classList.remove('off'); dock.classList.add('down'); setTimeout(() => { const i = $('#oU'); if (i) i.focus(); }, 300);
     const go = () => { const u = $('#oU').value.trim(); if (!u){ $('#oU').focus(); return; }
@@ -7202,7 +7226,7 @@ function introBoot(){ const el = document.getElementById('pdIntro'), gate = docu
 function introGo(){ const I = INTRO; if (I.ph !== 'img') return; I.ph = 'seq'; pdIntroGuard(); pdTxSoon(0); I.hint.classList.remove('on'); I.hint.classList.add('off');
   const per = 1.35, vt = introVClock(); let lead = per - (vt % per); while (lead < .7 || time + lead < I.tIn + 1.65 || (!logoReady && lead < 5)) lead += per;
   I.K = time + lead; I.short = !!LS.get('pd.intro'); I.SP = I.short ? 1.2 : 1.65; I.DV = I.short ? .8 : 1; I.F = I.K + I.SP + I.DV; LS.set('pd.intro', 1);
-  { const D0 = I.F; I.cap = time + 5; I.Fmin = Math.max(D0 + .35, Math.min(D0 + .9, I.cap - .28)); I.Fcap = Math.max(I.cap - .28, I.Fmin); I.Fgo = 0; I.z = 0; I.gph = -1; pd96Go(); }   // V9.6 : tunnel puis arrivée, 5 s au plus après le toucher
+  { const D0 = I.F; I.cap = time + (PDPRE.done ? 5 : 9); I.Fmin = Math.max(D0 + .35, Math.min(D0 + .9, I.cap - .28)); I.Fcap = Math.max(I.cap - .28, I.Fmin); I.Fgo = 0; I.z = 0; I.gph = -1; pd96Go(); }   // V9.6 : tunnel puis arrivée, 5 s au plus après (9 s tant que le préchargement V10.4.1 n'est pas fini) le toucher
   I.wrap.style.transition = 'none'; I.wrap.classList.add('in'); SIG = true; introSound(lead, I.SP, I.DV); if (navigator.vibrate) try { navigator.vibrate(12); } catch(e){} }
 function introPose(t){ const I = INTRO, G = introGeo(), K = I.K; let S = G.S, cx = G.cx, cy = G.cy, yaw = 0, pitch = 0, roll = 0, a = 1;
   if (t < K){ const sp = clamp((t - (K - .62)) / .56, 0, 1); yaw = .06 * sp * sp; }
@@ -7343,7 +7367,7 @@ function storyEnd(cancel){ const S = STORY; if (!S) return; STORY = null; try { 
   const blob = S.blob || (S.chunks.length ? new Blob(S.chunks, {type: S.mt || 'video/mp4'}) : null); if (!blob || !blob.size){ toast('La story n’a pas pu être créée sur cet appareil'); return; }
   const isImg = blob.type.startsWith('image'), ext = isImg ? 'png' : /webm/.test(blob.type) ? 'webm' : 'mp4', url = URL.createObjectURL(blob), file = new File([blob], 'planetedot-story.' + ext, {type: blob.type});
   PDWA = false; openSheet('story', head(S.wa ? 'Ta vidéo WhatsApp' : 'Ta story', esc(S.info.title) + ' · ' + esc(S.info.list)) +
-    `${isImg ? `<img class="stv" src="${url}" alt="">` : `<video class="stv" src="${url}" autoplay muted loop playsinline></video>`}
+    `${isImg ? `\x3cimg class="stv" src="${url}" alt="">` : `\x3cvideo class="stv" src="${url}" autoplay muted loop playsinline></video>`}
      <div class="row">${S.wa ? `<button class="btn pri wide" id="stWa">${ICON_SHARE}Envoyer sur WhatsApp</button>` : `<button class="btn pri wide" id="stShare">${ICON_SHARE}Partager en story</button>`}</div><div class="row">${S.wa ? `<button class="btn wide" id="stShare">Story Instagram</button>` : `<button class="btn wide" id="stWa">WhatsApp</button>`}</div>
      <div class="row"><button class="btn wide" id="stTxt">Partager en texte</button><a class="btn wide" id="stDl" download="planetedot-story.${ext}" href="${url}">Enregistrer</a></div>
      <p class="note">${S.withSound ? 'Avec la musique · ' + Math.round(S.dur / 1000) + ' s. ' : S.info.sc ? 'Sans le son : SoundCloud ne laisse pas enregistrer sa musique. ' : 'Sans le son : ce morceau n’a pas pu être lu. '}${S.wa ? 'Choisis WhatsApp : envoie-la à un contact ou mets-la en statut.' : 'Choisis Instagram ou Facebook, puis « Story ». Le lien de l’appli est copié : ajoute le sticker « Lien » et colle-le, il sera cliquable.'}</p>`, () => {

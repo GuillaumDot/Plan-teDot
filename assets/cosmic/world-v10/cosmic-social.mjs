@@ -60,7 +60,7 @@ export function createSocialLink({views, life, audio = null, blitz = null, host 
   }
   function infoLine() {
     const s = stars.stats;
-    return 'Constellation : ' + s.count + ' / 6 planètes' + (s.awayHours >= .1 ? ' · absente depuis ' + String(s.awayHours).replace('.', ',') + ' h' : '') +
+    return 'Constellation : ' + s.count + ' / 6 planètes' +
       (s.impacts ? ' · ' + s.impacts + ' impacts' : '') + (s.growth != null ? ' · croissance ' + Math.round(s.growth * 100) + ' %' : '');
   }
   function makeHud() {

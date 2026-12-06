@@ -8,7 +8,11 @@ uniform float uMicroStrength;
 uniform float uDetailStrength;
 uniform float uDetailAtlas;
 uniform float uDetailInset;
+#ifdef PD_FAMILY
+#define uFamily PD_FAMILY
+#else
 uniform int uFamily;
+#endif
 uniform vec3 uLight;
 uniform float uSunIntensity;
 uniform vec3 uSunColor;
@@ -31,6 +35,35 @@ uniform vec4 uLookB;
 uniform vec3 uAtmoLin;
 uniform vec3 uSunsetLin;
 uniform vec3 uNightPre;
+// Pack cosmique V10.4 (atmo-layers.mjs) : atlas 2×2 du pack (unité 4). uAtmoM=(mode 0 éteint|1 nuages|2 gaz|3 spectral|4 volcan, couverture,
+// voile, aurores) ; uAtmoP=(dérive s0, dérive s1, rotation du cyclone, -) ; uAtmoS=taille de chaque case (0 = vide) ; uAtmoT=répétitions (u,v) de s0 puis s1.
+// Sans PD_PACK (V10 sans ?cosmic=1, ?cpackAtmo=0) : uAtmoM/uAtmoS constants nuls, code du pack replié à la compilation (coût V10.3).
+// PD_FAMILY (mode pack) : uFamily constant, le code des autres familles disparaît à la compilation.
+uniform sampler2D uAtmo;
+uniform vec4 uAtmoP;
+#ifdef PD_PACK
+uniform vec4 uAtmoM;
+uniform vec4 uAtmoS;
+#else
+#define uAtmoM vec4(0.)
+#define uAtmoS vec4(0.)
+#endif
+uniform vec4 uAtmoT;
+vec2 atmoUV(vec3 q){return vec2(atan(q.z,q.x)*.15915494+.5,acos(clamp(q.y,-1.,1.))*.31830989);}
+vec3 atmoAt(vec2 uv,float k,float sz){
+ vec2 o=vec2(mod(k,2.),floor(k*.5))*.5;
+ return texture2D(uAtmo,o+.5*sz*(vec2(1./256.)+fract(uv)*(1.-2./256.))).rgb;
+}
+// Couche s0 (et s1) en équirectangulaire répété ; fondu vers le rendu procédural aux pôles (pincement de la projection).
+vec3 atmoS0(vec2 uv){return atmoAt(uv*uAtmoT.xy+vec2(uAtmoP.x,0.),0.,uAtmoS.x);}
+vec3 atmoS1(vec2 uv){return atmoAt(uv*uAtmoT.zw+vec2(uAtmoP.y,0.),1.,uAtmoS.y);}
+// Cyclone du pack (fx-v07 storm_*) : masque local projeté dans le plan tangent du centre, tourné par la phase CPU.
+float atmoStorm(vec3 n,vec3 c,float radius){
+ float f=dot(n,c);if(f<cos(radius)||uAtmoS.z<=0.)return 0.;
+ vec3 t=normalize(cross(vec3(0.,1.,0.),c)),b=cross(c,t);vec2 p=vec2(dot(n,t),dot(n,b))/sin(radius);
+ float cs=cos(uAtmoP.z),sn=sin(uAtmoP.z);p=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y);
+ return atmoAt(clamp(p*.5+.5,0.,1.),2.,uAtmoS.z).r*(1.-smoothstep(.75,1.,length(p)));
+}
 // Triplanar detail: no longitude seam or polar singularity. Mirrored repeat
 // works on NPOT textures in WebGL 1 without changing sampler wrap modes.
 vec2 detailUV(vec2 p){return 1.-abs(mod(p*4.,2.)-1.);}
@@ -72,7 +105,14 @@ void main(){
  // Gas bands move at different angular speeds according to latitude.
  if(uFamily==5){
   float drift=.018+.028*sin(n.y*12.);
-  climate.b=textureCube(uClimate,rotateAtmosphere(n,uTime*drift)).b;
+  // V10.4 (Dot Son & Com) : avec le pack, les bandes glissent un peu plus vite quand la musique monte ; phase uAtmoP.w accumulée
+  // côté CPU depuis le niveau (jamais remise à zéro : pas de saut), 0 sans pack.
+  vec3 gq=rotateAtmosphere(n,uTime*drift+drift*uAtmoP.w);
+  climate.b=textureCube(uClimate,gq).b;
+  // V10.4 : bandes (s0) et motif (s1 : ovale, vortex, tempêtes) du pack ; la turbulence suit les médiums (lecture seule de l'audio).
+  if(uAtmoM.x==2.&&uAtmoM.y>0.){vec2 uv=atmoUV(gq);vec3 bd=atmoS0(uv),mo=vec3(.5);if(uAtmoS.y>0.)mo=atmoS1(uv);
+   float pw=1.-smoothstep(.93,.995,abs(gq.y));
+   climate.b=clamp(climate.b+((bd.r-.5)*.3+(bd.g-.5)*.12+(mo.r-.5)*(.36+.1*mid)*uAtmoM.z)*pw,0.,1.);}
   if(uShadowQuality>.5)climate.b=mix(climate.b,.93,worldStorm(n,rotateAtmosphere(uStormCenter,uTime*.009),uAudB.z,.32)*.48);
  }
  WorldMaterial m=worldMaterial(uFamily,terrain,climate);
@@ -113,7 +153,12 @@ void main(){
  // Perf V10 : micro-relief (9 lectures) seulement là où il se voit : pas sur l'eau ni la glace, et fondu quand son motif devient plus petit
  // qu'un pixel (empreinte du pixel sur la sphère, fwidth), où il ne donnait que du scintillement.
  if(uFamily!=5&&uMicroStrength>0.){float land=(uFamily==0||uFamily==1)?(1.-terrain.g)*(1.-terrain.b):1.;
-  float foot=length(fwidth(vDirection)),ms=uMicroStrength*land*microConfidence*(1.-smoothstep(.0025,.007,foot));
+#if __VERSION__ >= 300 || defined(PD_STANDARD_DERIVATIVES)
+  float foot=length(fwidth(vDirection));
+#else
+  float foot=0.; // WebGL 1 sans dérivées : conserver le relief à sa force d'origine.
+#endif
+  float ms=uMicroStrength*land*microConfidence*(1.-smoothstep(.0025,.007,foot));
   if(ms>.004)normal=microRelief(n,normal,microTile,ms);}
  if(uFamily==0||uFamily==1){
   float openWater=terrain.g*(1.-terrain.b);
@@ -125,8 +170,21 @@ void main(){
   float pulse=.86+.14*sin(uTime*.7+dot(n,vec3(12.,19.,7.)));
   // Lave : +18 % sur les basses et une chaleur qui retombe après le kick (au plus +25 %, +20 % en « réduire les animations »).
   m.emission*=pulse*min(1.+.18*bass+.07*kick,1.+cap);
+  // V10.4 : veines de lave du pack (fx-v07 lava_*) : les coulées cuites prennent une structure de fissures, et des fissures
+  // faibles luisent sur la roche sombre (tout reste sous le plafond #5B de ce qui luit sans soleil).
+  if(uAtmoM.x==4.&&uAtmoM.y>0.){vec3 lv=atmoS0(atmoUV(n));float vein=max(lv.r,lv.b);
+   m.emission=m.emission*(.45+1.1*vein)+vec3(1.,.2,.02)*vein*vein*.16*(1.-terrain.r)*min(1.+.25*bass,1.+cap);
+   m.color*=1.-.35*vein*(1.-terrain.r);
+   // Cendres (dust_01) : panaches gris qui dérivent, éteignent un peu la lave dessous.
+   if(uAtmoS.y>0.){float ash=smoothstep(.55,.95,atmoS1(atmoUV(n)).r)*.4*uAtmoM.z;m.color=mix(m.color,vec3(.09,.085,.08),ash);m.emission*=1.-.5*ash;}}
  }
- if(uFamily!=0&&uFamily!=3)m.emission*=1.+min(.08*clamp(level,0.,1.),cap);
+ // V10.4 (Dot Son & Com) : avec le pack, chaque monde écoute sa part : Spectrale les aigus, Tellurique et géante rien de plus (la géante
+ // accélère ses bandes) ; sans pack, gain commun de la V10.3.
+ if(uFamily!=0&&uFamily!=3){float lg=clamp(level,0.,1.);if(uAtmoM.x>0.)lg=uFamily==6?clamp(uAudA.z,0.,1.):(uFamily==2||uFamily==5)?0.:lg;m.emission*=1.+min(.08*lg,cap);}
+ // V10.4 : voiles spectraux du pack (spectral_* : B = masque d'émission) côté nuit, brume (s1) très légère côté jour.
+ if(uAtmoM.x==3.&&uAtmoM.y>0.){vec2 uv=atmoUV(n);vec3 sp=atmoS0(uv),hz=vec3(0.);if(uAtmoS.y>0.)hz=atmoS1(uv);
+  m.emission+=uAtmoLin*(sp.b*1.6+sp.r*.18+hz.r*.12*uAtmoM.z)*(1.+min(.25*mid+.1*uAudA.z,cap));
+  m.color=mix(m.color,uAtmoLin,clamp(hz.r*.18*uAtmoM.z,0.,.25));}
  float visibility=1.;
  if(uFamily!=5 && uShadowQuality>0.){
   float land=(uFamily==0||uFamily==1)?1.-terrain.g:1.;
@@ -136,24 +194,41 @@ void main(){
  float nlg=dot(n,l),dayW=smoothstep(-uLookA.x-.06,uLookA.x+.06,nlg);
  vec3 color=shadeWorldPBR(m,normal,l,v,visibility,clamp(uSunColor,vec3(0.),vec3(2.))*uSunIntensity,nlg,uLookA.x,uLookA.w);
  // Glacée : la lumière traverse la glace juste après le terminateur (bande bleue, #3a6f9a × 0,3).
- if(uLookB.x>0.)color+=uLookB.x*vec3(.042,.155,.32)*smoothstep(-.18,0.,nlg)*(1.-smoothstep(0.,.2,nlg))*uSunIntensity;
+ if(uLookB.x>0.)color+=uLookB.x*vec3(.042,.155,.32)*smoothstep(-.18,0.,nlg)*(1.-smoothstep(0.,.2,nlg))*uSunIntensity*(1.+(uAtmoM.x>0.?min(.15*uAudA.z,cap):0.));   // V10.4 (Dot Son & Com) : scintille sur les aigus
  // Ce qui luit sans soleil (ambiance, côté nuit, base du halo, lave, villes, lueur spectrale) : plafonné à #5B après ACES (voir plus bas).
  // Décision de Guillaume (04/12) : la lave et les villes émettent sans soleil, elles suivent le même plafond.
  vec3 unlit=m.color*(.025+.035*m.metal)+m.color*.05*(1.-dayW)+m.emission;
- if(uFamily==0||uFamily==1){
+ // V10.4 : nuages du pack (cloud_*) : s0 sculpte la couverture procédurale (Terre, Océanique) ou forme seule une couche fine
+ // (Glacée, Tellurique) ; s1 = cirrus, brouillard ou sable, qui glisse plus vite ; cyclone = spirale fx-v07 (palier 2).
+ bool packCl=uAtmoM.x==1.&&(uAtmoM.y>0.||uAtmoM.z>0.),wet=uFamily==0||uFamily==1;
+ if(wet||packCl){
  float a=uTime*(.015+.008*cos(n.y*6.));
  vec3 q=rotateAtmosphere(n,a);
- float cloud=smoothstep(.48,.82,textureCube(uClimate,q).b);
- if(uShadowQuality>.5){
+ float base=0.;if(wet)base=textureCube(uClimate,q).b;
+ float cloud=smoothstep(.48,.82,base),cir=0.;
+ if(packCl){vec2 uv=atmoUV(q);float pw=1.-smoothstep(.9,.985,abs(q.y));
+  vec3 c0=vec3(.5),c1=vec3(0.);if(uAtmoS.x>0.)c0=atmoS0(uv);if(uAtmoS.y>0.)c1=atmoS1(uv);
+  cloud=wet?mix(cloud,smoothstep(.48,.82,base+((c0.r-.5)*.16+(c0.g-.5)*.08)*uAtmoM.y),pw):smoothstep(.72,.98,c0.r)*(.7+.3*c0.g)*.4*uAtmoM.y*pw;
+  cir=smoothstep(.62,.97,c1.r)*(.08+.06*c1.g)*uAtmoM.z*pw;}
+ if(wet&&uShadowQuality>.5){
   vec3 center=rotateAtmosphere(uStormCenter,uTime*.009);
   vec4 localTerrain=textureCube(uTerrain,center),localClimate=textureCube(uClimate,center);
   float stormActivity=smoothstep(.65,.95,localTerrain.g)*smoothstep(.45,.7,localClimate.r)*(1.-localTerrain.b);
-  cloud=max(cloud,worldStorm(n,center,uAudB.z,.24)*stormActivity*.88);
+  // Pas de ?: avec des appels (certains pilotes évaluent les deux côtés) : branche explicite.
+  float sw=worldStorm(n,center,uAudB.z,.24);if(uAtmoS.z>0.)sw=max(atmoStorm(n,center,.24),sw*.5);
+  cloud=max(cloud,sw*stormActivity*.88);
  }
- color*=worldCloudShadow(uClimate,q,l,.7);
+ if(wet)color*=worldCloudShadow(uClimate,q,l,.7);
+ cloud+=cir*(1.-cloud);
  float cl=cloud*(.55+.06*mid);
- color=mix(color,vec3(.85)*.92*max(nlg,0.)*dayW*uSunIntensity,cl);unlit=mix(unlit,vec3(.068),cl);
+ vec3 cc=wet?vec3(.85):mix(vec3(.85),uAtmoLin,.5);   // V10.4 : voile teinté par l'air sur les mondes secs (sable de Tellurique)
+ color=mix(color,cc*.92*max(nlg,0.)*dayW*uSunIntensity,cl);unlit=mix(unlit,vec3(.068),cl);
  }
+ // V10.4 : aurores (detail-masks-v09/aurora.png) en rideaux autour des pôles, côté nuit seulement, un peu plus vives avec le niveau
+ // de la musique ; comptées dans ce qui luit sans soleil, donc sous le plafond #5B.
+ if(uAtmoM.w>0.&&uAtmoS.w>0.){float lat=abs(n.y),band=smoothstep(.8,.87,lat)*(1.-smoothstep(.92,.975,lat));
+  if(band>0.){float lon=atan(n.z,n.x)*.15915494;float cur=atmoAt(vec2(lon*6.+uAtmoP.y*4.,(lat-.8)*4.),3.,uAtmoS.w).r;
+   unlit+=mix(vec3(.05,.9,.4),vec3(.55,.25,1.),smoothstep(.86,.95,lat))*.09*band*cur*cur*uAtmoM.w*(1.-dayW)*(1.+min(.3*level,cap));}}
  // Atmosphère par diffusion (approximation analytique, sans passe) : liseré d'épaisseur réglée par type, éclairé par le soleil
  // au-delà du terminateur, diffusion vers l'avant quand on regarde le terminateur de côté, coucher de soleil orangé (Terre),
  // voile bleuté sur le disque côté jour. Limbe +8 % sur les médiums, teinte à peine plus chaude sur les voix.

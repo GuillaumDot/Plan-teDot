@@ -358,7 +358,8 @@ test('constellation : 1 active + 5 en veille, la 7e remplace la moins récemment
   const saved = JSON.parse(st.m.get(STORE_KEY)); assert.equal(saved.v, 1); assert.equal(saved.r.length, CONSTELLATION); assert.equal(saved.r[i2].length, REC_USED);
   const S2 = createConstellation(allocateViews(), {storage: st, clock}); assert.equal(S2.active, -1); assert.equal(S2.count, 6);
   now += 6 * 3600e3; S2.wake(2000); const s = S2.stats;
-  assert.ok(Math.abs(s.awayHours - 6) < .01); assert.equal(s.traces, 3); assert.equal(s.impacts, Math.floor(S.away / 1200) + 2 + 18);
+  assert.ok(Math.abs(S2.away - 6 * 3600) < 1); assert.equal(s.awayHours, undefined);   // V10.4.1 : l'absence n'est plus affichée (S2.away sert toujours à la croissance)
+  assert.equal(s.traces, 3); assert.equal(s.impacts, Math.floor(S.away / 1200) + 2 + 18);
   // O(1) : 20 000 bascules entre 7 planètes (évictions comprises), absences de 1 s à 6 jours.
   const S3 = createConstellation(allocateViews(), {storage: null, clock}), t0 = performance.now();
   for (let n = 0; n < 20000; n++){ now += 1000 + (n % 7) * 86400e3; S3.wake(1 + n % 7, {stage: 3, doctrine: 2}); }

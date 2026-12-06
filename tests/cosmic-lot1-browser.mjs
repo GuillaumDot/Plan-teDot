@@ -100,7 +100,7 @@ out vec4 o; void main(){ o = uCosmicPack[0]; }`;
     const {ctx, page, pageErrors, requests} = await run('');
     // Les variables de l'appli ne sont pas globales : on juge sur ce qui est visible et sur le réseau.
     const s = await page.evaluate(() => ({pill: !!document.getElementById('pd-diag-pill'), panel: !!document.getElementById('pd-diag-panel'), v: document.querySelector('meta[name="pd-version"]')?.content}));
-    assert.equal(s.pill, false); assert.equal(s.panel, false); assert.equal(s.v, '10.3.0');
+    assert.equal(s.pill, false); assert.equal(s.panel, false); assert.equal(s.v, '10.4.1');
     assert.ok(!requests.some(u => /cosmic-(diagnostics|guard|contracts)\.mjs/.test(u)), 'aucun module du pack chargé sans drapeau');
     assert.deepEqual(pageErrors, []);
     ok('sans drapeau : aucune pastille, aucun module du pack demandé, 0 erreur de page');

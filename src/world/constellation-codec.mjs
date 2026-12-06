@@ -149,7 +149,7 @@ export function createConstellation(views, {storage, clock = () => Date.now()} =
     get record() { return active >= 0 ? C.subarray(active * REC, active * REC + REC_USED) : null; },
     get stats() {   // diagnostic (hors boucle)
       const a = active >= 0 ? active * REC : -1;
-      return {count: this.count, active, wakes, evictions, saves, memoryOnly: mem, awayHours: Math.round(lastAway / 36) / 100,
+      return {count: this.count, active, wakes, evictions, saves, memoryOnly: mem,
         growth: a >= 0 ? Math.round(C[a + CR.GROWTH] * 1000) / 1000 : null, population: a >= 0 ? C[a + CR.POP] : null, impacts: a >= 0 ? C[a + CR.IMPACTS] : null,
         traces: a >= 0 ? C[a + CR.TRACES] : null};
     }};
