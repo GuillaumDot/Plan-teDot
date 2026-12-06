@@ -1,10 +1,11 @@
 // Host-driven focused-planet integration; no RAF, audio engine or persistence.
-import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs?v=10.4.0';
+import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs?v=10.4.1';
 import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.2.0';
 import {glState} from './gl-state.mjs';   // sans ?v= : une seule instance avec scene-bridge
 import {PLANET_LOOKS} from './planet-look.mjs';   // rendu V10 : identité de chaque type d'appli (Dot Visuels)
 import {registrySnapshot} from './resource-registry.mjs';   // sans ?v= : aussi importé sans ?v= ailleurs (living-cities, vegetation…) ; une autre adresse = un second registre vide
-import {fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,visibleWindow} from './full-potential.mjs';   // sans ?v= : partagé avec renderer.mjs (intact) et scene-bridge
+import {hostPreload} from './preload-pack.mjs?v=10.4.1';
+import {cacheWorldsForTier,fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,visibleWindow} from './full-potential.mjs';   // sans ?v= : partagé avec renderer.mjs (intact) et scene-bridge
 const NOLIVE=Object.freeze({live:0}),ONE3=Object.freeze([1,1,1]);
 const TYPES=Object.freeze({0:'rock',1:'aquatic',2:'gas',3:'ice',4:'volcanic',6:'spectralMetallic',9:'spectralMetallic',10:'rock',11:'earth'});
 export function legacyDescriptor(p){
@@ -32,8 +33,8 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   if(closed||failed||!enabled)return false;
   if(initializing)return initializing;
   initializing=(async()=>{try{
-   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.4.0')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
-   if(cosmicOn&&!atmoL){try{atmoL=(await import('./atmo-layers.mjs?v=10.4.0')).createAtmoLayers(gl,{search});}catch(e){atmoL=null;console.warn('[PlanèteDot V10.4] calques d\u2019atmosphère indisponibles :',e?.message||e);}}
+   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.4.1')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
+   if(cosmicOn&&!atmoL){try{atmoL=(await import('./atmo-layers.mjs?v=10.4.1')).createAtmoLayers(gl,{search});}catch(e){atmoL=null;console.warn('[PlanèteDot V10.4] calques d\u2019atmosphère indisponibles :',e?.message||e);}}
    if(closed||failed)return false;
    adapter=makeAdapter(cosmic?{enabled:true,onFallback:fail,createRenderer:g=>cosmic.wrap(g)}:{enabled:true,onFallback:fail});
    const owner=adapter,ok=await owner.init(gl);
@@ -43,6 +44,18 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   }catch(e){fail(e);return false;}})();
   return initializing;
  }
+ // V10.4.1 : préchargement (écran de chargement, preload-pack.mjs). Même initialize() que le premier gros plan ; un échec de
+ // chargement ici ne coupe jamais V10 (seul initialize() peut appeler fail(), comme avant) : on entre avec le repli V10.4.0.
+ async function preload({wanted=()=>[],appTier,mobile=true,onProgress}={}){
+  if(closed||failed||!enabled)return {ok:false,why:'off'};
+  if(!await initialize()||closed||failed||!adapter)return {ok:false,why:'init'};
+  onProgress?.(.15);
+  const tier=fx.lod&&appTier!==undefined?v10Tier(appTier,mobile):-1;
+  if(tier>=0&&tier!==lastTier){lastTier=tier;adapter.setTier?.(tier,{smooth:fx.smooth,flow:fx.flow});}
+  let list=[];try{list=wanted()||[];}catch(_){}
+  const descriptors=list.map(legacyDescriptor).filter(Boolean);
+  return hostPreload({adapter,cosmic,atmoL,descriptors,wanted:list,tier:tier>=0?tier:2,limit:tier>=0?cacheWorldsForTier(tier):2},f=>onProgress?.(.15+.85*f));
+ }
  function request(d,key){
   requested=key;readyKey=null;const id=++epoch;
   void (async()=>{if(!await initialize()||closed||failed||id!==epoch)return;
@@ -51,6 +64,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   })();
  }
  return {
+  preload,
   draw({planet,body,basis,light,width,height,audio=0,time=0,delta=0,tier=2,growth=1,appTier,mobile=true,px,gesture=false,era=5,eraPc=1,playing=false,reducedMotion=false,inApp=false,audioIn=null,reactivity,zoom=1}={}){
    if(closed||failed||!enabled)return false;
    let targetCap=0;

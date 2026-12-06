@@ -27,7 +27,7 @@ import {createSocialLink} from './cosmic-social.mjs';
 import {createSprings, springStep, springFlag, DIVE_OMEGA, DIVE_OMEGA_FREE, SP} from './cosmic-spring.mjs';   // Phase 5 : ressort critique (?cosmicSpring=0 : retour)
 import {createThumbHud, thumbFlag, TH} from '../../../src/ui/thumb-hud.mjs';   // Phase 5 : HUD à une main, Pochette Vivante (?cosmicHud=0 : retour)
 import {createDiveGauge} from '../../../src/ui/dive-gauge.mjs'; import {atmoFlags} from './atmo-layers.mjs';   // V10.4 : jauge de plongée (Dot Design, ?cpackUi=0 : retour)
-import {createPlanetRenderer} from './renderer.mjs?v=10.4.0';
+import {createPlanetRenderer} from './renderer.mjs?v=10.4.1';
 import {createLife} from './cosmic-life.mjs';
 // Réexport : le village (stades, sites) vit dans cosmic-village.mjs ; les essais du LOT 2 l'importent toujours d'ici.
 export {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule, stageParam};
@@ -72,15 +72,13 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     try { console.warn('[PlanèteDot cosmique] ' + where + ' indisponible, V10 continue sans le pack :', error?.message || error); } catch (_){ /* rien */ }
   }
   function disposeGL() { objects?.dispose?.(); ground?.dispose?.(); packGpu?.dispose?.(); blitz?.disposeGL(); social?.attach(null); objects = ground = packGpu = null; }
-  // Ressources GPU au premier gros plan d'une planète earth (jamais au démarrage) : bloc uniforme, programmes, maquettes.
+  // Ressources GPU au premier gros plan d'une planète earth (V10.4.1 : ou au chargement, warm()) : bloc uniforme, programmes, maquettes.
   function startResources() {
     if (res !== 'idle' || !gl || closed) return;
-    res = 'loading';
-    void (async () => {
+    res = 'loading'; void (async () => {
       try {
         packGpu = createPackBuffer(gl);
-        const o = createInstanceRenderer(gl, packGpu);
-        if (o.error){ fail('objets', o.error); return; }
+        const o = createInstanceRenderer(gl, packGpu); if (o.error){ fail('objets', o.error); return; }
         objects = o;
         const g = await createGroundRenderer(gl, packGpu);
         if (closed || res !== 'loading'){ g.dispose?.(); return; }
@@ -257,6 +255,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       const base = await createBase(context, {pack: atmoFlags(search).atmo});
       gl = context;
       return {
+        prewarm: () => base.prewarm?.(),   // V10.4.1 : écran de chargement
         upload(w) {
           const pl = base.upload(w);
           world = w; planet = pl; planetType = w?.type ?? null; planetSeed = w?.seed ?? null; social?.world(w);
@@ -331,6 +330,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       return frame;
     },
     diveable: false,
+    warm() { startResources(); return closed ? 'closed' : res; }, get resState() { return closed ? 'closed' : res; },   // V10.4.1 : charge le pack à l'écran de chargement (preload-pack.mjs attend resState)
     get minZoom() { return gasMode ? GAS_PZ_MIN : DIVE_PZ_MIN; },
     get dive() { return dive; },
     get hidesMaquettes() { return hideMaquettes; },
