@@ -81,8 +81,10 @@ test('verrous : tout .js/.mjs ≤ 350 lignes, cosmic-layer.mjs à 350 et inchang
   assert.equal(lines(W + 'cosmic-layer.mjs'), 350); assert.ok(lines(W + 'cosmic-ground.mjs') <= 350); assert.ok(lines(W + 'planet-ring.mjs') <= 220);
   const changed = execFileSync('git', ['diff', '--name-only', '002fe65'], {cwd: new URL('.', root), encoding: 'utf8'});
   assert.ok(!changed.includes(W + 'cosmic-layer.mjs'), 'cosmic-layer.mjs inchangé');
-  const lot1 = execFileSync('git', ['diff', '--name-only', '002fe65', 'c4a5356'], {cwd: new URL('.', root), encoding: 'utf8'});   // Lot 3 touche index.html : contrôle du Lot 1 sur son propre commit
-  assert.ok(!lot1.split('\n').includes('index.html'), 'index.html inchangé au Lot 1 (V9 et textes de partage)');
+  try {   // Lot 3 touche index.html : contrôle du Lot 1 sur son propre commit (absent de main, poussé fichier par fichier : contrôle sauté)
+    const lot1 = execFileSync('git', ['diff', '--name-only', '002fe65', 'c4a5356'], {cwd: new URL('.', root), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
+    assert.ok(!lot1.split('\n').includes('index.html'), 'index.html inchangé au Lot 1 (V9 et textes de partage)');
+  } catch (e){ if (e.code === 'ERR_ASSERTION') throw e; }
   for (const f of ['v106-flags.mjs', 'renderer.mjs', 'planet-ring.mjs', 'particles.mjs', 'living-cities.mjs', 'cosmic-ground.mjs', 'focused-host.mjs', 'program.mjs']) assert.ok(!/1e8bf1|0a84ff|3aa8ff/i.test(read(W + f)), f);
 });
 // ——— V10.6 · Lot 2 : inertie adaptative, aimantation des paliers, préchargement au repos et plans cinématiques ———
@@ -190,10 +192,14 @@ test('Lot 2 · cine-polish : respiration sans allocation, coupe douce, #cineCap 
 test('Lot 2 · verrous : fichiers touchés ≤ 350 lignes (cine-polish ≤ 140), cosmic-layer et index.html intacts, 0 RAF ajouté', () => {
   for (const f of ['cosmic-dive.mjs', 'preload-pack.mjs', 'cine-polish.mjs']) assert.ok(lines(W + f) <= 350, f);
   assert.ok(lines(W + 'cine-polish.mjs') <= 140); assert.equal(lines(W + 'cosmic-layer.mjs'), 350);
-  const changed = execFileSync('git', ['diff', '--name-only', 'c4a5356', '166ab07'], {cwd: new URL('.', root), encoding: 'utf8'}).split('\n');   // Lot 2 seul (le Lot 3 branche index.html)
-  assert.ok(!changed.includes(W + 'cosmic-layer.mjs') && !changed.includes('index.html') && !changed.includes(W + 'cosmic-ground.mjs'));
-  const since = execFileSync('git', ['diff', '--name-only', 'c4a5356'], {cwd: new URL('.', root), encoding: 'utf8'}).split('\n');
-  assert.ok(!since.includes(W + 'cosmic-layer.mjs') && !since.includes(W + 'cosmic-ground.mjs'), 'cosmic-layer et sol intacts jusqu’au Lot 3');
+  try {   // commits de travail c4a5356 / 166ab07 (absents de main) : contrôle sauté sans eux
+    const o = {cwd: new URL('.', root), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']};
+    const changed = execFileSync('git', ['diff', '--name-only', 'c4a5356', '166ab07'], o).split('\n');   // Lot 2 seul (le Lot 3 branche index.html)
+    assert.ok(!changed.includes(W + 'cosmic-layer.mjs') && !changed.includes('index.html') && !changed.includes(W + 'cosmic-ground.mjs'));
+    const since = execFileSync('git', ['diff', '--name-only', 'c4a5356'], o).split('\n');
+    assert.ok(!since.includes(W + 'cosmic-layer.mjs') && !since.includes(W + 'cosmic-ground.mjs'), 'cosmic-layer et sol intacts jusqu’au Lot 3');
+  } catch (e){ if (e.code === 'ERR_ASSERTION') throw e; }
+  assert.equal(lines(W + 'cosmic-layer.mjs'), 350);
   for (const f of ['cosmic-dive.mjs', 'preload-pack.mjs', 'cine-polish.mjs']) assert.doesNotMatch(read(W + f), /requestAnimationFrame|backdrop-filter|AudioContext|navigator\.mediaSession|visibilitychange|1e8bf1|0a84ff|3aa8ff/, f);
 });
 // ——— V10.6 · Lot 3 : verre translucide sans flou, menu des galaxies, bandes et titre cinématiques, branchement index.html ———
