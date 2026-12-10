@@ -123,7 +123,7 @@ export async function createPlanetRenderer(gl,{pack=false}={}){
  if(geometry&&tier>=1&&fp?.part&&!fp.reduced&&!particlesBroken){
   try{particles??=createParticleProgram(gl)||false;
    if(particles){const pb=particleBudget(tier),reactive=pb.audio&&fp.partAudio!==false,A=fp.aud;
-    fp.draws=(fp.draws||0)+particles.draw({mvp,light,time:Number.isFinite(time)?time:0,count:pb.count,px:Math.max(.8,Math.min(2.2,viewPx/520)),reactive,high:reactive?au[2]:0,burstAge:reactive&&A?A.burstAge:9,burstSeed:A?.burstSeed??0,tint:tints[planet.family]});
+    fp.draws=(fp.draws||0)+particles.draw({mvp,light,time:Number.isFinite(time)?time:0,count:pb.count,px:Math.max(.8,Math.min(2.2,viewPx/520)),reactive,high:reactive?au[2]:0,burstAge:reactive&&A?A.burstAge:9,burstSeed:A?.burstSeed??0,tint:tints[planet.family],family:planet.family});
     if(vao)gl.bindVertexArray(vao);}}
   catch(e){particlesBroken=true;console.warn('[PlanèteDot V10] particles disabled:',e?.message||e);}}
  });

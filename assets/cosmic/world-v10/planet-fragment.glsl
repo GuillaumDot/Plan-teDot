@@ -164,6 +164,8 @@ void main(){
   float openWater=terrain.g*(1.-terrain.b);
   normal=normalize(mix(normal,worldOceanNormal(n,uAudB.y,bass,level),openWater));
   m.roughness=mix(m.roughness,.12+.07*clamp(level,0.,1.),openWater);
+  // V10.5 (Dot Visuels) : récifs côtiers procéduraux (palier 2, pack seulement) : turquoise léger, éclairé par le soleil, sur la bande peu profonde.
+  if(uAtmoM.x==1.&&uShadowQuality>.5){float reef=openWater*smoothstep(.35,.52,terrain.r)*(.65+.35*sin(dot(n,vec3(91.,57.,73.))+3.*sin(dot(n,vec3(23.,41.,17.)))));m.color+=vec3(.04,.22,.28)*.35*max(reef,0.);}
  }
  if(uFamily==3){
   // Existing lava mask is stable; slow thermal pulses affect light only.
@@ -209,7 +211,9 @@ void main(){
  if(packCl){vec2 uv=atmoUV(q);float pw=1.-smoothstep(.9,.985,abs(q.y));
   vec3 c0=vec3(.5),c1=vec3(0.);if(uAtmoS.x>0.)c0=atmoS0(uv);if(uAtmoS.y>0.)c1=atmoS1(uv);
   cloud=wet?mix(cloud,smoothstep(.48,.82,base+((c0.r-.5)*.16+(c0.g-.5)*.08)*uAtmoM.y),pw):smoothstep(.72,.98,c0.r)*(.7+.3*c0.g)*.4*uAtmoM.y*pw;
-  cir=smoothstep(.62,.97,c1.r)*(.08+.06*c1.g)*uAtmoM.z*pw;}
+  cir=smoothstep(.62,.97,c1.r)*(.08+.06*c1.g)*uAtmoM.z*pw;
+  // V10.5 (Dot Visuels) : ombre des nuages du pack au sol (palier 2) : 2e lecture de s0 décalée de 0,012 vers le soleil (même atlas, unité 4), -16 % côté jour.
+  if(uShadowQuality>.5&&uAtmoS.x>0.){vec3 c2=atmoS0(atmoUV(rotateAtmosphere(normalize(n+l*.012),a)));color*=1.-.16*smoothstep(.55,.9,c2.r)*uAtmoM.y*pw*dayW;}}
  if(wet&&uShadowQuality>.5){
   vec3 center=rotateAtmosphere(uStormCenter,uTime*.009);
   vec4 localTerrain=textureCube(uTerrain,center),localClimate=textureCube(uClimate,center);
@@ -224,11 +228,11 @@ void main(){
  vec3 cc=wet?vec3(.85):mix(vec3(.85),uAtmoLin,.5);   // V10.4 : voile teinté par l'air sur les mondes secs (sable de Tellurique)
  color=mix(color,cc*.92*max(nlg,0.)*dayW*uSunIntensity,cl);unlit=mix(unlit,vec3(.068),cl);
  }
- // V10.4 : aurores (detail-masks-v09/aurora.png) en rideaux autour des pôles, côté nuit seulement, un peu plus vives avec le niveau
- // de la musique ; comptées dans ce qui luit sans soleil, donc sous le plafond #5B.
+ // V10.4 : aurores (detail-masks-v09/aurora.png) en rideaux autour des pôles, côté nuit seulement, un peu plus vives sur les aigus
+ // (V10.5, Dot Son & Com : uAudA.z, comme les aurores du ciel au sol) ; comptées dans ce qui luit sans soleil, donc sous le plafond #5B.
  if(uAtmoM.w>0.&&uAtmoS.w>0.){float lat=abs(n.y),band=smoothstep(.8,.87,lat)*(1.-smoothstep(.92,.975,lat));
   if(band>0.){float lon=atan(n.z,n.x)*.15915494;float cur=atmoAt(vec2(lon*6.+uAtmoP.y*4.,(lat-.8)*4.),3.,uAtmoS.w).r;
-   unlit+=mix(vec3(.05,.9,.4),vec3(.55,.25,1.),smoothstep(.86,.95,lat))*.09*band*cur*cur*uAtmoM.w*(1.-dayW)*(1.+min(.3*level,cap));}}
+   unlit+=mix(vec3(.05,.9,.4),vec3(.55,.25,1.),smoothstep(.86,.95,lat))*.09*band*cur*cur*uAtmoM.w*(1.-dayW)*(1.+min(.28*uAudA.z,cap));}}
  // Atmosphère par diffusion (approximation analytique, sans passe) : liseré d'épaisseur réglée par type, éclairé par le soleil
  // au-delà du terminateur, diffusion vers l'avant quand on regarde le terminateur de côté, coucher de soleil orangé (Terre),
  // voile bleuté sur le disque côté jour. Limbe +8 % sur les médiums, teinte à peine plus chaude sur les voix.
