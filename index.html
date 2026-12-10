@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.5.0">
+<meta name="pd-version" content="10.6.0">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -4892,7 +4892,7 @@ function pd10ViewInto(p,ax,o){ let c=Math.cos(-(p._ang||0)),s=Math.sin(-(p._ang|
 let PD10P = null;
 function pd10Create(){
   if(PD10P)return PD10P;PD10Loading=true;
-  return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.5.0').then(m=>{
+  return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.6.0').then(m=>{
     if(PD10Closed||PD10Failed)return null;
     return PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
   }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);return null;});
@@ -4907,13 +4907,16 @@ function pd10Wanted(){
   catch(e){return [];}
 }
 /* V10.5 Lot B : physique ressort + Kepler (orbit-physics.mjs) sous ?world10=1&cosmic=1 ; retours ?cpack105=0, ?cpackPhys=0. var : lu par satellites() avant cette ligne. */
-var PD105P = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpackPhys'].some(k => PD10_QUERY.get(k) === '0')) import('./assets/cosmic/world-v10/orbit-physics.mjs?v=10.5.0').then(m => { PD105P = m; }).catch(e => console.warn('[PlanèteDot V10.5] physique indisponible', e && e.message));
+var PD105P = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpackPhys'].some(k => PD10_QUERY.get(k) === '0')) import('./assets/cosmic/world-v10/orbit-physics.mjs?v=10.6.0').then(m => { PD105P = m; }).catch(e => console.warn('[PlanèteDot V10.5] physique indisponible', e && e.message));
 /* V10.5 Lot C : onde au toucher (P3/P4) et constellation à 6 points (src/ui/), sous ?world10=1&cosmic=1 ; retours ?cpack105=0, ?cpackUi=0. */
 if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpackUi'].some(k => PD10_QUERY.get(k) === '0')) Promise.all([import('./src/ui/tap-ripple.mjs?v=10.5.0'), import('./src/ui/constellation-dots.mjs?v=10.5.0')]).then(([r, c]) => { r.createTapRipple({target: document.getElementById('gl'), active: () => !!PD10Host && PD10Host.dive >= r.P3_DIVE}); c.mountConstellationDots(); }).catch(e => console.warn('[PlanèteDot V10.5] interface indisponible :', e && e.message || e));
+/* V10.6 Lot 3 : verre translucide sans flou, menu des galaxies, titre et bandes (src/ui/apple-ui.mjs), plans cinématiques (cine-polish.mjs), sous ?world10=1&cosmic=1 ; retours ?cpack106=0, ?cpackUi=0. */
+var PD106_CINE = null, PD106_MQ = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpack106'].some(k => PD10_QUERY.get(k) === '0')){ try { PD106_MQ = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e){}
+  import('./assets/cosmic/world-v10/cine-polish.mjs?v=10.6.0').then(c => { PD106_CINE = c; if (PD10_QUERY.get('cpackUi') !== '0') return import('./src/ui/apple-ui.mjs?v=10.6.0').then(a => { a.mountAppleUi({createFader: c.createCineCapFader}); }); }).catch(e => console.warn('[PlanèteDot V10.6] interface indisponible :', e && e.message || e)); }
 if(PD10_ENABLED&&PD10_QUERY.get('cosmic')==='1'&&PD10_QUERY.get('preload')!=='0'&&!PD_REC_ACTIVE){
   PDPRE.on=true;PDPRE.done=false;PDPRE.p=0;
   const start=()=>setTimeout(()=>{
-    import('./assets/cosmic/world-v10/preload-pack.mjs?v=10.5.0').then(m=>m.runPreload(PDPRE,{getHost:pd10Create,wanted:pd10Wanted,appTier:TIER,mobile:PD_MOBILE})).catch(e=>{PDPRE.done=true;PDPRE.p=1;console.warn('[PlanèteDot V10.4.1] préchargement indisponible',e&&e.message);});
+    import('./assets/cosmic/world-v10/preload-pack.mjs?v=10.6.0').then(m=>m.runPreload(PDPRE,{getHost:pd10Create,wanted:pd10Wanted,appTier:TIER,mobile:PD_MOBILE})).catch(e=>{PDPRE.done=true;PDPRE.p=1;console.warn('[PlanèteDot V10.4.1] préchargement indisponible',e&&e.message);});
   },300);
   if(document.readyState==='complete')start();else addEventListener('load',start,{once:true});
 }
@@ -8169,7 +8172,7 @@ function pdDirCam(dt, sys){ const c = cine; if (readonly){ const v = pdVisitPid(
   const sn = PDART.on ? undefined : PDSUN[sh[0]]; if (sn !== undefined){ if (st.sk !== key){ st.sk = key; st.sg = 0; } f.yaw = pdSunSafe(X, f, sn, st); if (f.k !== undefined) f.t = mix3(pdAim(X, f.yaw, f.pitch, f.dist), X.pos, f.k); }
   if (st.key !== key){ const prev = st.key === undefined ? null : PDSEQ[st.j]; const tr = prev ? prev[2] : 'first'; st.key = key; st.j = jj;
     if (tr === 'cut' || tr === 'fade'){ cam.g.t = [...f.t]; cam.g.yaw = wrapA(f.yaw, cam.yaw); cam.g.pitch = f.pitch; cam.g.dist = f.dist; cam.yaw = cam.g.yaw; cam.pitch = cam.g.pitch; cam.dist = cam.g.dist; cam.t = [...f.t]; CV.yaw = CV.pitch = CV.dist = 0; CV.t = [0, 0, 0]; FOV = f.fov * Math.PI / 180 * (tr === 'cut' ? 1.035 : 1);
-      if (tr === 'cut'){ POST.flash = Math.max(POST.flash, .12); POST.ca = Math.max(POST.ca, .25); } }
+      if (tr === 'cut'){ if (!(PD106_CINE && PD106_MQ && PD106_MQ.matches && PD106_CINE.cineReducedCut(st, POST, time))){ POST.flash = Math.max(POST.flash, .12); POST.ca = Math.max(POST.ca, .25); } } }
     else if (tr === 'whip'){ st.whip = .42; POST.ca = Math.max(POST.ca, .9); camSpeed = Math.max(camSpeed, 2.4); POST.flash = Math.max(POST.flash, .06); }
     if (tr === 'fade') st.fin = time + .45; if (sh[0] === 'crowd') pd9Burst(X.p); }
   pdDirPivot(X, PDART.on ? '' : sh[0], u, side, key, f);
@@ -8177,7 +8180,7 @@ function pdDirCam(dt, sys){ const c = cine; if (readonly){ const v = pdVisitPid(
   const rem = (sh[1] - rr) * barS; st.fk = sh[2] === 'fade' ? sstep(.42, 0, rem) : 0; if (st.fin > time) st.fk = Math.max(st.fk, (st.fin - time) / .45);
   if (st.whip > 0) st.whip -= dt; c.whip = st.whip > 0 ? 1 : 0; if (st.whip > 0){ const k = Math.sin(Math.PI * clamp(st.whip / .42, 0, 1)); POST.mb[0] = side * .011 * k; }
   if (PDART.on){ camSpeed = 0; st.fk = 0; }
-  cam.g.t = [...f.t]; cam.g.yaw = wrapA(f.yaw + Math.sin(time * .23) * .015, cam.yaw); cam.g.pitch = clamp(f.pitch + Math.sin(time * .17) * .01, -.7, 1.2); cam.g.dist = f.dist * (1 - bassLvl * .012 - beatLvl * .004);
+  cam.g.t = [...f.t]; cam.g.yaw = wrapA(f.yaw + Math.sin(time * .23) * .015, cam.yaw); cam.g.pitch = clamp(f.pitch + Math.sin(time * .17) * .01, -.7, 1.2); cam.g.dist = !PD106_CINE ? f.dist * (1 - bassLvl * .012 - beatLvl * .004) : PD106_MQ && PD106_MQ.matches ? f.dist : PD106_CINE.cineBreath(time, f.dist, false) * (1 - bassLvl * .012 - beatLvl * .004);
   FOV = lerp(FOV, f.fov * Math.PI / 180, 1 - Math.exp(-dt * (st.whip > 0 ? 6 : 2.2)));
   POST.bloom = Math.max(POST.bloom, .35 + bassLvl * .25);
   c.X = X; c.shot = sh[0]; }
