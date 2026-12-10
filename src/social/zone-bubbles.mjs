@@ -11,7 +11,19 @@ const POSTER = {b1:'mind-1',b2:'fire-1',b3:'bass-1',b4:'diamond-1',b5:'repeat-1'
 for (const k in POSTER) POSTER[k] = 'url("' + new URL(POSTER[k] + '.png', art) + '")';
 // Silent Signals V6 signatures (operator, social, ghost), stable per author; own messages get the « sent » layout.
 const SIGN = ['operator','social','ghost'], KIND = ['message','reply','dot','sent'];
-const LIFE = Array.from({length:61}, (_,i) => (-i/10) + 's'), TTL = 6, OUT = .18;
+// V10.7 (?world10=1&cosmic=1, retour ?cpack107=0) : « Toi », auteur tronqué à 18 caractères, dernier message + pastille « +N »,
+// sortie fondue .45 s et tintement au plus une fois toutes les 4 s. Sans drapeau : comportement V10.6/V9 à l'identique.
+const V7_KEYS = ['cpack','cpack105','cpack106','cpack107','cpackUi'];
+export function zoneV107(search = globalThis.location?.search) {
+  try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V7_KEYS.some(k => q.get(k) === '0'); }
+  catch (_){ return false; }
+}
+export const OUT_V106 = .18, OUT_V107 = .45, PING_GAP = 4, AUTHOR_MAX = 18;
+export const shortAuthor = a => a.length > AUTHOR_MAX ? a.slice(0, AUTHOR_MAX - 1) + '…' : a;
+export const byline = (variant, author, v107) => variant === 2 ? 'Dot · Artiste' : variant === 3 ? (v107 ? 'Toi' : 'Toi · envoyé')
+  : (variant === 1 ? '↳ ' : '') + (v107 ? shortAuthor(author) : author);
+const plus = Array.from({length:SIZE+1}, (_,i) => '+' + Math.max(0,i-1)), many = Array.from({length:SIZE+1}, (_,i) => i + ' messages dans cette zone');
+const LIFE = Array.from({length:61}, (_,i) => (-i/10) + 's'), TTL = 6;
 function hash(s) { let h = 2166136261; for (let i=0;i<s.length;i++) h = Math.imul(h ^ s.charCodeAt(i),16777619); return h >>> 0; }
 const clock = new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit'});
 
@@ -22,7 +34,9 @@ function node(tag, name, parent) {
   return el;
 }
 
-export function mountZoneBubbles(project, replay, ping) {
+export function mountZoneBubbles(project, replay, ping, {v107 = zoneV107()} = {}) {
+  const OUT = v107 ? OUT_V107 : OUT_V106;
+  let lastPing = -1e9;
   const css = node('link','',document.head);
   css.rel = 'stylesheet';
   css.href = new URL('bulles.css',folder).href;
@@ -61,13 +75,17 @@ export function mountZoneBubbles(project, replay, ping) {
     seal.setAttribute('aria-hidden','true');
     const caption = document.createTextNode(''); label.append(caption);
     const by = node('small','',card), stamp = node('time','',card), life = node('i','pdZ-life',card);
-    slots.push({card,seal,caption,by,stamp,life,
+    const badge = v107 ? node('b','pdZ-n',card) : null; if (badge) badge.hidden = true;
+    slots.push({card,seal,caption,by,stamp,life,badge,topSeq:0,topMsg:'',shownMsg:'',
       seq:0,start:-1,group:-1,count:0,shown:0,x:0,y:0,pin:-1,biome:-1,out:false});
   }
   measure();
   // Historical timeline selection, collection and label formatting stay outside the frame.
   setInterval(() => {
-    if (active && !document.hidden) { if (pendingPing) ping(); replay(); }
+    if (active && !document.hidden) {
+      if (pendingPing) { const now = performance.now() / 1000; if (!v107 || now - lastPing >= PING_GAP) { lastPing = now; ping(); } }
+      replay();
+    }
     pendingPing = false;
   },100);
   function add(view, pid, zone, message, author, timestamp, variant, due, sound, rx) {
@@ -81,7 +99,7 @@ export function mountZoneBubbles(project, replay, ping) {
     s.seal.textContent = author.trim().slice(0,1).toLocaleUpperCase('fr');
     s.card.dataset.kind = KIND[variant] || 'message';
     s.card.dataset.sign = variant === 0 ? SIGN[hash(author) % 3] : '';
-    s.by.textContent = variant === 2 ? 'Dot · Artiste' : variant === 1 ? '↳ ' + author : variant === 3 ? 'Toi · envoyé' : author; s.stamp.textContent = s.when;
+    s.by.textContent = byline(variant, author, v107); s.stamp.textContent = s.when;
     s.card.style.setProperty('--stamp',stamps[variant === 3 ? 0 : variant]);
     s.card.style.setProperty('--art',POSTER[rx] || 'none'); s.card.dataset.art = POSTER[rx] ? '1' : '';
     if (s.out) { s.out = false; s.card.classList.remove('out'); }
@@ -100,12 +118,12 @@ export function mountZoneBubbles(project, replay, ping) {
       const ax = Math.round(point[0]*sx-left), ay = Math.round(point[1]*sy-top);
       if (width < WIDTH || ax < 2 || ax > width-2 || ay < HEIGHT+STEM || ay >= limit) continue;
       s.x = Math.min(Math.floor(width-WIDTH),Math.max(0,ax-WIDTH/2));
-      s.y = ay-HEIGHT-STEM; s.group = i; s.count = 1;
+      s.y = ay-HEIGHT-STEM; s.group = i; s.count = 1; s.topSeq = s.seq; s.topMsg = s.message;
       if (s.start < 0) { s.start = t; if (s.sound) pendingPing = true; }
       for (let j=0;j<i;j++) {
         const a = slots[j];
         if (a.group === j && Math.abs(a.x-s.x)<WIDTH+4 && Math.abs(a.y-s.y)<HEIGHT+STEM+4) {
-          s.group = j; a.count++; break;
+          s.group = j; a.count++; if (s.seq > a.topSeq) { a.topSeq = s.seq; a.topMsg = s.message; } break;
         }
       }
       if (s.group !== i) continue;
@@ -124,7 +142,14 @@ export function mountZoneBubbles(project, replay, ping) {
       }
       const out = !hide && t > s.start + TTL - OUT;
       if (s.out !== out) { s.out = out; s.card.classList.toggle('out',out); }
-      if (!hide && s.count !== s.shown) {
+      if (!hide && v107) {
+        if (s.count !== s.shown || s.topMsg !== s.shownMsg) {
+          const n = Math.min(SIZE,s.count), many1 = n > 1;
+          s.shownMsg = s.topMsg; s.caption.data = s.topMsg;
+          if (s.shown !== n) { s.badge.textContent = plus[n]; s.badge.hidden = !many1; if (many1) s.card.setAttribute('aria-label',many[n]); else s.card.removeAttribute('aria-label'); }
+          s.shown = n;
+        }
+      } else if (!hide && s.count !== s.shown) {
         s.shown = s.count;
         s.caption.data = s.count === 1 ? s.message : counts[s.count];
       }

@@ -1,6 +1,8 @@
 // PlanèteDot V10.6 · Lot 3 (Dot, avec Dot Design, 10/12/2026) : interface « verre Apple » sans flou, menu des galaxies,
 // bandes et titre cinématiques, bouton fermer 44 px. Seulement sous ?world10=1&cosmic=1 (classe pd106 sur <html>, à côté de pdThumb).
 // Retours arrière : ?cpack106=0 (tout V10.6), ?cpackUi=0 (interface), ?cpack105=0 ou ?cpack=0. Sans drapeau : rien n'est injecté (V9 intacte).
+// V10.7 : verre unifié des messages de zone (zone-glass.mjs, classe pd107) monté ici aussi ; ?cpack107=0 : V10.6.0 à l'identique.
+import {mountZoneGlass} from './zone-glass.mjs?v=10.7.0';
 // Verrous : aucun flou d’arrière-plan (verre simulé par dégradé translucide, filet lumineux de 1 px et reflet intérieur en haut),
 // #1e8bf1 seulement en trait de 2 px, aucune boucle d'image (le titre #cineCap est suivi par un MutationObserver, rien par image).
 export const APPLE_UI_KEYS = Object.freeze(['cpack', 'cpack105', 'cpack106', 'cpackUi']);
@@ -60,10 +62,10 @@ export function mountAppleUi({doc = globalThis.document ?? null, search = global
   let style = doc.getElementById(APPLE_STYLE_ID), own = false;
   if (!style){ style = doc.createElement('style'); style.id = APPLE_STYLE_ID; style.textContent = APPLE_CSS; (doc.head || root).appendChild(style); own = true; }
   const mq = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
-  const cap = wireCineCap(doc, createFader, mq);
+  const cap = wireCineCap(doc, createFader, mq), zone = mountZoneGlass({doc, search});
   let closed = false;
   return {
-    cap,
-    dispose() { if (closed) return; closed = true; if (cap) cap.dispose(); root.classList.remove(APPLE_CLASS); if (own) style.remove(); }
+    cap, zone,
+    dispose() { if (closed) return; closed = true; if (cap) cap.dispose(); if (zone) zone.dispose(); root.classList.remove(APPLE_CLASS); if (own) style.remove(); }
   };
 }

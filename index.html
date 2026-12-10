@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.6.0">
+<meta name="pd-version" content="10.7.0">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -4859,7 +4859,7 @@ const PD10_ENABLED = PD10_QUERY.get('world10') === '1' || PD10_QUERY.get('world1
 const zonePack = PD10_QUERY.get('bulles') !== '0';   // V10.2.2 (choix de Guillaume, 05/12) : bulles cosmiques pour tous ; ?bulles=0 = anciennes bulles V9
 let zoneUI = null, zoneGeometry = null;
 const zoneFocus = zonePack ? {vw:new Float32Array(9), ang:0, tilt:0, t:-1} : null;
-if (zonePack) import('./src/social/zone-bubbles.mjs?v=10.2.2').then(m => {
+if (zonePack) import('./src/social/zone-bubbles.mjs?v=10.7.0').then(m => {
   zoneGeometry = m;
   zoneUI = m.mountZoneBubbles(pdZonePoint, pdZoneReplay, pd9Ping);
 }).catch(e => console.warn('[PlanèteDot] Bulles cosmiques indisponibles', e));
@@ -4892,7 +4892,7 @@ function pd10ViewInto(p,ax,o){ let c=Math.cos(-(p._ang||0)),s=Math.sin(-(p._ang|
 let PD10P = null;
 function pd10Create(){
   if(PD10P)return PD10P;PD10Loading=true;
-  return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.6.0').then(m=>{
+  return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.7.0').then(m=>{
     if(PD10Closed||PD10Failed)return null;
     return PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
   }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);return null;});
@@ -4907,16 +4907,16 @@ function pd10Wanted(){
   catch(e){return [];}
 }
 /* V10.5 Lot B : physique ressort + Kepler (orbit-physics.mjs) sous ?world10=1&cosmic=1 ; retours ?cpack105=0, ?cpackPhys=0. var : lu par satellites() avant cette ligne. */
-var PD105P = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpackPhys'].some(k => PD10_QUERY.get(k) === '0')) import('./assets/cosmic/world-v10/orbit-physics.mjs?v=10.6.0').then(m => { PD105P = m; }).catch(e => console.warn('[PlanèteDot V10.5] physique indisponible', e && e.message));
+var PD105P = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpackPhys'].some(k => PD10_QUERY.get(k) === '0')) import('./assets/cosmic/world-v10/orbit-physics.mjs?v=10.7.0').then(m => { PD105P = m; }).catch(e => console.warn('[PlanèteDot V10.5] physique indisponible', e && e.message));
 /* V10.5 Lot C : onde au toucher (P3/P4) et constellation à 6 points (src/ui/), sous ?world10=1&cosmic=1 ; retours ?cpack105=0, ?cpackUi=0. */
 if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpackUi'].some(k => PD10_QUERY.get(k) === '0')) Promise.all([import('./src/ui/tap-ripple.mjs?v=10.5.0'), import('./src/ui/constellation-dots.mjs?v=10.5.0')]).then(([r, c]) => { r.createTapRipple({target: document.getElementById('gl'), active: () => !!PD10Host && PD10Host.dive >= r.P3_DIVE}); c.mountConstellationDots(); }).catch(e => console.warn('[PlanèteDot V10.5] interface indisponible :', e && e.message || e));
 /* V10.6 Lot 3 : verre translucide sans flou, menu des galaxies, titre et bandes (src/ui/apple-ui.mjs), plans cinématiques (cine-polish.mjs), sous ?world10=1&cosmic=1 ; retours ?cpack106=0, ?cpackUi=0. */
 var PD106_CINE = null, PD106_MQ = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpack106'].some(k => PD10_QUERY.get(k) === '0')){ try { PD106_MQ = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e){}
-  import('./assets/cosmic/world-v10/cine-polish.mjs?v=10.6.0').then(c => { PD106_CINE = c; if (PD10_QUERY.get('cpackUi') !== '0') return import('./src/ui/apple-ui.mjs?v=10.6.0').then(a => { a.mountAppleUi({createFader: c.createCineCapFader}); }); }).catch(e => console.warn('[PlanèteDot V10.6] interface indisponible :', e && e.message || e)); }
+  import('./assets/cosmic/world-v10/cine-polish.mjs?v=10.6.0').then(c => { PD106_CINE = c; if (PD10_QUERY.get('cpackUi') !== '0') return import('./src/ui/apple-ui.mjs?v=10.7.0').then(a => { a.mountAppleUi({createFader: c.createCineCapFader}); }); }).catch(e => console.warn('[PlanèteDot V10.6] interface indisponible :', e && e.message || e)); }
 if(PD10_ENABLED&&PD10_QUERY.get('cosmic')==='1'&&PD10_QUERY.get('preload')!=='0'&&!PD_REC_ACTIVE){
   PDPRE.on=true;PDPRE.done=false;PDPRE.p=0;
   const start=()=>setTimeout(()=>{
-    import('./assets/cosmic/world-v10/preload-pack.mjs?v=10.6.0').then(m=>m.runPreload(PDPRE,{getHost:pd10Create,wanted:pd10Wanted,appTier:TIER,mobile:PD_MOBILE})).catch(e=>{PDPRE.done=true;PDPRE.p=1;console.warn('[PlanèteDot V10.4.1] préchargement indisponible',e&&e.message);});
+    import('./assets/cosmic/world-v10/preload-pack.mjs?v=10.7.0').then(m=>m.runPreload(PDPRE,{getHost:pd10Create,wanted:pd10Wanted,appTier:TIER,mobile:PD_MOBILE})).catch(e=>{PDPRE.done=true;PDPRE.p=1;console.warn('[PlanèteDot V10.4.1] préchargement indisponible',e&&e.message);});
   },300);
   if(document.readyState==='complete')start();else addEventListener('load',start,{once:true});
 }
