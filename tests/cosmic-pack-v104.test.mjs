@@ -13,7 +13,7 @@ test('recettes : fichiers du pack existants, choix stable par graine, seulement 
       for (const p of f) if (p){ assert.ok(existsSync(new URL(p, root)), p); assert.match(p, /^assets\/cosmic\/world\/(atmosphere|fx-v07|detail-masks-v09)\//); }
     }
   }
-  assert.equal(recipeFiles(9, 1), null); assert.equal(recipeFiles(10, 1), null);
+  assert.equal(recipeFiles(9, 1), null); assert.equal(recipeFiles(10, 1, false), null);   // V10.5 : Rocheuse ajoutée (recettes V10.4.1 sous ?cpack105=0)
   assert.equal(RECIPES[2].mode, MODE.gas); assert.equal(RECIPES[6].mode, MODE.spectral); assert.equal(RECIPES[4].mode, MODE.volcanic);
 });
 test('drapeaux de repli : ?cpack=0 coupe tout, chaque lot a le sien', () => {
