@@ -19,7 +19,7 @@ test('drapeau V10.6 : seulement sous ?world10=1&cosmic=1, retours ?cpack106=0, ?
 });
 test('reliefs : uRelief ×0,22 en orbite (0,12 sinon), ×0,18 au sol, 4 pas d’ombre de terrain, sommets et caldeiras', () => {
   const r = read(W + 'renderer.mjs'), g = read(W + 'cosmic-ground.mjs'), ra = read(W + 'relief-atmosphere.glsl'), fs = read(W + 'planet-fragment.glsl');
-  assert.ok(r.includes("V6=pack&&v106Flag()") && r.includes("'#define PD106 1\\n'") && r.includes('RELIEF=V6?.22:.12') && r.includes('relief*RELIEF'));
+  assert.ok(r.includes("V6=pack&&v106Flag()") && r.includes("'#define PD106 1\\n'") && r.includes('RELIEF=V7?.32:V6?.22:.12') && r.includes('relief*RELIEF'));
   assert.ok(g.includes("relief * (v106 ? .18 : .12)") && g.includes("'#define PD106 1\\n#define G_RA .6\\n#define G_SA .7\\n' : '#define G_RA .7\\n#define G_SA .8\\n'"));
   assert.ok(g.includes('(1.-G_RA*close)') && g.includes('lv*(1.-G_SA*close)'));
   const v6 = between(ra, '#ifdef PD106', '#else'), v5 = between(ra, '#else', '#endif');
@@ -251,8 +251,8 @@ test('Lot 3 · mountAppleUi : pd106 + #pdV106 une seule fois, titre suivi sans b
 });
 test('Lot 3 · index.html : 10.6.0, crochet unique sous drapeaux, pdDirCam branché, V9 intacte, verrous', () => {
   const html = read('index.html');
-  assert.match(html, /<meta name="pd-version" content="10\.6\.0">/);
-  for (const f of ['focused-host.mjs?v=10.6.0', 'preload-pack.mjs?v=10.6.0', 'orbit-physics.mjs?v=10.6.0', "import('./src/ui/apple-ui.mjs?v=10.6.0')", "import('./assets/cosmic/world-v10/cine-polish.mjs?v=10.6.0')"]) assert.ok(html.includes(f), f);
+  assert.match(html, /<meta name="pd-version" content="10\.7\.0">/);
+  for (const f of ['focused-host.mjs?v=10.7.0', 'preload-pack.mjs?v=10.7.0', 'orbit-physics.mjs?v=10.7.0', "import('./src/ui/apple-ui.mjs?v=10.7.0')", "import('./assets/cosmic/world-v10/cine-polish.mjs?v=10.6.0')"]) assert.ok(html.includes(f), f);
   assert.ok(html.includes("var PD106_CINE = null, PD106_MQ = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpack106'].some(k => PD10_QUERY.get(k) === '0')){"));
   assert.ok(html.includes("if (PD10_QUERY.get('cpackUi') !== '0') return import('./src/ui/apple-ui.mjs") && html.includes('a.mountAppleUi({createFader: c.createCineCapFader})'));
   assert.equal((html.match(/import\('\.\/src\/ui\/apple-ui\.mjs/g) || []).length, 1); assert.equal((html.match(/import\('\.\/assets\/cosmic\/world-v10\/cine-polish\.mjs/g) || []).length, 1);
