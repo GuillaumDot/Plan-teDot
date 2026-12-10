@@ -10,7 +10,7 @@ import {resolveTerrain} from './catalog.mjs';
 import {EARTH_DETAIL_TILES} from './terrain-texture.mjs';
 import {CITY_MODEL_PATHS,CITY_MODEL_PATHS_V105} from './static-glb.mjs';
 import {allRecipeFiles} from './atmo-layers.mjs';
-import {v106Flag} from './v106-flags.mjs';
+import {v106Flag,v107Flag} from './v106-flags.mjs';
 import {VEGETATION_PATHS} from './vegetation.mjs';
 import {livingPlacement,livingBatches,modelPath} from './living-cities.mjs';
 import {canonicalPath} from './resource-registry.mjs';
@@ -84,11 +84,12 @@ export async function runPreload(state,{getHost,wanted=()=>[],appTier,mobile=tru
 export const BG_RARE_TYPES=Object.freeze(['volcanic','spectralMetallic','ice','rock','aquatic']),BG_FALLBACK_MS=1200,BG_MIN_IDLE_MS=8;
 export const backgroundEnabled=search=>preloadEnabled(search)&&v106Flag(search);
 export function backgroundPreloadList(){
- const out=new Set(Object.values(CITY_MODEL_PATHS_V105)),warm=new Set(allRecipeFiles({atmo:true,fx:true}));
+ const out=new Set(Object.values(CITY_MODEL_PATHS_V105)),V7=v107Flag(),warm=new Set(allRecipeFiles({atmo:true,fx:true,v107:V7}));
  for(const t of BG_RARE_TYPES){try{const a=resolveTerrain(t);if(a){out.add(a.albedo);out.add(a.height);}}catch(_){}}
  const A='assets/cosmic/world/atmosphere/';
  for(const k of ['cloud','dust','gas','spectral'])for(let i=0;i<8;i++){const f=A+k+'_0'+i+'.png';if(!warm.has(f))out.add(f);}
  for(const m of ['reef','strata','ringdust'])out.add('assets/cosmic/world/detail-masks-v09/'+m+'.png');
+ if(V7)for(const f of ['canopy','moraine'].map(m=>'assets/cosmic/world/detail-masks-v09/'+m+'.png').concat(['eruption_00','meteor_00','rain_00','dust_00'].map(n=>'assets/cosmic/world/fx-v07/'+n+'.png')))out.add(f);   // V10.7 : atlas de surface et sprites
  return [...out].filter(Boolean);
 }
 export function scheduleBackgroundPreload({search=globalThis.location?.search,paths=null,fetcher=(u,o)=>fetch(u,o),busy=()=>false,ric=globalThis.requestIdleCallback,setT=setTimeout,clearT=clearTimeout,base=import.meta.url}={}){

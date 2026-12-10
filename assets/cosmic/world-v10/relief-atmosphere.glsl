@@ -31,6 +31,17 @@ float worldTerrainShadow(samplerCube terrainMap,vec3 n,vec3 l,float height,float
  tangent/=len;
  float e=max(epsilon,.002);
  float occlusion=0.;
+#ifdef PD107
+ // V10.7 (Dot Visuels) : ombres allongées (4 pas de 2,4 e) et occlusion jusqu'à 88 % : les crêtes jettent de longues ombres au terminateur.
+ for(int i=1;i<=4;i++){
+  float d=e*float(i)*2.4;
+  vec3 q=normalize(n+tangent*d);
+  float rise=(textureCube(terrainMap,q).r-height)*scale;
+  float clearance=d*nl/max(len,.001)+.5*d*d;
+  occlusion=max(occlusion,smoothstep(.0015,.010,rise-clearance));
+ }
+ return 1.-.88*occlusion;
+#endif
 #ifdef PD106
  // V10.6 Lot 1 (Dot Visuels) : 4 pas de 1,8 e, seuil plus franc et occlusion jusqu'à 84 % : ombres des crêtes et volcans lisibles.
  for(int i=1;i<=4;i++){

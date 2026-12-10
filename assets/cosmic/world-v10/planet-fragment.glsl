@@ -69,6 +69,11 @@ float ringShadow(vec3 n,vec3 l){if(uRingShadow.w<.5)return 1.;float dl=dot(l,uRi
 #define LAVA_AUD .25*bass
 #define HAZE_K 1.
 #endif
+#ifdef PD107
+// V10.7 (Dot Visuels ; ?cpack107=0 : retour V10.6.0) : atlas de surface 128² sur l'unité 7 (surface-masks.mjs) :
+// R strates, G canopée, B moraines, A récifs ; lu en triplanaire et seulement en variations douces (±10 %), jamais en motif.
+uniform sampler2D uSurfMask;
+#endif
 vec2 atmoUV(vec3 q){return vec2(atan(q.z,q.x)*.15915494+.5,acos(clamp(q.y,-1.,1.))*.31830989);}
 vec3 atmoAt(vec2 uv,float k,float sz){
  vec2 o=vec2(mod(k,2.),floor(k*.5))*.5;
@@ -125,6 +130,11 @@ void main(){
  float evo=clamp(uLookB.y,0.,1.);   // V10.6 : stade de la planète 0..5 → 0..1 (focused-host, fp.era / 5)
 #endif
  vec4 terrain=textureCube(uTerrain,n),climate=textureCube(uClimate,n);
+#ifdef PD107
+ // Parallaxe tangentielle en 2 pas sur les reliefs (0,018 × (h − 0,5) × relief) : les crêtes gardent du volume jusqu'au centre du disque.
+ if(uFamily!=5){vec3 vt=v-n*dot(n,v);float pk=.018*uRelief;vec3 p1=normalize(n+vt*pk*(terrain.r-.5));
+  terrain=textureCube(uTerrain,normalize(n+vt*pk*(textureCube(uTerrain,p1).r-.5)));}
+#endif
  // Gas bands move at different angular speeds according to latitude.
  if(uFamily==5){
   float drift=.018+.028*sin(n.y*12.);
@@ -180,6 +190,14 @@ void main(){
  m.emission+=vec3(1.,.56,.19)*pow(terrain.a,3.)*.22*(1.+cityPulse)*(1.-terrain.g)*(1.-smoothstep(-.15,.15,dot(n,l)));
  #endif
  }
+ #ifdef PD107
+ // Neiges éternelles sur les hauts sommets (Terre, Océanique, Glacée), éclairées par le soleil ; Volcanique : crêtes de caldeira
+ // plus claires et cratères plus sombres (couleur éclairée seulement, rien ne luit : plafond #5B inchangé).
+ if(uFamily==0||uFamily==1||uFamily==4){float snow=smoothstep(.74,.92,terrain.r)*(1.-terrain.g);
+  m.color=mix(m.color,vec3(.80,.85,.90),snow*.9);m.roughness=mix(m.roughness,.55,snow);}
+ if(uFamily==3){float rim=smoothstep(.76,.84,terrain.r)*(1.-smoothstep(.88,.96,terrain.r));
+  m.color=mix(m.color,m.color*1.9+vec3(.035,.026,.02),rim*.7)*(1.-.45*smoothstep(.9,.98,terrain.r));}
+ #endif
  vec3 normal=n;
 #ifdef PD106
  // V10.6 (Dot Visuels) : sommets piqués ×1,85 sur montagnes et volcans sans bruiter les plaines ; caldeiras creusées sur Volcanique.
@@ -198,6 +216,15 @@ void main(){
 #endif
   float ms=uMicroStrength*land*microConfidence*(1.-smoothstep(.0025,.007,foot));
   if(ms>.004)normal=microRelief(n,normal,microTile,ms);}
+#ifdef PD107
+ // Atlas de surface (palier 2) : strates sur les pentes raides, grain de canopée sur les forêts, moraines au pied des montagnes.
+ vec4 sm=vec4(.5);
+ if(uFamily!=5&&uShadowQuality>.5){vec3 w3=pow(abs(n),vec3(4.));w3/=max(dot(w3,vec3(1.)),.0001);
+  sm=texture2D(uSurfMask,n.yz*3.1+.13)*w3.x+texture2D(uSurfMask,n.xz*3.1+.37)*w3.y+texture2D(uSurfMask,n.xy*3.1+.71)*w3.z;
+  float sl=(uFamily==0||uFamily==1)?(1.-terrain.g)*(1.-terrain.b):1.,slope=smoothstep(.015,.12,1.-dot(normal,n));
+  float forest=uFamily==0?smoothstep(.45,.75,climate.g)*(1.-smoothstep(.62,.8,terrain.r)):0.,foot=smoothstep(.56,.66,terrain.r)*(1.-smoothstep(.70,.82,terrain.r));
+  m.color*=1.+sl*(.20*(sm.r-.5)*slope+.16*(sm.g-.5)*forest+.20*(sm.b-.5)*foot);}
+#endif
  if(uFamily==0||uFamily==1){
   float openWater=terrain.g*(1.-terrain.b);
   normal=normalize(mix(normal,worldOceanNormal(n,uAudB.y,bass,level),openWater));
@@ -206,6 +233,9 @@ void main(){
   if(uAtmoM.x==1.&&uShadowQuality>.5){float reef=openWater*smoothstep(.35,.52,terrain.r)*(.65+.35*sin(dot(n,vec3(91.,57.,73.))+3.*sin(dot(n,vec3(23.,41.,17.)))));
 #ifdef PD106
   if(evo>=.25)reef*=1.1;
+#endif
+#ifdef PD107
+  reef*=.8+.4*sm.a;   // récifs modulés par le masque reef du pack
 #endif
   m.color+=vec3(.04,.22,.28)*.35*max(reef,0.);}
  }
@@ -220,7 +250,13 @@ void main(){
    m.emission=m.emission*(.45+1.1*vein)+vec3(1.,.2,.02)*vein*vein*.16*(1.-terrain.r)*min(1.+LAVA_AUD,1.+cap);
    m.color*=1.-.35*vein*(1.-terrain.r);
    // Cendres (dust_01) : panaches gris qui dérivent, éteignent un peu la lave dessous.
-   if(uAtmoS.y>0.){float ash=smoothstep(.55,.95,atmoS1(atmoUV(n)).r)*.4*uAtmoM.z;m.color=mix(m.color,vec3(.09,.085,.08),ash);m.emission*=1.-.5*ash;}}
+   if(uAtmoS.y>0.){float ash=smoothstep(.55,.95,atmoS1(atmoUV(n)).r)*.4*uAtmoM.z;m.color=mix(m.color,vec3(.09,.085,.08),ash);m.emission*=1.-.5*ash;}
+#ifdef PD107
+   // V10.7 : panaches d'éruption (fx-v07 eruption_*, case s2) sur les cônes les plus hauts ; émission, donc sous le plafond #5B.
+   if(uAtmoS.z>0.){float cone=smoothstep(.76,.95,terrain.r);if(cone>0.){vec3 er=atmoAt(fract(atmoUV(n)*vec2(18.,9.)),2.,uAtmoS.z);
+    m.emission+=vec3(1.,.38,.08)*max(er.r,er.b)*cone*.22*min(1.+LAVA_AUD,1.+cap);}}
+#endif
+   }
  }
  // V10.4 (Dot Son & Com) : avec le pack, chaque monde écoute sa part : Spectrale les aigus, Tellurique et géante rien de plus (la géante
  // accélère ses bandes) ; sans pack, gain commun de la V10.3.
@@ -236,6 +272,10 @@ void main(){
   visibility=mix(1.,shadow,land);
  }
  float nlg=dot(n,l),dayW=smoothstep(-uLookA.x-.06,uLookA.x+.06,nlg);
+#ifdef PD107
+ // Occlusion des vallées : fonds plus sombres, sommets légèrement plus lumineux (relief lisible même sous le soleil de midi).
+ if(uFamily!=5){float al=(uFamily==0||uFamily==1)?1.-terrain.g:1.;visibility*=mix(1.,mix(.76,1.08,smoothstep(.25,.85,terrain.r)),al);}
+#endif
 #ifdef PD106
  visibility*=ringShadow(n,l);   // anneaux → planète (V10.5 ne projetait que la planète sur l'anneau)
 #endif
