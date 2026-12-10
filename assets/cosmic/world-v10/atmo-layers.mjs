@@ -32,11 +32,21 @@ export const RECIPES = Object.freeze({...R4,
   3: {...R4[3], s1: [...R4[3].s1, A + 'dust_03'], vk: ['dust_03.png', .75]},   // Glacée : glace en variante de s1
   10: {mode: 1, s0: null, s1: [A + 'dust_02'], s2: null, s3: null, t: [5, 3, 3, 2], cover: 0, veil: .2, aurora: 0}   // Rocheuse : silicates, voile de jour très léger
 });
+// V10.7 (Dot Visuels ; ?cpack107=0 : recettes V10.6 à l'identique) : pack cosmique au maximum. Volcanique : panaches d'éruption
+// eruption_00..07 (case s2, sur les cônes les plus hauts) + poussières dust_04 / dust_06 en variantes de s1 ; Rocheuse : dust_04 / dust_06
+// en variantes de s1. vks : force propre à une variante (voile ≤ 0,16, éclairé par le soleil seulement dans le shader).
+const R5 = RECIPES, DV = {'dust_04.png': .16, 'dust_06.png': .16};
+export const RECIPES_V107 = Object.freeze({...R5,
+  4: {...R5[4], s1: [...R5[4].s1, A + 'dust_04', A + 'dust_06'], s2: [F + 'eruption_0', 8], vks: DV},
+  10: {...R5[10], s1: [...R5[10].s1, A + 'dust_04', A + 'dust_06'], veil: .16, vks: DV}
+});
+export const v107On = search => { try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpack106', 'cpack107'].some(k => q.get(k) === '0'); } catch (_){ return false; } };
+const recipesOf = (v105, v107) => v107 ? RECIPES_V107 : v105 ? RECIPES : RECIPES_V104;
 export const v105Flag = search => { try { const q = new URLSearchParams(search || ''); return q.get('cpack105') !== '0' && q.get('cpack') !== '0'; } catch (_){ return true; } };
 const pick = (list, h) => list.length === 2 && typeof list[1] === 'number' ? list[0] + (h % list[1]) : list[h % list.length];
 // Fichiers retenus pour une planète (sans GL : testable sous Node).
-export function recipeFiles(appType, seed, v105 = true){
-  const r = (v105 ? RECIPES : RECIPES_V104)[appType]; if (!r) return null;
+export function recipeFiles(appType, seed, v105 = true, v107 = false){
+  const r = recipesOf(v105, v107)[appType]; if (!r) return null;
   const h = seedHash(String(appType) + ':' + String(seed ?? 0)) >>> 0;
   const f = [r.s0 ? pick(r.s0, h) : null, r.s1 ? pick(r.s1, h >>> 5) : null, r.s2 ? pick(r.s2, h >>> 9) : null, r.s3];
   return f.map(x => x ? x + '.png' : null);
@@ -58,12 +68,12 @@ async function decode(blob){
 export const ATLAS_CACHE = 6;
 export function allRecipeFiles(flags){
   const out = new Set(), add = (x, on) => { if (!x || !on) return; if (typeof x[1] === 'number') for (let i = 0; i < x[1]; i++) out.add(x[0] + i + '.png'); else (Array.isArray(x) ? x : [x]).forEach(f => out.add(f + '.png')); };
-  for (const r of Object.values(flags.v105 === false ? RECIPES_V104 : RECIPES)){ add(r.s0, r.mode === 4 ? flags.fx : flags.atmo); add(r.s1, flags.atmo); add(r.s2, flags.fx); add(r.s3, flags.fx); }
+  for (const r of Object.values(recipesOf(flags.v105 !== false, flags.v107 === true))){ add(r.s0, r.mode === 4 ? flags.fx : flags.atmo); add(r.s1, flags.atmo); add(r.s2, flags.fx); add(r.s3, flags.fx); }
   return [...out];
 }
 // Hôte : focused-host.mjs (même gl, même boucle). draw : renderer.mjs lit l'état renvoyé par frame() (unité de texture 4).
 export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, o)} = {}){
-  const flags = atmoFlags(search), on = flags.atmo || flags.fx, v105 = flags.v105 = v105Flag(search), RT = v105 ? RECIPES : RECIPES_V104;
+  const flags = atmoFlags(search), on = flags.atmo || flags.fx, v105 = flags.v105 = v105Flag(search), v107 = flags.v107 = v105 && v107On(search), RT = recipesOf(v105, v107);
   const S = {texture: null, ready: false, M: new Float32Array(4), P: new Float32Array(4), S: new Float32Array(4), T: new Float32Array(4), bytes: 0};
   const blobs = new Map(), atlases = new Map();
   let kT = null, kS = null, loading = 0, ctrl = null, cur = null, curE = null, closed = false;
@@ -75,7 +85,7 @@ export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, 
     b = await res.blob(); trackResource(path, 'ready', b.size); blobs.set(path, b); return b;
   }
   function filesFor(appType, seed){
-    const r = RT[appType], files = recipeFiles(appType, seed, v105);
+    const r = RT[appType], files = recipeFiles(appType, seed, v105, v107);
     if (!flags.atmo){ files[0] = r.mode === 4 ? files[0] : null; files[1] = null; }
     if (!flags.fx){ if (r.mode === 4) files[0] = null; files[2] = null; files[3] = null; }
     return files.some(Boolean) ? files : null;
@@ -117,7 +127,7 @@ export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, 
     const {r, files, size} = e; release();
     S.texture = e.tex; curE = e; S.bytes = 512 * 512 * 4; cur = r;
     S.M[0] = r.mode;
-    S.M[1] = files[0] ? r.cover : 0; S.M[2] = files[1] ? (r.vk && files[1].endsWith(r.vk[0]) ? r.vk[1] : r.veil) : 0; S.M[3] = files[3] ? r.aurora : 0;
+    S.M[1] = files[0] ? r.cover : 0; S.M[2] = files[1] ? (r.vk && files[1].endsWith(r.vk[0]) ? r.vk[1] : r.vks?.[files[1].slice(files[1].lastIndexOf('/') + 1)] ?? r.veil) : 0; S.M[3] = files[3] ? r.aurora : 0;
     S.S[0] = size[0]; S.S[1] = size[1]; S.S[2] = size[2]; S.S[3] = size[3];
     S.T[0] = r.t[0]; S.T[1] = r.t[1]; S.T[2] = r.t[2]; S.T[3] = r.t[3];
     S.P[0] = S.P[1] = S.P[2] = S.P[3] = 0; S.ready = true;
