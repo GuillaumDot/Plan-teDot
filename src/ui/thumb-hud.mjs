@@ -13,12 +13,15 @@
 // - « Réduire les animations » : simple fondu de 0,2 s (retour 0,08 s), sans glissement.
 // Spec Dot Design et Dot Visuels (equipe/phase5-*.md) : cibles ≥ 44 × 44 px, Blitz ≥ 96 px de large, fonds ≥ 0,62 d'opacité, texte #E8ECF2
 // ombré, #1e8bf1 seulement en trait de 2 px (focus clavier, Ambiance active), jamais en fond ; aucun backdrop-filter, aucun néon.
+// V10.5 · Lot C : étiquettes du HUD à 35 % d'opacité tant que la planète tourne (élan ou glisser, host.spin), 100 % au repos ;
+//   une seule classe (pdHudSpin) posée ou retirée au changement d'état. Retour : ?cpack105=0, ?cpackUi=0 (ou ?cpack=0).
 // Aucun minuteur : le temps avance dans l'image du pack (io, Float64Array) ; frame() n'alloue rien et ne touche le DOM qu'au changement d'état.
 export const POCHETTE_IDLE_SEC = 4, POCHETTE_OUT_SEC = .8, POCHETTE_IN_SEC = .12, WAKE_GUARD_SEC = .35, BLOCK_CHECK_SEC = .5;
-export const THUMB_CLASS = 'pdThumb', IDLE_CLASS = 'pdHudIdle';
+export const THUMB_CLASS = 'pdThumb', IDLE_CLASS = 'pdHudIdle', SPIN_CLASS = 'pdHudSpin', SPIN_OPACITY = .35;
 export const TH = Object.freeze({DT: 0, IDLE: 1, GUARD: 2, CHECK: 3});
 // Retour arrière : ?cosmicHud=0 garde la disposition et le comportement des LOT 6 à 8 (et l'effaceur V9.3 de l'appli).
 export const thumbFlag = search => { try { return new URLSearchParams(search || '').get('cosmicHud') !== '0'; } catch (_){ return true; } };
+export const spinDimFlag = search => { try { const q = new URLSearchParams(search || ''); return !['cpack', 'cpack105', 'cpackUi'].some(k => q.get(k) === '0'); } catch (_){ return true; } };
 const ROW = 'calc(92px + env(safe-area-inset-bottom,0px))', ROW2 = 'calc(144px + env(safe-area-inset-bottom,0px))';
 const CTRL = '.pdOcBtn,.pdSoPill,.pdSoStar,.pdSoCode,.pdBzGo';
 const scoped = (pre, list) => list.split(',').map(s => pre + ' ' + s).join(',');
@@ -34,9 +37,11 @@ transition:opacity ${POCHETTE_IN_SEC}s ${IN_EASE},transform ${POCHETTE_IN_SEC}s 
 ${scoped('html.pdThumb', '.pdBzGo:active,.pdSoStar:active,.pdSoCode:active,.pdOcBtn:active')}{transform:scale(.96)}
 ${scoped('html.pdThumb', CTRL.split(',').map(c => c + ':focus-visible').join(','))}{outline:2px solid #1e8bf1;outline-offset:2px}
 html.pdThumb .pdOcBtn.on:not(.m){box-shadow:0 0 0 2px #1e8bf1}
+${scoped('html.pdThumb.pdHudSpin', CTRL)}{opacity:${SPIN_OPACITY};transition:opacity .3s ${OUT_EASE},transform ${POCHETTE_IN_SEC}s ${IN_EASE},visibility 0s linear 0s}
 ${scoped('html.pdThumb.pdHudIdle', CTRL)}{opacity:0;transform:translateY(6px);visibility:hidden;pointer-events:none!important;
 transition:opacity ${POCHETTE_OUT_SEC}s ${OUT_EASE},transform ${POCHETTE_OUT_SEC}s ${OUT_EASE},visibility 0s linear ${POCHETTE_OUT_SEC}s}
 @media (prefers-reduced-motion:reduce){${scoped('html.pdThumb', CTRL)}{transition:opacity .08s linear,visibility 0s linear 0s}
+${scoped('html.pdThumb.pdHudSpin', CTRL)}{transition:opacity .08s linear,visibility 0s linear 0s}
 ${scoped('html.pdThumb.pdHudIdle', CTRL)}{transform:none;transition:opacity .2s linear,visibility 0s linear .2s}}`;
 // host : pont de l'appli (window.PD93 d'index.html) ou null (essais, page sans l'appli) : l'horloge reste alors celle du pack seul.
 export function createThumbHud({doc = globalThis.document ?? null, host = globalThis.PD93 ?? null, idleSec = POCHETTE_IDLE_SEC} = {}) {
@@ -46,7 +51,8 @@ export function createThumbHud({doc = globalThis.document ?? null, host = global
   root.classList.add(THUMB_CLASS);
   try { host?.own(true); } catch (_){ host = null; }
   const io = new Float64Array(4), EVENTS = ['pointerdown', 'touchstart', 'keydown', 'wheel'], UP = ['pointerup', 'pointercancel', 'touchend'], opts = {capture: true, passive: true};
-  let dio = false, hidden = false, wakes = 0, sleeps = 0, closed = false, focused = false, pressed = 0, blocked = false;
+  const dimOn = spinDimFlag(doc.defaultView?.location?.search ?? globalThis.location?.search ?? '');
+  let spun = false, dims = 0, dio = false, hidden = false, wakes = 0, sleeps = 0, closed = false, focused = false, pressed = 0, blocked = false;
   const show = () => { if (!hidden) return; hidden = false; root.classList.remove(IDLE_CLASS); io[TH.GUARD] = WAKE_GUARD_SEC; try { host?.set(false); } catch (_){ /* rien */ } };
   // Moindre toucher (capture) : le HUD revient, rien ne se déclenche pendant 350 ms ; le compte des 4 s repart au relâché.
   const wake = () => { io[TH.IDLE] = 0; if (hidden){ wakes++; show(); } };
@@ -66,6 +72,7 @@ export function createThumbHud({doc = globalThis.document ?? null, host = global
     // Chaque image du pack : on = HUD du diorama présent ; hold = Blitz, feuille ouverte ou geste en cours (jamais masqué).
     frame(on, hold) {
       if (closed) return;
+      if (dimOn){ let s = false; try { s = !!host && host.spin === true; } catch (_){ s = false; } if (s !== spun){ spun = s; dims++; root.classList.toggle(SPIN_CLASS, s); } }   // V10.5 : 35 % en rotation
       if (on !== dio){ dio = on; try { host?.dio?.(on); } catch (_){ /* rien */ } }   // diorama affiché : le réalisateur V9 ne l'interrompt pas (Pochette Vivante)
       const raw = io[TH.DT], dt = raw > 0 ? (raw < .25 ? raw : .25) : 0;
       if (io[TH.GUARD] > 0) io[TH.GUARD] -= dt;
@@ -81,11 +88,11 @@ export function createThumbHud({doc = globalThis.document ?? null, host = global
     wake,
     get hidden() { return hidden; },
     get guarded() { return io[TH.GUARD] > 0; },
-    get stats() { return {hidden, idle: Math.round(io[TH.IDLE] * 100) / 100, wakes, sleeps, shared: !!host}; },   // diagnostic (hors boucle)
+    get stats() { return {hidden, idle: Math.round(io[TH.IDLE] * 100) / 100, wakes, sleeps, shared: !!host, spin: spun, dims}; },   // diagnostic (hors boucle)
     dispose() {
       if (closed) return; closed = true; for (const ev of EVENTS) doc.removeEventListener(ev, down, opts); for (const ev of UP) doc.removeEventListener(ev, up, opts);
       doc.removeEventListener('focusin', onFocusIn, true); doc.removeEventListener('focusout', onFocusOut, true); doc.removeEventListener('click', onClick, true);
-      show(); root.classList.remove(THUMB_CLASS); try { host?.own(false); } catch (_){ /* rien */ }
+      show(); root.classList.remove(THUMB_CLASS); root.classList.remove(SPIN_CLASS); try { host?.own(false); } catch (_){ /* rien */ }
     }
   };
 }
