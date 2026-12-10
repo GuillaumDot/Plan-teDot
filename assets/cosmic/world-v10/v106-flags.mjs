@@ -6,3 +6,10 @@ export function v106Flag(search = globalThis.location?.search){
   try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V106_KEYS.some(k => q.get(k) === '0'); }
   catch (_){ return false; }
 }
+// PlanèteDot V10.7 (Dot, avec Dot Visuels, Dot Design et Dot Son & Com, 10/12/2026) : reliefs orbitaux en volume, atlas de surface,
+// pack cosmique au maximum. Mêmes conditions que V10.6 ; retour V10.6.0 à l'identique : ?cpack107=0 (ou ?cpack106=0, ?cpack105=0, ?cpack=0).
+export const V107_KEYS = Object.freeze([...V106_KEYS, 'cpack107']);
+export function v107Flag(search = globalThis.location?.search){
+  try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V107_KEYS.some(k => q.get(k) === '0'); }
+  catch (_){ return false; }
+}

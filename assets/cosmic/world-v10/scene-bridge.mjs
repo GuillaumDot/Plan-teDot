@@ -34,11 +34,12 @@ export function createSceneCompositor(gl){
  const vs=compile(gl.VERTEX_SHADER,'#version 300 es\nuniform vec4 uRect;uniform vec2 uUvScale;out vec2 uv;out vec2 tuv;void main(){vec2 p=vec2(float(gl_VertexID%2),float(gl_VertexID/2));uv=p;tuv=p*uUvScale;gl_Position=vec4(mix(uRect.xy,uRect.zw,p),0.,1.);}');
  // Rendu V10 : bord de la planète lissé analytiquement (couverture = distance au bord / fwidth, ~1 px, sans MSAA ni FXAA) en vue
  // orbitale ; halo de limbe analytique (exp, épaisseur = liseré du type) éclairé côté jour, base sans soleil faible (≤ #5B).
- // uEdge=(bord lissé 0/1, liseré en fraction du rayon, force du halo, -). En plongée : ancien comportement.
+ // uEdge=(bord lissé 0/1, liseré en fraction du rayon, force du halo, relief en volume V10.7 0/1). En plongée : ancien comportement.
+ // V10.7 : avec le relief en volume, les sommets qui dépassent du cercle (.92) gardent leur couverture rendue (alpha de la cible).
  const fs=compile(gl.FRAGMENT_SHADER,'#version 300 es\nprecision mediump float;in vec2 uv;in vec2 tuv;uniform sampler2D uImage;uniform vec4 uHalo;uniform vec3 uViewLight;uniform vec4 uLocal;uniform vec4 uEdge;out vec4 color;'+
   'void main(){vec4 c=texture(uImage,tuv);vec2 p=mix(uLocal.xy,uLocal.zw,uv);float radius=length(p);'+
   'if(uEdge.x<.5){color=c;if(color.a<.01){if(radius<.915||radius>1.)discard;float h=max(0.,radius-.92);vec3 n=vec3(p/max(radius,.001),0.);float day=smoothstep(-.2,.5,dot(n,normalize(uViewLight)));float a=exp(-h*46.)*(1.-smoothstep(.965,1.,radius))*uHalo.a*(.035+.65*day);if(a<.005)discard;color=vec4(uHalo.rgb,a);}return;}'+
-  'float e=clamp((.92-radius)/max(fwidth(radius),1e-5)+.5,0.,1.);vec3 pc=c.rgb/max(c.a,.001);if(c.a<.01)e=0.;'+
+  'float e=clamp((.92-radius)/max(fwidth(radius),1e-5)+.5,0.,1.);if(uEdge.w>.5)e=max(e,c.a*smoothstep(.915,.93,radius));vec3 pc=c.rgb/max(c.a,.001);if(c.a<.01)e=0.;'+
   'float h=max(0.,radius-.92);vec3 n=vec3(p/max(radius,.001),0.);float day=smoothstep(-.2,.5,dot(n,normalize(uViewLight)));'+
   'float ha=uEdge.y>0.?exp(-h/(max(uEdge.y,.004)*.92*.8))*(1.-smoothstep(.965,1.,radius))*uHalo.a*(.035+(.4+2.*uEdge.z)*day):0.;ha=min(ha,1.);'+
   'float at=e+ha*(1.-e);if(at<.004)discard;color=vec4((pc*e+uHalo.rgb*ha*(1.-e))/at,at);}');
@@ -89,7 +90,7 @@ export function createSceneCompositor(gl){
  if(!adapter.draw(frame))return false;
  const M=old.mask;
  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,old.draw);gl.viewport(old.vp[0],old.vp[1],old.vp[2],old.vp[3]);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.colorMask(M[0],M[1],M[2],M[3]);
- gl.useProgram(program);gl.bindVertexArray(vao);gl.activeTexture(gl.TEXTURE0);gl.bindSampler(0,null);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(imageLoc,0);gl.uniform4fv(rectLoc,rect);gl.uniform2fv(uvScaleLoc,uvScale);gl.uniform4fv(localLoc,local);const lk=frame.fp?frame.fp.look:null,cz=frame.cosmic,orbit=!(cz&&cz.active&&cz.dive>.001);const tint=lk?lk.atmoSRGB:valid3(body.at)?body.at:HALO_DEFAULT;gl.uniform4f(haloLoc,tint[0],tint[1],tint[2],lk?Math.min(1,lk.density):Math.max(0,Math.min(1,Number(body.atmo)||0)));gl.uniform4f(edgeLoc,orbit?1:0,lk?lk.rim:.03,lk?lk.halo:.12,0);gl.uniform3fv(viewLightLoc,frame.viewLight??LIGHT_DEFAULT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return !gl.isContextLost();
+ gl.useProgram(program);gl.bindVertexArray(vao);gl.activeTexture(gl.TEXTURE0);gl.bindSampler(0,null);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(imageLoc,0);gl.uniform4fv(rectLoc,rect);gl.uniform2fv(uvScaleLoc,uvScale);gl.uniform4fv(localLoc,local);const lk=frame.fp?frame.fp.look:null,cz=frame.cosmic,orbit=!(cz&&cz.active&&cz.dive>.001);const tint=lk?lk.atmoSRGB:valid3(body.at)?body.at:HALO_DEFAULT;gl.uniform4f(haloLoc,tint[0],tint[1],tint[2],lk?Math.min(1,lk.density):Math.max(0,Math.min(1,Number(body.atmo)||0)));gl.uniform4f(edgeLoc,orbit?1:0,lk?lk.rim:.03,lk?lk.halo:.12,frame.fp&&frame.fp.relief107?1:0);gl.uniform3fv(viewLightLoc,frame.viewLight??LIGHT_DEFAULT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return !gl.isContextLost();
  }finally{
  const M=old.mask,b=old.blend,v=old.vp,c=old.cc;
  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,old.draw);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,old.read);gl.bindRenderbuffer(gl.RENDERBUFFER,old.rb);gl.viewport(v[0],v[1],v[2],v[3]);gl.useProgram(old.prog);gl.bindVertexArray(old.vao);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,old.tex);gl.bindSampler(0,old.smp);gl.activeTexture(gl.TEXTURE0+old.unit);
