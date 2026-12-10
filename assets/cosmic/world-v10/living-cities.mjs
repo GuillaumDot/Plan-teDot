@@ -282,15 +282,15 @@ export function trafficData(items){
 const TVS=`#version 300 es
 precision highp float;
 layout(location=0) in vec4 iA;layout(location=1) in vec4 iB;layout(location=2) in vec4 iC;
-uniform mat4 uMVP;uniform vec3 uEye;uniform vec3 uLight;uniform float uTime;uniform float uMotion;uniform float uSize;uniform float uFocusCity;uniform float uFocus;
+uniform mat4 uMVP;uniform vec3 uEye;uniform vec3 uLight;uniform float uTime;uniform float uMotion;uniform float uSize;uniform float uFocusCity;uniform float uFocus;uniform vec2 uAud;   // V10.6 : uAud=(basses, kick) en lecture seule, nuls sans V10.6
 out float vA;out vec3 vC;out vec2 vQ;
 void main(){
  vec2 q=vec2(float(gl_VertexID%2)*2.-1.,float(gl_VertexID/2)*2.-1.);vQ=q;
  float t=fract(iA.w+uTime*uMotion*iB.w);vec3 a=normalize(iA.xyz),b=normalize(iB.xyz);
  vec3 up=normalize(mix(a,b,t));vec3 fw=normalize(b-a-up*dot(b-a,up)+vec3(1e-6));vec3 rt=normalize(cross(up,fw));
  float night=1.-smoothstep(-.12,.16,dot(up,normalize(uLight)));float hit=uFocus*step(abs(iC.y-uFocusCity),.5);
- float s=uSize*(1.+.6*hit);vec3 p=up*1.0016+fw*q.y*s*2.2+rt*q.x*s;
- vA=sin(3.14159*t)*(.28+.72*night+.6*hit);vC=mix(vec3(1.,.70,.35),vec3(1.,.86,.55),iC.x);   // sodium jaune-orangé, jamais de bleu
+ float s=uSize*(1.+.6*hit+.22*uAud.x);vec3 p=up*1.0016+fw*q.y*s*2.2+rt*q.x*s;
+ vA=sin(3.14159*t)*(.28+.72*night+.6*hit)*(1.+min(.18*uAud.x+.12*uAud.y,.20));vC=mix(vec3(1.,.70,.35),vec3(1.,.86,.55),iC.x);   // sodium jaune-orangé, jamais de bleu
  gl_Position=dot(up,normalize(uEye))<-.02?vec4(2.,2.,2.,1.):uMVP*vec4(p,1.);
 }`;
 const TFS=`#version 300 es
@@ -302,7 +302,7 @@ export function createTrafficProgram(gl){
  try{for(const [type,src] of [[gl.VERTEX_SHADER,TVS],[gl.FRAGMENT_SHADER,TFS]]){const s=gl.createShader(type);if(!s)throw Error('Traffic shader allocation failed');shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));}
   program=gl.createProgram();for(const s of shaders)gl.attachShader(program,s);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  }catch(e){if(program)gl.deleteProgram(program);throw e;}finally{for(const s of shaders)gl.deleteShader(s);}
- const U=Object.fromEntries(['uMVP','uEye','uLight','uTime','uMotion','uSize','uFocusCity','uFocus'].map(n=>[n,gl.getUniformLocation(program,n)]));
+ const U=Object.fromEntries(['uMVP','uEye','uLight','uTime','uMotion','uSize','uFocusCity','uFocus','uAud'].map(n=>[n,gl.getUniformLocation(program,n)]));
  return {program,U,dispose(){if(program){gl.deleteProgram(program);program=null;}}};
 }
 export function uploadTraffic(gl,items){
@@ -314,10 +314,10 @@ export function uploadTraffic(gl,items){
  }catch(e){if(vao)gl.deleteVertexArray(vao);if(ib)gl.deleteBuffer(ib);throw e;}
  finally{gl.bindVertexArray(oldVAO);gl.bindBuffer(gl.ARRAY_BUFFER,oldArray);}
 }
-export function drawTraffic(gl,prog,mesh,{mvp,eye,light,time=0,motion=1,era=5,growth=1,focusCity=-1,focus=0,size=.0032}){
+export function drawTraffic(gl,prog,mesh,{mvp,eye,light,time=0,motion=1,era=5,growth=1,focusCity=-1,focus=0,size=.0032,bass=0,kick=0}){
  if(!mesh||!prog?.program)return 0;const n=trafficVisible(mesh.count,era,growth);if(!n)return 0;
  const U=prog.U,oldVAO=gl.getParameter(gl.VERTEX_ARRAY_BINDING),blend=gl.isEnabled(gl.BLEND),mask=gl.getParameter(gl.DEPTH_WRITEMASK),src=gl.getParameter(gl.BLEND_SRC_RGB),dst=gl.getParameter(gl.BLEND_DST_RGB),srcA=gl.getParameter(gl.BLEND_SRC_ALPHA),dstA=gl.getParameter(gl.BLEND_DST_ALPHA);
- try{gl.useProgram(prog.program);gl.uniformMatrix4fv(U.uMVP,false,mvp);gl.uniform3fv(U.uEye,eye);gl.uniform3fv(U.uLight,light);gl.uniform1f(U.uTime,time);gl.uniform1f(U.uMotion,motion);gl.uniform1f(U.uSize,size);gl.uniform1f(U.uFocusCity,focusCity);gl.uniform1f(U.uFocus,focus);
+ try{gl.useProgram(prog.program);gl.uniformMatrix4fv(U.uMVP,false,mvp);gl.uniform3fv(U.uEye,eye);gl.uniform3fv(U.uLight,light);gl.uniform1f(U.uTime,time);gl.uniform1f(U.uMotion,motion);gl.uniform1f(U.uSize,size);gl.uniform1f(U.uFocusCity,focusCity);gl.uniform1f(U.uFocus,focus);gl.uniform2f(U.uAud,Math.max(0,Math.min(1,+bass||0)),Math.max(0,Math.min(1,+kick||0)));
   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE);gl.depthMask(false);gl.bindVertexArray(mesh.vao);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);}
  finally{gl.bindVertexArray(oldVAO);if(!blend)gl.disable(gl.BLEND);gl.blendFuncSeparate(src,dst,srcA,dstA);gl.depthMask(mask);}
  return 1;

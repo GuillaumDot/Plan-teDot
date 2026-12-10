@@ -2,6 +2,7 @@
 // aucune texture. Palier 0 : rien ; palier 1 : 128 sans réaction au son ; palier 2+ : 256 / 512, aigus + gerbe sur grosse caisse forte.
 // Positions et mouvements calculés dans le vertex shader à partir de 4 nombres fixes par particule ; l'audio ne déplace rien de façon permanente.
 import {shaderSource,isWebGL2} from './gl-compat.mjs';
+import {v106Flag} from './v106-flags.mjs';   // V10.6 Lot 1 (Dot Son & Com) : PD106 = braises sur les basses (uFam.w), cristaux sur les aigus, gerbes teintées
 export const PARTICLE_MAX=512;
 // V10.5 Lot B : profils par famille (ordre ARCHETYPES : earth, aquatic, rock, volcanic, ice, gas, spectralMetallic).
 // 1 météores (rocheuse, métallique), 2 cristaux de glace, 3 braises (volcanique), 4 poussière d'atmosphère (Terre, océanique, géante).
@@ -43,7 +44,11 @@ void main(){
   if(k<1.5){float ph=fract(uTime*uFam.y+aSeed.x*7.13),on=step(.86,aSeed.w);vec3 tg=normalize(cross(abs(d.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.),d));
    d=normalize(d+tg*ph*.9*on);h+=.06*on;size*=1.+on*(1.+2.*(1.-ph));vis*=mix(1.,smoothstep(0.,.08,ph)*(1.-ph),on);}
   else if(k<2.5){h=1.012+.06*fract(aSeed.z-uTime*uFam.y);size*=.7;}
-  else if(k<3.5){float u=fract(aSeed.z+uTime*uFam.y);h=1.006+.07*u;vis*=1.-u;size*=.8+.4*(1.-u);}
+  else if(k<3.5){float u=fract(aSeed.z+uTime*uFam.y);h=1.006+.07*u;vis*=1.-u;size*=.8+.4*(1.-u);
+#ifdef PD106
+   size*=1.+.45*uFam.w;   // les braises s'embrasent sur les basses
+#endif
+  }
   else{d=normalize(d+vec3(.03*sin(uTime*uFam.y+aSeed.x*9.),0.,.03*cos(uTime*uFam.y+aSeed.y*9.)));alpha*=.7;size*=1.3;}}
 #endif
  float lit=.3+.7*smoothstep(-.15,.45,dot(d,normalize(uLight)));
@@ -51,7 +56,12 @@ void main(){
  vA=alpha*lit*vis*react;
  vC=mix(vec3(1.),uTint,.6);
 #ifdef PD_FX
- vC=mix(vC,uFamC,uFam.z);vA=min(vA,mix(1.,UNLIT_CAP,1.-smoothstep(-.15,.45,dot(d,normalize(uLight)))));   // côté nuit : ≤ #5B
+ vC=mix(vC,uFamC,uFam.z);
+#ifdef PD106
+ if(uFam.x>1.5&&uFam.x<2.5&&burstable<.5)vA*=.8+.5*sin(uTime*9.+aSeed.x*40.)*uPart.y;   // cristaux de glace : scintillent sur les aigus
+ if(burstable>.5&&uFam.x>.5)vC=mix(vec3(1.),uFamC,.85);   // gerbe du kick teintée par la famille (chaleur, glace, poussière)
+#endif
+ vA=min(vA,mix(1.,UNLIT_CAP,1.-smoothstep(-.15,.45,dot(d,normalize(uLight)))));   // côté nuit : ≤ #5B
 #endif
  gl_PointSize=max(1.,size*uPx*(1.+.35*uPart.x*uPart.y));
  gl_Position=uMVP*vec4(d*h,1.);
@@ -62,7 +72,7 @@ void main(){float f=smoothstep(.5,.05,length(gl_PointCoord-.5));float a=clamp(vA
 function seeds(n){const out=new Float32Array(n*4);let t=0x9e3779b9;for(let i=0;i<out.length;i++){t=(t+0x6d2b79f5)|0;let x=Math.imul(t^(t>>>15),1|t);x=(x+Math.imul(x^(x>>>7),61|x))^x;out[i]=((x^(x>>>14))>>>0)/4294967296;}return out;}
 export function createParticleProgram(gl,{search}={}){
  if(!isWebGL2(gl))return null;   // gl_PointSize + attributs seuls : WebGL2 uniquement, comme le compositeur V10
- const web2=true,shaders=[],fx=particleFxFlag(search),PRE=fx?'#define PD_FX 1\n#define UNLIT_CAP '+UNLIT_CAP.toFixed(4)+'\n':'';let program=null,buffer=null,vao=null;
+ const web2=true,shaders=[],fx=particleFxFlag(search),PRE=fx?'#define PD_FX 1\n#define UNLIT_CAP '+UNLIT_CAP.toFixed(4)+'\n'+(v106Flag(search)?'#define PD106 1\n':''):'';let program=null,buffer=null,vao=null;
  function compile(type,src){const s=gl.createShader(type);if(!s)throw Error('Particle shader allocation');shaders.push(s);gl.shaderSource(s,shaderSource(src,type===gl.VERTEX_SHADER?'vertex':'fragment',web2));gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s)||'Particle shader');return s;}
  try{
   program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,PRE+VS));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,FS));gl.linkProgram(program);
@@ -74,12 +84,12 @@ export function createParticleProgram(gl,{search}={}){
  const U=Object.fromEntries(['uMVP','uLight','uTime','uPx','uCount','uPart','uTint','uFam','uFamC'].map(n=>[n,gl.getUniformLocation(program,n)]));
  return {bytes:PARTICLE_MAX*16,fx,
   // Appelé à l'intérieur de la passe V10 (cible hors écran, test de profondeur actif). Rétablit blend et masque de profondeur.
-  draw({mvp,light,time,count,px,reactive,high,burstAge,burstSeed,tint,family=-1}){
+  draw({mvp,light,time,count,px,reactive,high,burstAge,burstSeed,tint,family=-1,bass=0}){
    if(!(count>0))return 0;const wasBlend=gl.isEnabled(gl.BLEND);
    gl.useProgram(program);gl.bindVertexArray(vao);
    gl.uniformMatrix4fv(U.uMVP,false,mvp);gl.uniform3fv(U.uLight,light);gl.uniform3fv(U.uTint,tint);gl.uniform1f(U.uTime,time);gl.uniform1f(U.uPx,px);gl.uniform1f(U.uCount,count);
    gl.uniform4f(U.uPart,reactive?1:0,high,burstAge,burstSeed);
-   if(fx){const k=PARTICLE_FAMILY_KIND[family]|0,o=k*5;gl.uniform4f(U.uFam,k,PROF[o],PROF[o+1],0);gl.uniform3f(U.uFamC,PROF[o+2],PROF[o+3],PROF[o+4]);}
+   if(fx){const k=PARTICLE_FAMILY_KIND[family]|0,o=k*5;gl.uniform4f(U.uFam,k,PROF[o],PROF[o+1],Math.max(0,Math.min(1,+bass||0)));gl.uniform3f(U.uFamC,PROF[o+2],PROF[o+3],PROF[o+4]);}
    gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
    gl.drawArrays(gl.POINTS,0,Math.min(PARTICLE_MAX,count|0));
    gl.depthMask(true);if(!wasBlend)gl.disable(gl.BLEND);return 1;

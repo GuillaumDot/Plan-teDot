@@ -40,16 +40,20 @@ export function ringNormal(body, basis, seed, out){
   const k = Math.hypot(nx, ny, nz) || 1; out[0] = nx / k; out[1] = ny / k; out[2] = nz / k; return out;
 }
 const VS = '#version 300 es\nuniform vec4 uRect;uniform float uOuter;out vec2 p;void main(){vec2 c=vec2(float(gl_VertexID%2),float(gl_VertexID/2));p=(c*2.-1.)*uOuter;gl_Position=vec4(mix(uRect.xy,uRect.zw,c),0.,1.);}';
-const FS = '#version 300 es\nprecision mediump float;in vec2 p;uniform sampler2D uBands;uniform sampler2D uGrain;uniform vec3 uN;uniform vec3 uL;uniform vec4 uK;uniform vec3 uTint;out vec4 o;\n' +
-  // uK=(rayon intérieur, extérieur, grain 0|1, opacité)
+const FS = '#version 300 es\nprecision mediump float;in vec2 p;uniform sampler2D uBands;uniform sampler2D uGrain;uniform vec3 uN;uniform vec3 uL;uniform vec4 uK;uniform vec3 uTint;uniform vec4 uAud;out vec4 o;\n' +
+  // uK=(rayon intérieur, extérieur, grain 0|1, opacité) ; uAud (V10.6, Dot Son & Com) = (basses, médiums, aigus, kick), nul sans V10.6
+
   'void main(){if(abs(uN.z)<.02)discard;float z=-(p.x*uN.x+p.y*uN.y)/uN.z;vec3 P=vec3(p,z);float r=length(P),d=length(p);' +
   'if(r<uK.x||r>uK.y||(d<1.&&z<0.))discard;' +
   'float t=(r-uK.x)/(uK.y-uK.x);vec3 e1=normalize(abs(uN.y)<.9?cross(uN,vec3(0.,1.,0.)):cross(uN,vec3(1.,0.,0.))),e2=cross(uN,e1);float ang=atan(dot(P,e2),dot(P,e1))*.15915494+.5;' +
   'vec2 b=texture(uBands,vec2(.04+.92*t,.37+.01*ang)).rg;float dens=(.6+.4*b.r)*(.5+.5*b.g);' +
   'dens*=1.-.85*(smoothstep(.58,.61,t)*(1.-smoothstep(.64,.67,t)));dens*=smoothstep(0.,.06,t)*(1.-smoothstep(.9,1.,t));' +
-  'if(uK.z>.5)dens*=.7+.6*texture(uGrain,vec2(t*4.,ang*24.)).r;' +
+  'dens*=1.+.12*uAud.x*sin(t*22.-uAud.y*4.);float grain=0.;' +   // onde radiale sur les basses
+  'if(uK.z>.5){grain=texture(uGrain,vec2(t*4.,ang*24.)).r;dens*=.7+.6*grain;}' +
   'float pl=dot(P,uL),q=length(P-uL*pl),lit=pl<0.?smoothstep(.97,1.03,q):1.;' +
   'float sun=.55+.45*abs(dot(uN,uL));vec3 c=uTint*sun*(.75+.5*b.g);' +
+  'c*=1.+lit*(.14*uAud.z*grain+.08*uAud.w);' +   // grain qui scintille côté soleil seulement (aigus, kick) ; l'ombre (sh) reste sous #5B
+
   'vec3 sh=min(uTint*.12,vec3(' + SHADOW_CAP.toFixed(4) + '));c=mix(sh,c,lit);' +
   'float a=clamp(dens*uK.w,0.,1.);if(a<.004)discard;o=vec4(min(c,vec3(1.)),a);}';
 const DEFAULT_TINT = Object.freeze([.86, .78, .64]);
@@ -59,7 +63,7 @@ export function createPlanetRing(gl, {search = '', fetcher = (u, o) => fetch(u, 
   const S = glState(gl), shaders = [];
   let program = null, vao = null, closed = false, loaded = null, draws = 0;
   const tex = [null, null], ready = [false, false];
-  const rect = new Float32Array(4), N = new Float32Array(3), L = new Float32Array(3), K = new Float32Array(4), radii = new Float32Array(2), tint = new Float32Array(3);
+  const AUD = new Float32Array(4), rect = new Float32Array(4), N = new Float32Array(3), L = new Float32Array(3), K = new Float32Array(4), radii = new Float32Array(2), tint = new Float32Array(3);
   const old = {prog: null, vao: null, unit: 0, t0: null, t1: null, s0: null, s1: null, blend: new Uint32Array(6), caps: new Uint8Array(4)};
   const CAPS = [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.STENCIL_TEST];
   function compile(type, src){ const s = gl.createShader(type); if (!s) throw Error('ring shader'); shaders.push(s); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s) || 'ring shader'); return s; }
@@ -78,7 +82,7 @@ export function createPlanetRing(gl, {search = '', fetcher = (u, o) => fetch(u, 
     if (program) gl.deleteProgram(program); if (vao) gl.deleteVertexArray(vao); for (const t of tex) if (t) gl.deleteTexture(t);
     console.warn('[PlanèteDot V10.5] anneaux indisponibles :', e?.message || e); return null;
   } finally { for (const s of shaders) gl.deleteShader(s); gl.bindTexture(gl.TEXTURE_2D, prevTex); gl.activeTexture(gl.TEXTURE0 + prevUnit); }
-  const U = {}; for (const n of ['uRect', 'uOuter', 'uBands', 'uGrain', 'uN', 'uL', 'uK', 'uTint']) U[n] = gl.getUniformLocation(program, n);
+  const U = {}; for (const n of ['uRect', 'uOuter', 'uBands', 'uGrain', 'uN', 'uL', 'uK', 'uTint', 'uAud']) U[n] = gl.getUniformLocation(program, n);
   async function decode(blob){
     if (typeof createImageBitmap === 'function') return createImageBitmap(blob, {colorSpaceConversion: 'none', premultiplyAlpha: 'none'});
     const url = URL.createObjectURL(blob);
@@ -106,9 +110,17 @@ export function createPlanetRing(gl, {search = '', fetcher = (u, o) => fetch(u, 
   function load(){ if (!loaded) loaded = Promise.all([loadOne(0), loadOne(1)]).then(r => r.filter(Boolean).length); return loaded; }
   return {
     preload: load, get ready(){ return ready[0]; }, get draws(){ return draws; },
+    // V10.6 : données de l'ombre de l'anneau sur la planète, en repère objet (objet_i = basis[i] · vue), mêmes conditions que draw().
+    // out = Float32Array(6) (normale xyz, actif, rayon intérieur, extérieur) ; aucune allocation.
+    shadow({body, basis, appType, seed, dive = 0}, out){
+      out[3] = 0; if (closed || dive > .001 || !body || !(body.r > 4) || !basis || !ringRadii(appType, body, radii)) return false;
+      ringNormal(body, basis, seed, N);
+      for (let i = 0; i < 3; i++){ const b = basis[i]; out[i] = b[0] * N[0] + b[1] * N[1] + b[2] * N[2]; }
+      out[3] = 1; out[4] = radii[0]; out[5] = radii[1]; return true;
+    },
     get bytes(){ return (ready[0] ? 256 * 256 * 4 * 4 / 3 : 4) + (ready[1] ? 128 * 128 * 4 * 4 / 3 : 4) | 0; },
     // body : corps V9 de l'appli (x, y, r en px, rk/roll/ringS, rc) ; basis : repère de vue de la planète ; viewLight : soleil en repère de vue.
-    draw({body, basis, viewLight, appType, seed, width, height, tier = 2, dive = 0}){
+    draw({body, basis, viewLight, appType, seed, width, height, tier = 2, dive = 0, aud = null, reduced = false}){
       if (closed || gl.isContextLost() || dive > .001 || !body || !(body.r > 4) || !(width > 0) || !(height > 0)) return false;
       if (!ringRadii(appType, body, radii)) return false;
       if (!loaded) void load();
@@ -116,6 +128,7 @@ export function createPlanetRing(gl, {search = '', fetcher = (u, o) => fetch(u, 
       rect[0] = 2 * (body.x - R) / width - 1; rect[1] = 1 - 2 * (body.y + R) / height; rect[2] = 2 * (body.x + R) / width - 1; rect[3] = 1 - 2 * (body.y - R) / height;
       ringNormal(body, basis, seed, N);
       const lx = viewLight[0], ly = viewLight[1], lz = viewLight[2], ll = Math.hypot(lx, ly, lz) || 1; L[0] = lx / ll; L[1] = ly / ll; L[2] = lz / ll;
+      AUD[0] = aud ? aud[0] : 0; AUD[1] = aud ? aud[1] : 0; AUD[2] = aud ? aud[2] : 0; AUD[3] = aud && !reduced ? aud[4] : 0;   // uAudA.xyz + kick (0 en « réduire les animations »)
       K[0] = radii[0]; K[1] = outer; K[2] = tier >= 1 && ready[1] ? 1 : 0; K[3] = .95;
       const rc = body.rc && body.rc.length === 3 && body.rk ? body.rc : DEFAULT_TINT; tint[0] = rc[0]; tint[1] = rc[1]; tint[2] = rc[2];
       old.prog = S.prog; old.vao = S.vao; old.unit = S.unit; old.t0 = S.tex2[0]; old.t1 = S.tex2[1]; old.s0 = S.smp ? S.smp[0] : null; old.s1 = S.smp ? S.smp[1] : null; old.blend.set(S.blend);
@@ -127,7 +140,7 @@ export function createPlanetRing(gl, {search = '', fetcher = (u, o) => fetch(u, 
         gl.activeTexture(gl.TEXTURE0); gl.bindSampler(0, null); gl.bindTexture(gl.TEXTURE_2D, tex[0]);
         gl.activeTexture(gl.TEXTURE1); gl.bindSampler(1, null); gl.bindTexture(gl.TEXTURE_2D, tex[1]);
         gl.uniform1i(U.uBands, 0); gl.uniform1i(U.uGrain, 1); gl.uniform4fv(U.uRect, rect); gl.uniform1f(U.uOuter, outer);
-        gl.uniform3fv(U.uN, N); gl.uniform3fv(U.uL, L); gl.uniform4fv(U.uK, K); gl.uniform3fv(U.uTint, tint);
+        gl.uniform3fv(U.uN, N); gl.uniform3fv(U.uL, L); gl.uniform4fv(U.uK, K); gl.uniform3fv(U.uTint, tint); gl.uniform4fv(U.uAud, AUD);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); draws++;
         return true;
       } finally {

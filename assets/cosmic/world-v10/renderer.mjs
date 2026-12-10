@@ -15,6 +15,7 @@ import {stormCenter} from './weather.mjs';
 import {createParticleProgram} from './particles.mjs';
 import {WAVE_PERIOD,STORM_PERIOD,particleBudget} from './full-potential.mjs';
 import {planetLook} from './planet-look.mjs';
+import {v106Flag} from './v106-flags.mjs';   // V10.6 Lot 1 : reliefs, ombres des anneaux, stades et musique (PD106) ; ?cpack106=0 : V10.5.0 à l'identique
 export const DIVE_CUT=1;   // 1 = sans éclats, 2 = + sans SSS Glacée, 3 = + sans atmosphère dans le shader (halo du compositeur gardé)
 const families=Object.keys(ARCHETYPES);
 const cullSave=[0,0,0],atmoSave=[null],ZERO4=new Float32Array(4),atmoSd=new Float32Array(4);   // V10.4 : en plongée (DIVE_CUT ≥ 1), calques s1 et aurores coupés   // Perf V10 : sauvegarde réutilisée (aucune allocation)
@@ -24,7 +25,7 @@ const tints=[[.18,.45,1],[.12,.65,1],[.45,.38,.3],[1,.25,.08],[.4,.7,1],[.9,.65,
 // compilé à l'upload, jamais au rendu) ; sans pack, programme V10.3 inchangé en coût.
 export async function createPlanetRenderer(gl,{pack=false}={}){
  if(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<4)throw new Error('Four fragment samplers required');
- const PK=pack?'#define PD_PACK 1\n':'',p=await loadPlanetProgram(gl,{defines:PK}),meshes=new Map(),variants=new Map();let disposed=false,neutral=null,cityProgram=null,vao=null,livingProgram=null,livingBroken=false,trafficProgram=null,trafficBroken=false,particles=null,particlesBroken=false;const fallbackAudio=new Float32Array(8);
+ const V6=pack&&v106Flag(),PK=pack?'#define PD_PACK 1\n'+(V6?'#define PD106 1\n':''):'',RELIEF=V6?.22:.12,p=await loadPlanetProgram(gl,{defines:PK}),meshes=new Map(),variants=new Map();let disposed=false,neutral=null,cityProgram=null,vao=null,livingProgram=null,livingBroken=false,trafficProgram=null,trafficBroken=false,particles=null,particlesBroken=false;const fallbackAudio=new Float32Array(8);
  try{
  if(isWebGL2(gl)){vao=gl.createVertexArray();if(!vao)throw Error('V10 VAO allocation failed');}
  const previous=gl.getParameter(gl.TEXTURE_BINDING_2D);
@@ -85,13 +86,15 @@ export async function createPlanetRenderer(gl,{pack=false}={}){
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_CUBE_MAP,planet.maps.climate);gl.uniform1i(u.uClimate,1);
  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,planet.detail?.texture??neutral);gl.uniform1i(u.uDetail,2);gl.uniform1f(u.uDetailAtlas,planet.detail?.atlas?1:0);gl.uniform1f(u.uDetailInset,planet.detail?.atlas?0.5/planet.detail.width:0);gl.uniform1f(u.uDetailStrength,planet.detail?Math.max(0,Math.min(1,Number(detailStrength)||0)):0);
  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,planet.heightDetail?.texture??neutral);gl.uniform1i(u.uHeight,3);gl.uniform1f(u.uMicroStrength,planet.heightDetail?(tier===0?.25:tier===1?.65:1)*Math.max(0,Math.min(1,Number(microStrength)||0))*Math.max(0,Math.min(1,Number(detailStrength)||0)):0);
- gl.uniformMatrix4fv(u.uMVP,false,mvp);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uLight,light);gl.uniform1f(u.uSunIntensity,Math.max(0,Math.min(3,Number.isFinite(sunIntensity)?sunIntensity:1)));gl.uniform3fv(u.uSunColor,sunColor?.length===3&&Array.from(sunColor).every(Number.isFinite)?sunColor:[1,1,1]);gl.uniform1i(u.uFamily,planet.family);gl.uniform3fv(u.uAtmosphereTint,tints[planet.family]);gl.uniform1f(u.uAtmosphereDensity,planet.profile.base.atmosphere);gl.uniform1f(u.uRelief,planet.profile.base.relief*.12);gl.uniform1f(u.uShadowQuality,tier>=2?1:.35);gl.uniform3fv(u.uStormCenter,planet.stormCenter);gl.uniform1f(u.uTexel,2/planet.size);gl.uniform1f(u.uTime,Number.isFinite(time)?time:0);planet.audioEnergy=visualAudio(planet.audioEnergy,audio,delta);
+ gl.uniformMatrix4fv(u.uMVP,false,mvp);gl.uniform3fv(u.uEye,eye);gl.uniform3fv(u.uLight,light);gl.uniform1f(u.uSunIntensity,Math.max(0,Math.min(3,Number.isFinite(sunIntensity)?sunIntensity:1)));gl.uniform3fv(u.uSunColor,sunColor?.length===3&&Array.from(sunColor).every(Number.isFinite)?sunColor:[1,1,1]);gl.uniform1i(u.uFamily,planet.family);gl.uniform3fv(u.uAtmosphereTint,tints[planet.family]);gl.uniform1f(u.uAtmosphereDensity,planet.profile.base.atmosphere);gl.uniform1f(u.uRelief,planet.profile.base.relief*RELIEF);gl.uniform1f(u.uShadowQuality,tier>=2?1:.35);gl.uniform3fv(u.uStormCenter,planet.stormCenter);gl.uniform1f(u.uTexel,2/planet.size);gl.uniform1f(u.uTime,Number.isFinite(time)?time:0);planet.audioEnergy=visualAudio(planet.audioEnergy,audio,delta);
  // Audio V10 : paquet complet de l'hôte (2 vec4) ; sans paquet (anciens appelants), seul le niveau global existe et les phases suivent le temps.
  const au=fp?.aud?.u??(fallbackAudio[3]=planet.audioEnergy,fallbackAudio[5]=(Number.isFinite(time)?time:0)%WAVE_PERIOD,fallbackAudio[6]=(Number.isFinite(time)?time:0)%STORM_PERIOD,fallbackAudio[7]=1,fallbackAudio);
  gl.uniform4f(u.uAudA,au[0],au[1],au[2],au[3]);gl.uniform4f(u.uAudB,au[4],au[5],au[6],au[7]);
  // Rendu V10 (réalisme) : réglages du type de planète (planet-look.mjs) ; éclats seulement au palier 2.
  const lk=fp?.look||planetLook(-1,planet.family);const dv=cosmic&&cosmic.active&&cosmic.dive>.001?DIVE_CUT:0;   // budget de la plongée : coupes dans l'ordre Dot Visuels (éclats, SSS Glacée, halo)
- gl.uniform4f(u.uLookA,lk.w,lk.rim,lk.halo,tier>=2&&dv<1?lk.flare:0);gl.uniform4f(u.uLookB,dv<2?lk.sss:0,0,lk.sunsetK,dv<3?lk.density:0);gl.uniform3fv(u.uAtmoLin,lk.atmoLin);gl.uniform3fv(u.uSunsetLin,lk.sunsetLin);gl.uniform3fv(u.uNightPre,lk.nightPre);
+ gl.uniform4f(u.uLookA,lk.w,lk.rim,lk.halo,tier>=2&&dv<1?lk.flare:0);gl.uniform4f(u.uLookB,dv<2?lk.sss:0,V6?Math.max(0,Math.min(1,(fp?.era??5)/5)):0,lk.sunsetK,dv<3?lk.density:0);
+ // V10.6 : ombre des anneaux (fp.ring rempli par focused-host avant la composition, Float32Array(6) réutilisé) ; uLookB.y = stade / 5.
+ if(V6){const rg=fp?.ring;if(rg&&rg[3]>.5){gl.uniform4f(u.uRingShadow,rg[0],rg[1],rg[2],1);gl.uniform2f(u.uRingR,rg[4],rg[5]);}else gl.uniform4fv(u.uRingShadow,ZERO4);}gl.uniform3fv(u.uAtmoLin,lk.atmoLin);gl.uniform3fv(u.uSunsetLin,lk.sunsetLin);gl.uniform3fv(u.uNightPre,lk.nightPre);
  // Pack cosmique V10.4 (atmo-layers.mjs, ?cpack=0 : retour) : atlas du pack sur l'unité 4, remise de l'unité après le dessin ; sans pack, mode 0.
  const at=fp?.atmo?.texture?fp.atmo:null;gl.uniform1i(u.uAtmo,4);gl.uniform4fv(u.uAtmoM,at?at.M:ZERO4);
  if(at){gl.uniform4fv(u.uAtmoP,at.P);if(dv>=1){atmoSd[0]=at.S[0];atmoSd[1]=0;atmoSd[2]=at.S[2];atmoSd[3]=0;}gl.uniform4fv(u.uAtmoS,dv>=1?atmoSd:at.S);gl.uniform4fv(u.uAtmoT,at.T);gl.activeTexture(gl.TEXTURE4);atmoSave[0]=gl.getParameter(gl.TEXTURE_BINDING_2D);gl.bindTexture(gl.TEXTURE_2D,at.texture);gl.activeTexture(gl.TEXTURE3);}
@@ -116,14 +119,14 @@ export async function createPlanetRenderer(gl,{pack=false}={}){
  }
  if(fp?.traffic&&tier>=1&&planet.type==='earth'&&!trafficBroken){
   // V10fp interactions : préchauffage du programme et du tampon dès la vue lointaine (comme loadLiving), dessin seulement une fois la géométrie visible.
-  try{if(!trafficProgram)trafficProgram=createTrafficProgram(gl);const mesh=planet.ensureTraffic(tier);if(shown&&mesh)fp.trafficDraws=drawTraffic(gl,trafficProgram,mesh,{mvp,eye,light,time,motion:fp.motion??1,era:fp.era??5,growth:fp.growth??1,focusCity:fp.focusCity??-1,focus:fp.focus??0});}
+  try{if(!trafficProgram)trafficProgram=createTrafficProgram(gl);const mesh=planet.ensureTraffic(tier);if(shown&&mesh)fp.trafficDraws=drawTraffic(gl,trafficProgram,mesh,{mvp,eye,light,time,motion:fp.motion??1,era:fp.era??5,growth:fp.growth??1,focusCity:fp.focusCity??-1,focus:fp.focus??0,bass:V6?au[0]:0,kick:V6&&!fp.reduced?au[4]:0});}
   catch(e){trafficBroken=true;console.warn('[PlanèteDot V10] traffic disabled:',e?.message||e);}
  }
  // Particules : palier 1 = 128 sans réaction au son ; palier 2+ = réaction aux aigus et gerbe sur grosse caisse forte ; palier 0 = rien. Un seul appel POINTS.
  if(geometry&&tier>=1&&fp?.part&&!fp.reduced&&!particlesBroken){
   try{particles??=createParticleProgram(gl)||false;
    if(particles){const pb=particleBudget(tier),reactive=pb.audio&&fp.partAudio!==false,A=fp.aud;
-    fp.draws=(fp.draws||0)+particles.draw({mvp,light,time:Number.isFinite(time)?time:0,count:pb.count,px:Math.max(.8,Math.min(2.2,viewPx/520)),reactive,high:reactive?au[2]:0,burstAge:reactive&&A?A.burstAge:9,burstSeed:A?.burstSeed??0,tint:tints[planet.family],family:planet.family});
+    fp.draws=(fp.draws||0)+particles.draw({mvp,light,time:Number.isFinite(time)?time:0,count:pb.count,px:Math.max(.8,Math.min(2.2,viewPx/520)),reactive,high:reactive?au[2]:0,burstAge:reactive&&A?A.burstAge:9,burstSeed:A?.burstSeed??0,bass:V6&&reactive?au[0]:0,tint:tints[planet.family],family:planet.family});
     if(vao)gl.bindVertexArray(vao);}}
   catch(e){particlesBroken=true;console.warn('[PlanèteDot V10] particles disabled:',e?.message||e);}}
  });
