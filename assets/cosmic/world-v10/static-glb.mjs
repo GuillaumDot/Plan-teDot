@@ -6,6 +6,12 @@ export const MODEL_VERTEX_STRIDE=11;
 const clamp01=x=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):1;
 export const CITY_MODEL_PATH='assets/cosmic/world/world-v11/cottage-00.glb';
 export const CITY_MODEL_PATHS=Object.freeze({cottage:CITY_MODEL_PATH,tower:'assets/cosmic/world/world-v11/tower-00.glb',factory:'assets/cosmic/world/world-v11/factory-00.glb'});
+// V10.5 Lot B : 8 repères world-v11 de plus (variantes 00 vérifiées sur disque, sans doublon chalet==cottage ni market==station),
+// seulement sous ?world10=1&cosmic=1 ; retours ?cpack105=0, ?cpackLand=0 (ou ?cpack=0) : jeu V10.4.1 de 3 modèles.
+const V11='assets/cosmic/world/world-v11/';
+export const LANDMARK_EXTRA_KINDS=Object.freeze(['castle','lighthouse','windmill','church','townhouse','greenhouse','barn','station']);
+export const CITY_MODEL_PATHS_V105=Object.freeze({...CITY_MODEL_PATHS,...Object.fromEntries(LANDMARK_EXTRA_KINDS.map(k=>[k,V11+k+'-00.glb']))});
+export const landFlag=(search=globalThis.location?.search)=>{try{const q=new URLSearchParams(search||'');return q.get('world10')==='1'&&q.get('cosmic')==='1'&&!['cpack','cpack105','cpackLand'].some(k=>q.get(k)==='0');}catch(_){return false;}};
 const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 function mul(a,b){return Array.from({length:16},(_,i)=>{const col=i>>2,row=i%4;return a[row]*b[col*4]+a[4+row]*b[col*4+1]+a[8+row]*b[col*4+2]+a[12+row]*b[col*4+3];});}
 function point(m,p){return [0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i]);}
@@ -58,11 +64,12 @@ export function decodeStaticGLB(buffer,{maxTriangles=MODEL_TRIANGLE_BUDGET}={}){
  return {vertices:new Float32Array(vertices),triangles,min,max};
 }
 export async function loadCityModel({signal,kind='cottage'}={}){
- if(!Object.hasOwn(CITY_MODEL_PATHS,kind))throw new RangeError('Unknown city model');
- const response=await fetch(new URL('../../../'+CITY_MODEL_PATHS[kind],import.meta.url),{signal});
- if(!response.ok){trackResource(CITY_MODEL_PATHS[kind],'failed');throw Error('City GLB HTTP '+response.status);}
+ const P=Object.hasOwn(CITY_MODEL_PATHS,kind)?CITY_MODEL_PATHS:CITY_MODEL_PATHS_V105;
+ if(!Object.hasOwn(P,kind))throw new RangeError('Unknown city model');
+ const response=await fetch(new URL('../../../'+P[kind],import.meta.url),{signal});
+ if(!response.ok){trackResource(P[kind],'failed');throw Error('City GLB HTTP '+response.status);}
  const buffer=await response.arrayBuffer();if(signal?.aborted)throw new DOMException('Aborted','AbortError');
- const model=decodeStaticGLB(buffer);trackResource(CITY_MODEL_PATHS[kind],'ready',buffer.byteLength);return model;
+ const model=decodeStaticGLB(buffer);trackResource(P[kind],'ready',buffer.byteLength);return model;
 }
 
 export async function loadCityModels(options={}){
@@ -71,5 +78,6 @@ export async function loadCityModels(options={}){
   if(options.signal?.aborted)throw new DOMException('Aborted','AbortError');
   try{models[kind]=await loadCityModel({...options,kind});}catch(e){if(options.signal?.aborted)throw e;if(kind==='cottage')throw e;console.warn('Optional city model fallback:',kind,e.message);}
  }
+ if(landFlag(options.search))await Promise.all(LANDMARK_EXTRA_KINDS.map(kind=>loadCityModel({signal:options.signal,kind}).then(m=>{models[kind]=m;},e=>{if(options.signal?.aborted)throw e;console.warn('Optional V10.5 landmark fallback:',kind,e.message);})));
  return models;
 }

@@ -45,14 +45,14 @@ const ZERO=Object.freeze({files:0,atlases:0});
 // cosmic-layer n'a pas de minuteur (règle Phase 5) : le sondage de resState se fait ici.
 async function waitPack(c,ms){const s=Date.now();let st=c.warm();while(st==='idle'||st==='loading'){if(Date.now()-s>ms)break;await new Promise(r=>setTimeout(r,40));st=c.resState;}return st;}
 // Corps de host.preload (focused-host.mjs) : quatre chantiers en parallèle, chacun gardé, progression pondérée.
-export async function hostPreload({adapter,cosmic,atmoL,descriptors=[],wanted=[],tier=2,limit=2,fetcher},onProgress=()=>{}){
- const W=[.2,.3,.2,.3],part=[0,0,0,0],errors=[],out={ok:true,errors,warm:null,prewarm:null,atmo:ZERO,worlds:0,assets:null};
+export async function hostPreload({adapter,cosmic,atmoL,ringL=null,descriptors=[],wanted=[],tier=2,limit=2,fetcher},onProgress=()=>{}){
+ const W=[.2,.3,.2,.3],part=[0,0,0,0],errors=[],out={ok:true,errors,warm:null,prewarm:null,atmo:ZERO,rings:0,worlds:0,assets:null};
  const set=(i,f)=>{part[i]=Math.max(part[i],Math.min(1,f));onProgress(part.reduce((s,v,k)=>s+v*W[k],0));};
  const job=async(i,fn)=>{try{return await fn(f=>set(i,f));}catch(e){errors.push(String(e?.message||e));out.ok=false;return null;}finally{set(i,1);}};
  await Promise.all([
   job(0,async()=>{out.warm=cosmic?await waitPack(cosmic,7000):'off';}),
   job(1,async()=>{out.prewarm=await adapter.prewarm?.();}),
-  job(2,async f=>{out.atmo=atmoL?await atmoL.preload(wanted.slice(0,MAX_PLANETS),f):ZERO;}),
+  job(2,async f=>{const rg=ringL?.preload?.();out.atmo=atmoL?await atmoL.preload(wanted.slice(0,MAX_PLANETS),f):ZERO;out.rings=rg?await rg:0;}),   // V10.5 : textures des anneaux avec le pack
   job(3,async f=>{
    const paths=new Set(),todo=descriptors.slice(0,limit);let k=0;
    for(const d of todo){const w=await adapter.warm?.(d);if(w){out.worlds++;for(const p of assetsForWorld(w,{tier}))paths.add(p);}f(.5*++k/todo.length);}
