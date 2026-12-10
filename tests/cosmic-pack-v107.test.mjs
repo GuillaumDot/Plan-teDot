@@ -84,7 +84,7 @@ test('V10.7 · Lot 2 : verre unique des messages de zone, sans flou, entrée .42
 
 test('V10.7 · verrous : version, index.html minimal, 7 RAF, fichiers ≤ 350, cosmic-layer/ground intouchés, RELAIS ≤ 150', () => {
   const html = read('index.html');
-  assert.match(html, /<meta name="pd-version" content="10\.7\.0">/);
+  assert.match(html, /<meta name="pd-version" content="10\.7\.1">/);
   for (const f of ['zone-bubbles.mjs?v=10.7.0', 'apple-ui.mjs?v=10.7.0', 'focused-host.mjs?v=10.7.0', 'preload-pack.mjs?v=10.7.0']) assert.ok(html.includes(f), f);
   assert.equal((html.match(/requestAnimationFrame/g) || []).length, 7);
   assert.ok(!/1e8bf1/i.test(html)); assert.doesNotMatch(html, /backdrop-filter\s*:\s*(?!none)/i); assert.ok(!/absente? depuis/.test(html));
@@ -99,7 +99,7 @@ test('V10.7 · verrous : version, index.html minimal, 7 RAF, fichiers ≤ 350, c
     assert.ok(!changed.includes(W + 'cosmic-layer.mjs') && !changed.includes(W + 'cosmic-ground.mjs'));
     const d = execFileSync('git', ['diff', '-U0', '1a5aa92', '--', 'index.html'], {cwd: new URL('.', root), encoding: 'utf8'}).split('\n');
     const added = d.filter(l => l.startsWith('+') && !l.startsWith('+++')), removed = d.filter(l => l.startsWith('-') && !l.startsWith('---'));
-    assert.ok(added.length <= 8 && removed.length <= 8, 'diff : ' + added.length + '/' + removed.length);
+    assert.ok(added.length <= 8 + 19 && removed.length <= 8 + 19, 'diff : ' + added.length + '/' + removed.length);   // V10.7.1 : +19/+19 crochets de la story fluide (verrouillés par story-recording-v1071.test.mjs)
     assert.ok(!/og:|twitter:|MediaSession|mediaSession|visibilitychange|requestAnimationFrame|backdrop-filter|1e8bf1/i.test(added.concat(removed).join('\n')));
   } catch (e){ if (e.code === 'ERR_ASSERTION') throw e; }
 });

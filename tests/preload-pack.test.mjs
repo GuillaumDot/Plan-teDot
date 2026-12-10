@@ -113,7 +113,7 @@ test('program : variantAsync lance toutes les liaisons avant de lire un statut (
 });
 test('contrats de fichiers : ≤ 350 lignes, version 10.4.1 partout, pastille sans « absente depuis », aucune dépendance', () => {
   for (const f of ['assets/cosmic/world-v10/preload-pack.mjs', 'assets/cosmic/world-v10/cosmic-layer.mjs', 'assets/cosmic/world-v10/atmo-layers.mjs', 'assets/cosmic/world-v10/renderer.mjs', 'assets/cosmic/world-v10/program.mjs', 'assets/cosmic/world-v10/cosmic-social.mjs']) assert.ok(read(f).split('\n').length <= 351, f);
-  const html = read('index.html'); assert.match(html, /name="pd-version" content="10\.7\.0"/); assert.ok(!/world-v10\/[a-z-]+\.mjs\?v=10\.4\.0/.test(html));
+  const html = read('index.html'); assert.match(html, /name="pd-version" content="10\.7\.1"/); assert.ok(!/world-v10\/[a-z-]+\.mjs\?v=10\.4\.0/.test(html));
   for (const f of ['focused-host', 'app-adapter', 'cosmic-layer', 'atmo-layers', 'renderer', 'program']) assert.ok(!/\?v=10\.4\.0/.test(read('assets/cosmic/world-v10/' + f + '.mjs')), f);
   assert.ok(!/absente? depuis|awayHours/.test(read('assets/cosmic/world-v10/cosmic-social.mjs')) && !/awayHours/.test(read('src/world/constellation-codec.mjs')));
   assert.ok(!/backdrop-filter/.test(read('assets/cosmic/world-v10/preload-pack.mjs')) && !/AudioContext|mediaSession|visibilitychange/.test(read('assets/cosmic/world-v10/preload-pack.mjs')));
