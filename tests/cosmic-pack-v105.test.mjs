@@ -72,7 +72,7 @@ test('verrous : fichiers .mjs touchés ≤ 350 lignes, cosmic-layer.mjs inchang�
   try {
     const changed = execFileSync('git', ['diff', '--name-only', 'f73f4c2', '--', W + 'cosmic-layer.mjs', 'src/'], {cwd: new URL('.', root), encoding: 'utf8'}).trim().split('\n').filter(Boolean);
     assert.ok(!changed.includes(W + 'cosmic-layer.mjs'), 'cosmic-layer.mjs inchangé depuis V10.4.1');
-    for (const f of changed) assert.ok(['src/ui/thumb-hud.mjs', 'src/ui/tap-ripple.mjs', 'src/ui/constellation-dots.mjs'].includes(f), 'src/ : seulement l\'interface du Lot C (' + f + ')');
+    for (const f of changed) assert.ok(['src/ui/thumb-hud.mjs', 'src/ui/tap-ripple.mjs', 'src/ui/constellation-dots.mjs', 'src/ui/apple-ui.mjs'].includes(f), 'src/ : seulement l\'interface du Lot C (' + f + ')');
   } catch (e){ if (e.code === 'ERR_ASSERTION') throw e; }   // sans git (archive) : vérifications ci-dessus seulement
 });
 
@@ -218,15 +218,15 @@ test('Lot C · HUD à 35 % en rotation : une classe au changement, retour ?cpack
   host.spin = true; h.frame(true, true); h.frame(true, true); assert.ok(cl.has('pdHudSpin')); assert.equal(h.stats.dims, 1, 'une seule écriture');
   host.spin = false; h.frame(true, false); assert.ok(!cl.has('pdHudSpin')); h.dispose();
 });
-test('Lot C · index.html : #pdLive, #sheet sans aria-live, un seul contour de focus, boutons nommés, 10.5.0 partout', () => {
+test('Lot C · index.html : #pdLive, #sheet sans aria-live, un seul contour de focus, boutons nommés, 10.5.0 puis 10.6.0', () => {
   const html = read('index.html');
   assert.match(html, /<p id="pdLive" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\);white-space:nowrap"><\/p>/);
   assert.match(html, /<section id="sheet" class="glass off">/); assert.ok(html.includes("pdLiveSay(t ? t.title + (p ? ' · ' + p.name : '') : '')"));
   assert.ok(!html.includes('rgba(167,212,255,.8)'), 'doublon de focus retiré');
   assert.equal((html.match(/:focus-visible\{outline:2px solid/g) || []).length, 1);
   assert.ok(!/<button class="x" id="mpX">/.test(html), 'mpX nommé');
-  assert.match(html, /name="pd-version" content="10\.5\.0"/);
-  assert.ok(html.includes("focused-host.mjs?v=10.5.0") && html.includes("preload-pack.mjs?v=10.5.0") && html.includes("tap-ripple.mjs?v=10.5.0") && html.includes("constellation-dots.mjs?v=10.5.0"));
+  assert.match(html, /name="pd-version" content="10\.6\.0"/);   // V10.6.0 (Lot 3) : version et hôte relevés, modules V10.5 inchangés
+  assert.ok(html.includes("focused-host.mjs?v=10.6.0") && html.includes("preload-pack.mjs?v=10.6.0") && html.includes("tap-ripple.mjs?v=10.5.0") && html.includes("constellation-dots.mjs?v=10.5.0"));
   assert.ok(html.includes("!['cpack', 'cpack105', 'cpackUi'].some(k => PD10_QUERY.get(k) === '0')) Promise.all([import('./src/ui/tap-ripple.mjs"), 'V9 : jamais chargé sans drapeaux');
   assert.ok(html.includes("get spin(){ return dragging || PIV.w > .05; }"));
   assert.ok(!/absente? depuis/.test(html)); assert.doesNotMatch(html, /backdrop-filter\s*:\s*(?!none)/i, 'seulement des remises à none');
