@@ -8,7 +8,9 @@
 // à la sélection, sans plantage). La couverture MediaSession (cover-art) n'est pas touchée.
 import {resolveTerrain} from './catalog.mjs';
 import {EARTH_DETAIL_TILES} from './terrain-texture.mjs';
-import {CITY_MODEL_PATHS} from './static-glb.mjs';
+import {CITY_MODEL_PATHS,CITY_MODEL_PATHS_V105} from './static-glb.mjs';
+import {allRecipeFiles} from './atmo-layers.mjs';
+import {v106Flag} from './v106-flags.mjs';
 import {VEGETATION_PATHS} from './vegetation.mjs';
 import {livingPlacement,livingBatches,modelPath} from './living-cities.mjs';
 import {canonicalPath} from './resource-registry.mjs';
@@ -62,7 +64,7 @@ export async function hostPreload({adapter,cosmic,atmoL,ringL=null,descriptors=[
  return out;
 }
 // Appelé par index.html : état partagé avec l'écran de chargement (PDPRE.p, PDPRE.done) et garde de BUDGET_MS.
-export async function runPreload(state,{getHost,wanted=()=>[],appTier,mobile=true,budgetMs=BUDGET_MS,now=()=>Date.now(),setT=setTimeout,clearT=clearTimeout}){
+export async function runPreload(state,{getHost,wanted=()=>[],appTier,mobile=true,budgetMs=BUDGET_MS,now=()=>Date.now(),setT=setTimeout,clearT=clearTimeout,search=globalThis.location?.search,background={}}){
  state.on=true;state.t0=now();state.p=0;state.done=false;
  const end=ok=>{if(state.done)return;state.done=true;state.ok=ok;state.p=1;state.ms=Math.round(now()-state.t0);};
  const timer=setT(()=>{state.late=true;end(false);},budgetMs);
@@ -73,5 +75,39 @@ export async function runPreload(state,{getHost,wanted=()=>[],appTier,mobile=tru
   end(!!state.result&&state.result.ok);
  }catch(e){state.error=String(e?.message||e);end(false);}
  finally{clearT(timer);}
+ if(backgroundEnabled(search))state.bg=scheduleBackgroundPreload({search,...background});   // V10.6 Lot 2 : suite au repos, hors écran de chargement
  return state;
+}
+// V10.6 Lot 2 (fluidité) : après runPreload, les 11 repères world-v11 (CITY_MODEL_PATHS_V105), les terrains rares (volcanique, alien,
+// polaire, désert, île) et les PNG du pack encore froids sont lus un par un pendant les temps morts (requestIdleCallback, sinon
+// setTimeout 1,2 s), jamais pendant un geste (busy()), sans nouvelle boucle d’image (RAF) ; toute erreur est avalée (aucun blocage possible).
+export const BG_RARE_TYPES=Object.freeze(['volcanic','spectralMetallic','ice','rock','aquatic']),BG_FALLBACK_MS=1200,BG_MIN_IDLE_MS=8;
+export const backgroundEnabled=search=>preloadEnabled(search)&&v106Flag(search);
+export function backgroundPreloadList(){
+ const out=new Set(Object.values(CITY_MODEL_PATHS_V105)),warm=new Set(allRecipeFiles({atmo:true,fx:true}));
+ for(const t of BG_RARE_TYPES){try{const a=resolveTerrain(t);if(a){out.add(a.albedo);out.add(a.height);}}catch(_){}}
+ const A='assets/cosmic/world/atmosphere/';
+ for(const k of ['cloud','dust','gas','spectral'])for(let i=0;i<8;i++){const f=A+k+'_0'+i+'.png';if(!warm.has(f))out.add(f);}
+ for(const m of ['reef','strata','ringdust'])out.add('assets/cosmic/world/detail-masks-v09/'+m+'.png');
+ return [...out].filter(Boolean);
+}
+export function scheduleBackgroundPreload({search=globalThis.location?.search,paths=null,fetcher=(u,o)=>fetch(u,o),busy=()=>false,ric=globalThis.requestIdleCallback,setT=setTimeout,clearT=clearTimeout,base=import.meta.url}={}){
+ const st={queue:[],done:0,failed:0,bytes:0,cancelled:false,finished:false,promise:null,cancel:null};
+ if(!backgroundEnabled(search)){st.finished=true;st.promise=Promise.resolve(st);st.cancel=()=>{};return st;}
+ try{st.queue=[...(paths||backgroundPreloadList())];}catch(_){st.queue=[];}
+ let timer=null,resolve;st.promise=new Promise(r=>{resolve=r;});
+ const finish=()=>{if(!st.finished){st.finished=true;resolve(st);}};
+ const next=()=>{if(st.cancelled)return finish();if(!st.queue.length)return finish();
+  try{if(typeof ric==='function')ric(step,{timeout:BG_FALLBACK_MS*4});else timer=setT(()=>step(null),BG_FALLBACK_MS);}catch(_){finish();}};
+ const step=async dl=>{
+  if(st.cancelled)return finish();
+  let idle=true;try{idle=!busy()&&(!dl||typeof dl.timeRemaining!=='function'||dl.didTimeout||dl.timeRemaining()>=BG_MIN_IDLE_MS);}catch(_){idle=true;}
+  if(!idle)return next();
+  const p=st.queue.shift();
+  try{const r=await fetcher(new URL('../../../'+p,base));if(r&&r.ok)st.bytes+=(await r.arrayBuffer()).byteLength;else st.failed++;}catch(_){st.failed++;}
+  st.done++;next();
+ };
+ st.cancel=()=>{st.cancelled=true;try{if(timer!==null)clearT(timer);}catch(_){}finish();};
+ next();
+ return st;
 }

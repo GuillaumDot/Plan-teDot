@@ -4,6 +4,7 @@
 // (scene-bridge.mjs : la sphère y a un rayon de 0,92, la partie visible de l'écran y est le rectangle de visibleWindow).
 // À plongée 0, la projection reproduit l'orthographique historique (sceneFrame) : la plongée commence sans saut.
 import {createSprings, springStep, springSnap, SP} from './cosmic-spring.mjs';
+import {v106Flag} from './v106-flags.mjs';   // V10.6 Lot 2 (Dot Design) : inertie adaptative et aimantation des paliers (?cpack106=0 : V10.5.0)
 export const UNIT = 1 / 600;            // 1 u (un adulte) en rayons planétaires : échelle « maquette », planète de 600 u de rayon
 export const DIVE_P3 = .6;              // valeur de plongée de la vue 3/4
 export const DIVE_FAR = 1000;           // rayons : à cette distance, la perspective ne se distingue pas de l'orthographique (écart < 0,1 %)
@@ -18,6 +19,12 @@ export const DIVE_PZ_TOP = .2, DIVE_PZ_MIN = .08;
 // Phase 5 · inertie du cap (option spring de createDiveCamera) : au relâché du doigt, la vitesse de lacet du geste glisse vers celle de
 // la platine par un ressort critique (98 % en ≈ 0,9 s) au lieu de s'arrêter net. Vitesse du geste bornée à 3 rad/s (saut de planète).
 export const YAW_OMEGA = 6.5, YAW_RATE_MAX = 3, YAW_GROUND_CUT = .4;   // plafond : 3 rad/s en vue 3/4, 1,8 rad/s au ras du sol (mal des transports)
+// V10.6 Lot 2 : ω du cap = lerp(4,8 ; 8,0 ; p4) (glisse ≈ 1,2 s en vue 3/4, arrêt ferme ≈ 0,73 s au ras du sol) ; au relâché, la plongée
+// s'aimante sur un palier (ressort ω = 6,5, ≈ 0,9 s, rendu au doigt dès le geste suivant). Coupé en « réduire les animations ».
+export const YAW_OMEGA_P3 = 4.8, YAW_OMEGA_P4 = 8.0, SNAP_OMEGA_FREE = 6.5, SNAP_MIN = 1e-4;
+export function yawOmegaAt(p4) { const t = p4 > 0 ? (p4 < 1 ? p4 : 1) : 0; return YAW_OMEGA_P3 + (YAW_OMEGA_P4 - YAW_OMEGA_P3) * t; }
+// Palier visé au relâché : < 0,12 → orbite, [0,45 ; 0,72] → vue 3/4 (DIVE_P3), > 0,85 → ras du sol (hors gazeuse) ; sinon pas d'aimant (-1).
+export function diveSnapTarget(d, gas = false) { return d < .12 ? 0 : d >= .45 && d <= .72 ? DIVE_P3 : d > .85 && !gas ? 1 : -1; }
 const clamp01 = x => x > 0 ? (x < 1 ? x : 1) : 0;
 const smoother = x => { const t = clamp01(x); return t * t * t * (t * (t * 6 - 15) + 10); };
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -47,7 +54,8 @@ export function pointUnderWindow(R0, U0, F0, cx, cy, out) {
   const qz = Math.sqrt(Math.max(0, 1 - qx * qx - qy * qy));
   return setNorm(out, R0[0] * qx + U0[0] * qy + F0[0] * qz, R0[1] * qx + U0[1] * qy + F0[1] * qz, R0[2] * qx + U0[2] * qy + F0[2] * qz);
 }
-export function createDiveCamera({spring = false} = {}) {
+export function createDiveCamera({spring = false, search = globalThis.location?.search} = {}) {
+  const V6 = v106Flag(search), SN = createSprings(1, SNAP_OMEGA_FREE);   // SN : X = décalage d'aimantation ajouté à la plongée reçue
   const R0 = new Float64Array(3), U0 = new Float64Array(3), F0 = new Float64Array(3), prevF = new Float64Array(3), P = new Float64Array(3);
   const S = new Float64Array(3), N = new Float64Array(3), E = new Float64Array(3), Nh = new Float64Array(3), down = new Float64Array(3);
   const F = new Float64Array(3), Uc = new Float64Array(3), Rc = new Float64Array(3), hint = new Float64Array(3), C = new Float64Array(3), T = new Float64Array(3), tmp = new Float64Array(3);
@@ -57,18 +65,25 @@ export function createDiveCamera({spring = false} = {}) {
   // Phase 5 · zéro allocation : scalaires d'une image dans un Float64Array (une variable de fermeture « let » qui reçoit un double
   // alloue un nombre en boîte à chaque écriture) ; la fin du calcul (frame) est une fonction à part, sans argument flottant : le budget
   // d'intégration du JIT (V8) ne suffisait plus pour update() entière, et chaque appel non intégré de lerp/setNorm mettait ses doubles en boîte.
-  const W = new Float64Array(20);   // 0 lacet, 1 repos, 2.. scalaires passés à frame()
-  const YAW = 0, IDLE = 1, WB = 2, WLW = 3, WHT = 4, WCY = 5, WSY = 6, WA = 7, WPI = 8, WD = 9, WF = 10, WHAND = 11, WHX = 12, WHY = 13, WCX = 14, WCYW = 15, WDV = 16, WE1 = 17, WE2 = 18;
+  const W = new Float64Array(22);   // 0 lacet, 1 repos, 2.. scalaires passés à frame()
+  const YAW = 0, IDLE = 1, WB = 2, WLW = 3, WHT = 4, WCY = 5, WSY = 6, WA = 7, WPI = 8, WD = 9, WF = 10, WHAND = 11, WHX = 12, WHY = 13, WCX = 14, WCYW = 15, WDV = 16, WE1 = 17, WE2 = 18, WSN = 19, WSG = 20, WSD = 21;
   const YS = createSprings(1, YAW_OMEGA);   // X = vitesse de lacet (rad/s), cible = platine
-  function reset() { active = false; hasPrev = false; W[YAW] = 0; YS[SP.X] = YS[SP.V] = 0; out.hasSite = false; out.siteKey = -1; }
+  function reset() { active = false; hasPrev = false; W[YAW] = 0; YS[SP.X] = YS[SP.V] = 0; SN[SP.X] = SN[SP.V] = 0; out.hasSite = false; out.siteKey = -1; }
   // basis = [x, y, z] de sceneFrame (coordonnées vue des axes objet) ; win = fenêtre locale [x0, y0, x1, y1] ou null (carré entier).
   // pick(P, out) : choisit le site de la plongée près de P (renvoie une clé >= 0 si un foyer y est posé, sinon -1 et laisse out = P).
   // lock (LOT 6, Diorama Nord du Blitz) : {w 0..1, x, y, z (cible, repère du site, u), pitch, fov, halfW, halfH (grille, u), shift, below} :
   // la vue glisse vers un cadrage 3/4 tourné vers le nord, la grille entière dans la largeur, sa cible à shift (fenêtre, -1..1).
-  function update({basis, win = null, dive = 0, dt = 0, gesture = false, reduced = false, pick = null, lock = null}) {
-    const d = clamp01(dive);
-    if (!(d > 0)){ W[IDLE] += dt > 0 ? dt : 0; if (W[IDLE] > .5) reset(); return null; }
+  // V10.6 : l'aimantation tourne avant le corps (core), dans sa propre fonction : ajoutée à core, elle dépassait le budget d'intégration
+  // du JIT (lerp/smooth non intégrés = décimaux en boîte). core lit la plongée effective dans W[WSN] (aucun décimal passé en argument).
+  function update(inp) {
+    if (V6){ const d0 = clamp01(inp.dive), t = inp.dt, lk = inp.lock; W[WSN] = d0; W[WSD] = t > 0 ? t : 0; if (d0 > 0) snapStep(!!inp.gesture, !!inp.reduced || !!(lk && lk.w > 0), !!inp.gas); }
+    return core(inp);
+  }
+  function core({basis, win = null, dive = 0, dt = 0, gesture = false, reduced = false, pick = null, lock = null}) {
+    const d0 = clamp01(dive);
+    if (!(d0 > 0)){ W[IDLE] += dt > 0 ? dt : 0; if (W[IDLE] > .5) reset(); return null; }
     W[IDLE] = 0;
+    const d = V6 ? W[WSN] : d0;
     if (!Array.isArray(basis) || basis.length !== 3) return null;
     for (let k = 0; k < 3; k++){ R0[k] = basis[k][0]; U0[k] = basis[k][1]; F0[k] = basis[k][2]; }
     const hand = dot(cross(tmp, U0, F0), R0) < 0 ? -1 : 1;
@@ -99,6 +114,7 @@ export function createDiveCamera({spring = false} = {}) {
     }
     else if (spring && !gesture && yawW > 0){   // relâché : la vitesse du geste rejoint la platine (0 en « réduire les animations »)
       YS[SP.TARGET] = reduced ? 0 : DIVE_VIEW.turntable * yawW; YS[SP.DT] = dts;
+      if (V6) YS[SP.OMEGA] = YAW_OMEGA_P3 + (YAW_OMEGA_P4 - YAW_OMEGA_P3) * e2;   // V10.6 : ω adaptatif selon p4 (0 alloc)
       if (reduced) springSnap(YS, 0); else springStep(YS, 0);   // « réduire les animations » : arrêt net, pas d'élan
       W[YAW] += YS[SP.X] * dts;
     }
@@ -121,6 +137,19 @@ export function createDiveCamera({spring = false} = {}) {
     W[WA] = smooth(0, .55, s1); W[WB] = smooth(.04, .5, s1); W[WHT] = lerp(DIVE_VIEW.targetHeight * e1, lw > 0 ? lock.y : 0, lw) * UNIT; W[WCY] = Math.cos(y); W[WSY] = Math.sin(y);
     W[WLW] = lw; W[WPI] = pitch; W[WD] = D; W[WF] = f; W[WHAND] = hand; W[WHX] = hx; W[WHY] = hy; W[WCX] = cx; W[WCYW] = cy; W[WDV] = d; W[WE1] = e1; W[WE2] = e2;
     return frame(lock);
+  }
+  // V10.6 Lot 2 · aimantation des paliers : au doigt le décalage SN revient à 0 (ω 10 = DIVE_OMEGA), au relâché il vise le palier (ω 6,5) ;
+  // « réduire les animations » et Diorama Nord : aucun aimant (V10.5). Même règle que diveSnapTarget, écrite à la main (aucun décimal passé).
+  function snapStep(gesture, off, gas) {
+    const d0 = W[WSN];
+    if (off){ SN[SP.X] = SN[SP.V] = 0; return; }
+    W[WSG] = gesture ? -1 : d0 < .12 ? 1e-4 : d0 >= .45 && d0 <= .72 ? .6 : d0 > .85 && !gas ? 1 : -1;   // littéraux plutôt que constantes de module (mêlée à un décimal, une constante de module le met en boîte)
+    // ressort critique (même solution fermée que cosmic-spring.springStep), écrit sur place : X = décalage, V = vitesse
+    const tg = W[WSG] < 0 ? 0 : W[WSG] - d0, om = gesture ? 10 : 6.5, h = W[WSD] < .1 ? W[WSD] : .1;
+    const x0 = SN[0] - tg, k = SN[1] + om * x0, e = Math.exp(-om * h);
+    SN[0] = tg + (x0 + k * h) * e; SN[1] = (SN[1] - om * k * h) * e; SN[2] = tg;
+    if (Math.abs(SN[0] - tg) < 1e-4 && Math.abs(SN[1]) < 1e-3){ SN[0] = tg; SN[1] = 0; if (W[WSG] >= 0){ W[WSN] = W[WSG]; return; } }
+    W[WSN] = d0 + SN[0]; if (W[WSN] < 1e-4) W[WSN] = 1e-4; else if (W[WSN] > 1) W[WSN] = 1;
   }
   function frame(lock) {
     const a = W[WA], b = W[WB], hT = W[WHT], cy0 = W[WCY], sy0 = W[WSY], lw = W[WLW], pitch = W[WPI], D = W[WD], f = W[WF], hand = W[WHAND];
@@ -153,5 +182,5 @@ export function createDiveCamera({spring = false} = {}) {
     out.near = near; out.far = far; out.altitude = alt / UNIT; out.dive = d; out.p3 = e1; out.p4 = e2 * (1 - lw); out.pitch = pitch; out.focal = f;
     return out;
   }
-  return {update, reset, get active() { return active; }};
+  return {update, reset, get active() { return active; }, get snap() { return SN[SP.X]; }, get yawOmega() { return YS[SP.OMEGA]; }, v106: V6};
 }

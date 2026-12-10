@@ -155,7 +155,7 @@ void main(){
   m.emission+=vec3(1.,.56,.19)*pow(terrain.a,3.)*.22*(1.+cityPulse)*(1.-terrain.g)*night*(1.-close);
  }
  vec3 normal=n;
- if(uFamily!=5)normal=worldReliefNormal(uTerrain,nm,uRelief*(1.-terrain.g)*(1.-.7*close),uTexel);
+ if(uFamily!=5)normal=worldReliefNormal(uTerrain,nm,uRelief*(1.-terrain.g)*(1.-G_RA*close),uTexel);   // G_RA : .7 (V10.5), .6 (V10.6)
  if(uFamily!=5&&uMicroStrength>0.&&close<.999)normal=gMicroRelief(n,normal,tile,uMicroStrength*land*conf*(1.-close));
  if(close>.001&&uMicroStrength>0.){
   float d=.08,h0=gNearHeight(vLocal),hx=gNearHeight(vLocal+vec2(d,0.))-h0,hy=gNearHeight(vLocal+vec2(0.,d))-h0;
@@ -180,7 +180,7 @@ void main(){
  if(uFamily!=5&&uShadowQuality>0.){
   float lv=(uFamily==0||uFamily==1)?1.-terrain.g:1.;
   float sh=uShadowQuality>.5?worldTerrainShadow(uTerrain,nm,l,terrain.r,uRelief,uTexel):worldTerrainShadowLite(uTerrain,nm,l,terrain.r,uRelief,uTexel);
-  visibility=mix(1.,sh,lv*(1.-.8*close));
+  visibility=mix(1.,sh,lv*(1.-G_SA*close));   // G_SA : .8 (V10.5), .7 (V10.6 : collines et ombres lisibles en P3/P4)
  }
  // Ombres des objets (ellipses portées à l'opposé du soleil) et contact au pied des murs.
  float contact=1.;
@@ -263,11 +263,11 @@ function sharedGLSL() {
   })).catch(e => { glslSources = null; throw e; });
   return glslSources;
 }
-export const groundV105 = (search = globalThis.location?.search) => { try { const q = new URLSearchParams(search || ''); return q.get('cpack105') !== '0' && q.get('cpack') !== '0'; } catch (_){ return true; } };
+export const groundV105 = (search = globalThis.location?.search, k = 'cpack105') => { try { const q = new URLSearchParams(search || ''); return q.get(k) !== '0' && q.get('cpack105') !== '0' && q.get('cpack') !== '0'; } catch (_){ return true; } };   // k = 'cpack106' : V10.6
 export async function createGroundRenderer(gl, packGpu) {
   if (!isWebGL2(gl)) return {error: {label: 'cosmic-sol', stage: 'context', line: 0, message: 'WebGL2 requis', excerpt: ''}};
   const [materials, relief] = await sharedGLSL();
-  const fs = shaderSource('precision highp float;\nprecision highp int;\n' + (groundV105() ? '#define PD105 1\n' : '') + materials + '\n' + relief + '\n' + GROUND_FS_MAIN, 'fragment', true);
+  const v106 = groundV105(undefined, 'cpack106'), fs = shaderSource('precision highp float;\nprecision highp int;\n' + (groundV105() ? '#define PD105 1\n' : '') + (v106 ? '#define PD106 1\n#define G_RA .6\n#define G_SA .7\n' : '#define G_RA .7\n#define G_SA .8\n') + materials + '\n' + relief + '\n' + GROUND_FS_MAIN, 'fragment', true);
   const ground = compileGuarded(gl, GROUND_VS, fs, 'cosmic-sol');
   if (ground.error) return {error: ground.error};
   packGpu.attach(ground.program, 'cosmic-sol');   // LOT 7 : marées, brume et atmosphère lisent les 4 signaux du CosmicPack
@@ -319,7 +319,7 @@ export async function createGroundRenderer(gl, packGpu) {
       gl.uniform1f(gl_.uDetailStrength, planet.detail ? .8 : 0); gl.uniform1f(gl_.uMicroStrength, planet.heightDetail ? g.micro : 0);
       gl.uniform1i(gl_.uFamily, planet.family); gl.uniform3fv(gl_.uLight, g.light); gl.uniform3fv(gl_.uSunRad, g.sunRad);
       gl.uniform3fv(gl_.uEyeObj, g.eyeObj); gl.uniform3fv(gl_.uEyeU, g.eyeU); gl.uniform3fv(gl_.uAtmosphereTint, g.tint);
-      gl.uniform1f(gl_.uAtmosphereDensity, planet.profile.base.atmosphere); gl.uniform1f(gl_.uRelief, planet.profile.base.relief * .12);
+      gl.uniform1f(gl_.uAtmosphereDensity, planet.profile.base.atmosphere); gl.uniform1f(gl_.uRelief, planet.profile.base.relief * (v106 ? .18 : .12));
       gl.uniform1f(gl_.uTexel, 2 / planet.size); gl.uniform1f(gl_.uShadowQuality, g.shadowQuality); gl.uniform1f(gl_.uTime, g.time);
       gl.uniform4fv(gl_.uAudA, g.audA); gl.uniform4fv(gl_.uAudB, g.audB); gl.uniform4fv(gl_.uView, g.view);
       gl.uniform3fv(gl_.uSky, g.sky); gl.uniform3fv(gl_.uBounce, g.bounce); gl.uniform1f(gl_.uNight, g.night); gl.uniform1f(gl_.uClear, g.clear || 0);
