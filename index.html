@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.7.0">
+<meta name="pd-version" content="10.7.1">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -1331,7 +1331,7 @@ let slowN = 0, fastN = 0, PERF_UP = 0, postBackN = 0;
 const PRV = {s0: scale, q0: clamp((scale - .4) / .5, .35, 1) * (TIER === 0 ? .6 : 1), qN: 0, qLow: false, sh: null, miss: 0, jank: 0, ok: 0, ceil: 1, ceilT: 0, back: 60000, upAt: -1e9, upFrom: 0, fT: 0, fBack: 30000, fTry: null, v: null, m: '', c: false, scT: 0, postN: 6, lpm: 0, c30: 0};
 function perf(dt){ pdTxTick();
   if (PD10_GOV){ const g = PD10_GOV, nowG = performance.now(), sc = VIEW !== PD10_GSC.v || mode !== PD10_GSC.m || !!cine !== PD10_GSC.c; if (sc){ PD10_GSC.v = VIEW; PD10_GSC.m = mode; PD10_GSC.c = !!cine; }
-    if (g.tick(dt, PD10_WORK, nowG, dragging || !!pinch, sc)) resize();
+    if (g.tick(dt, PD10_WORK, nowG, dragging || !!pinch, sc) && !(STORY && STORY.cap)) resize();   // V10.7.1 : netteté figée pendant la story (réappliquée à la fin)
     scale = SMIN + (1 - SMIN) * (g.dpr - g.floor) / Math.max(.001, g.ceil - g.floor); }   // le régulateur V9 garde ses replis (30 images/s, effets) quand la netteté est au plancher
   perfAcc += dt; perfN++; perfT += dt; if (dt > 1.45 / pdCap()) PRV.miss++; if (dt > .029 && dt < .038) PRV.c30 = (PRV.c30 || 0) + 1; if (perfT < 1.2) return; const avg = perfAcc / perfN, mr = PRV.miss / perfN, r30 = (PRV.c30 || 0) / perfN; perfAcc = perfN = perfT = 0; PRV.miss = 0; PRV.c30 = 0; pdGov(avg); const tgt = 1 / pdCap(), smooth = mr < .02 && avg < tgt * 1.06;
   const nowP = performance.now(); const shN = cine ? cine.shot : null; if (VIEW !== PRV.v || mode !== PRV.m || !!cine !== PRV.c || shN !== PRV.sh){ PRV.v = VIEW; PRV.m = mode; PRV.c = !!cine; PRV.sh = shN; PRV.scT = nowP; }
@@ -7336,7 +7336,7 @@ function storyInfo(){ if (SCP && SCP.playing) return {title: SCP.title || 'Son S
 async function shareText(){ const i = storyInfo(); if (!i){ toast('Lance un morceau pour le partager'); return; } const text = `${i.title} — ${i.list}`;
   const url = pdShareUrl(i); if (navigator.share){ try { await navigator.share({title: 'PlanèteDot', text, url}); } catch(e){} return; }
   try { await navigator.clipboard.writeText(text + '\n' + url); toast('Copié : colle-le où tu veux'); } catch(e){ toast(text); } }
-let STORY = null;
+let STORY = null; /* V10.7.1 · story fluide (src/share/story-capture.mjs ; retour exact V10.7.0 : ?recOpt=0) */ const REC_OPT = !/[?&]recOpt=0/.test(location.search); let PDSTC = null; const STORY_PT = {x: 0, y: 0}; if (REC_OPT) import('./src/share/story-capture.mjs?v=10.7.1').then(m => { PDSTC = m.createStoryCapture(gl, {source: cv, resize: () => resize()}); }).catch(e => console.warn('[PlanèteDot] story V10.7.1 indisponible', e && e.message));
 function shareStory(again){ if (STORY || OUTRO) return; const info = storyInfo(); if (!info){ toast('Lance un morceau pour créer ta story'); return; }
   closeSheet(true); if (MENU.open) closeMenu(true); if (cine) exitCine();
   if (!info.album && info.pid && !again){ const inV = VIEW && VIEW.planets && VIEW.planets.some(p => p.id === info.pid);   // the planet must be on screen: go home first if it is yours
@@ -7344,8 +7344,8 @@ function shareStory(again){ if (STORY || OUTRO) return; const info = storyInfo()
   let apid = null; if (info.album){ apid = again ? (SYS.planets.some(p => p.id === qPlanet) && VIEW === SYS ? qPlanet : VIEW === GD ? GD_PID : null) : pdAlbStoryPrep(); if (apid === 'wait'){ setTimeout(() => shareStory(true), 1900); return; } }
   const ok = info.album ? ((apid && startCine(true, apid)) || startCine(true)) : info.pid ? startCine(true, info.pid) : false;
   const cv2 = document.createElement('canvas'); cv2.width = 720; cv2.height = 1280; cv2.setAttribute('aria-hidden', 'true'); cv2.style.cssText = 'position:fixed;left:-3000px;top:0;width:72px;height:128px;opacity:0;pointer-events:none'; document.body.appendChild(cv2);   // in the page: some browsers only film a canvas that is attached
-  STORY = {cv: cv2, c: cv2.getContext('2d'), info, t0: performance.now(), dur: pdDur() * 1000, want: pdDur(), chunks: [], rec: null, focus: ok, wa: PDWA, q0: {scale, maxScale}};
-  try { STORY.c.imageSmoothingQuality = 'high'; maxScale = Math.max(maxScale, Math.min(1.85, window.devicePixelRatio || 1)); scale = 1; resize(); } catch(e){} { const S0 = STORY; storyAudio(info).then(bf => { S0.abuf = bf; S0.aready = true; }); }
+  STORY = {cv: cv2, c: REC_OPT && PDSTC ? cv2.getContext('2d', {alpha: false}) : cv2.getContext('2d'), cap: REC_OPT && PDSTC || null, info, t0: performance.now(), dur: pdDur() * 1000, want: pdDur(), chunks: [], rec: null, focus: ok, wa: PDWA, q0: {scale, maxScale}};
+  if (STORY.cap){ STORY.q0 = null; STORY.cap.prep(STORY, storyText); } else try { STORY.c.imageSmoothingQuality = 'high'; maxScale = Math.max(maxScale, Math.min(1.85, window.devicePixelRatio || 1)); scale = 1; resize(); } catch(e){} { const S0 = STORY; storyAudio(info).then(bf => { S0.abuf = bf; S0.aready = true; }); }
   const ov = document.createElement('div'); ov.id = 'pdRec'; ov.innerHTML = '<div class="pill"><i></i><span>' + (STORY.wa ? 'Ta vidéo se prépare' : 'Ta story se prépare') + ' · ' + pdDurLbl(STORY.want) + '</span><button type="button">Annuler</button></div>'; document.body.appendChild(ov);
   ov.querySelector('button').onclick = () => storyEnd(true); }
 function storyText(c, info){ const g = c.createLinearGradient(0, 760, 0, 1280); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.78)'); c.fillStyle = g; c.fillRect(0, 760, 720, 520);
@@ -7355,24 +7355,24 @@ function storyText(c, info){ const g = c.createLinearGradient(0, 760, 0, 1280); 
   const L = lines.slice(0, 2); if (lines.length > 2) L[1] = L[1].replace(/.{0,2}$/, '…'); const y0 = 1150 - (L.length - 1) * 52;
   L.forEach((l, i) => c.fillText(l, 60, y0 + i * 52)); c.font = `400 27px ${F}`; c.fillStyle = 'rgba(222,233,255,.78)'; c.fillText(String(info.list).slice(0, 48), 60, y0 + L.length * 52 - 6);
   c.font = `500 18px ${F}`; c.fillStyle = 'rgba(200,222,255,.55)'; c.textAlign = 'center'; c.fillText('P L A N È T E D O T', 360, 96); }
-function storyTick(){ const S = STORY; if (!S || S.done) return; const el = performance.now() - S.t0; if (el < 1500) return;     // the camera settles first
-  const c = S.c, pt = SHOT_PT && time - (SHOT_PT.t || 0) < .6 ? SHOT_PT : {x: W / 2, y: H * .45};
+function storyTick(){ const S = STORY; if (!S || S.done) return; const el = performance.now() - S.t0; if (el < 1500) return; const O = S.cap;     // the camera settles first ; V10.7.1 : O = capture sans à-coups
+  const c = S.c, pt = SHOT_PT && time - (SHOT_PT.t || 0) < .6 ? SHOT_PT : (STORY_PT.x = W / 2, STORY_PT.y = H * .45, STORY_PT);
   let sw = W, sh = W * 16 / 9; if (sh > H){ sh = H; sw = H * 9 / 16; } const sx = clamp(pt.x - sw / 2, 0, W - sw), sy = clamp(pt.y - sh * .44, 0, H - sh);
-  c.fillStyle = '#000'; c.fillRect(0, 0, 720, 1280); try { c.drawImage(cv, sx, sy, sw, sh, 0, 0, 720, 1280); } catch(e){} storyText(c, S.info); if (S.trk && S.trk.requestFrame) try { S.trk.requestFrame(); } catch(e){}
+  if (O){ if (S.started && O.due(S, performance.now())) O.grab(S, sx, sy, sw, sh); } else { c.fillStyle = '#000'; c.fillRect(0, 0, 720, 1280); try { c.drawImage(cv, sx, sy, sw, sh, 0, 0, 720, 1280); } catch(e){} storyText(c, S.info); if (S.trk && S.trk.requestFrame) try { S.trk.requestFrame(); } catch(e){} }
   if (!S.started && !S.aready && el < 9000) return;   // the music is being prepared
   if (!S.started){ S.started = performance.now();
-    const mt = (S.abuf ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']).find(m => { try { return window.MediaRecorder && MediaRecorder.isTypeSupported(m); } catch(e){ return false; } }) || '';
-    try { if (!S.cv.captureStream || !window.MediaRecorder) throw 0; let st = S.cv.captureStream(30); S.trk = st.getVideoTracks()[0]; const W0 = S.want || 15; let len = W0;
+    const mt = (S.abuf ? O ? O.mimeAV : ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']).find(m => { try { return window.MediaRecorder && MediaRecorder.isTypeSupported(m); } catch(e){ return false; } }) || '';
+    try { if (!S.cv.captureStream || !window.MediaRecorder) throw 0; let st = S.cv.captureStream(O && O.manual ? 0 : 30); S.trk = st.getVideoTracks()[0]; if (O && O.manual && !(S.trk && S.trk.requestFrame)){ st.getTracks().forEach(t => t.stop()); st = S.cv.captureStream(30); S.trk = st.getVideoTracks()[0]; } const W0 = S.want || 15; let len = W0;
       if (S.abuf && actx){ try { const d = actx.createMediaStreamDestination(), src = actx.createBufferSource(), g = actx.createGain(), n = actx.currentTime, du = S.abuf.duration; src.buffer = S.abuf;
         let a0 = Math.max(0, Math.min(au.currentTime || 0, du - 1)); if (du - a0 < W0) a0 = Math.max(0, du - W0); len = Math.max(1, Math.min(W0, du - a0));
         g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(1, n + .2); g.gain.setValueAtTime(1, n + Math.max(.3, len - .6)); g.gain.linearRampToValueAtTime(0, n + len);
         src.connect(g); g.connect(d); src.start(n, a0, len); S.src = src; st = new MediaStream([...st.getVideoTracks(), ...d.stream.getAudioTracks()]); S.withSound = true; } catch(e){ console.warn('Story · musique', e); } }
-      S.dur = len * 1000; const r = new MediaRecorder(st, Object.assign(mt ? {mimeType: mt} : {}, {videoBitsPerSecond: 6e6, audioBitsPerSecond: 192000}));
-      S.rec = r; S.mt = (r.mimeType || mt || 'video/mp4').split(';')[0]; r.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); }; r.onstop = () => storyEnd(false); r.start(250); }
-    catch(e){ S.rec = null; S.done = true; S.cv.toBlob(b => { S.blob = b; S.mt = 'image/png'; storyEnd(false); }, 'image/png'); return; } }
-  const p = (performance.now() - S.started) / S.dur, bar = document.querySelector('#pdRec i'); if (bar) bar.style.setProperty('--p', Math.min(1, p).toFixed(3));
+      S.dur = len * 1000; const r = new MediaRecorder(st, Object.assign(mt ? {mimeType: mt} : {}, O ? O.bitrate : {videoBitsPerSecond: 6e6, audioBitsPerSecond: 192000}));
+      S.rec = r; S.mt = (r.mimeType || mt || 'video/mp4').split(';')[0]; r.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); }; r.onstop = () => storyEnd(false); r.start(O ? O.slice : 250); if (O) O.started(S); }
+    catch(e){ S.rec = null; S.done = true; if (O) O.draw2D(S, sx, sy, sw, sh); S.cv.toBlob(b => { S.blob = b; S.mt = 'image/png'; storyEnd(false); }, 'image/png'); return; } }
+  const p = (performance.now() - S.started) / S.dur, bar = O ? null : document.querySelector('#pdRec i'); if (bar) bar.style.setProperty('--p', Math.min(1, p).toFixed(3));
   if (p >= 1 && S.rec && S.rec.state === 'recording'){ S.done = true; try { S.rec.stop(); } catch(e){ storyEnd(false); } } }
-function storyEnd(cancel){ const S = STORY; if (!S) return; STORY = null; try { if (S.q0){ scale = S.q0.scale; maxScale = S.q0.maxScale; resize(); } } catch(e){} if (PDSC_PZ0 !== null){ pz = PDSC_PZ0; PDSC_PZ0 = null; } S.done = true; try { S.cv.remove(); } catch(e){} try { if (S.src) S.src.stop(); } catch(e){} try { if (S.rec && S.rec.state === 'recording'){ S.rec.onstop = null; S.rec.stop(); } } catch(e){}
+function storyEnd(cancel){ const S = STORY; if (!S) return; STORY = null; try { if (S.q0){ scale = S.q0.scale; maxScale = S.q0.maxScale; resize(); } } catch(e){} if (PDSC_PZ0 !== null){ pz = PDSC_PZ0; PDSC_PZ0 = null; } S.done = true; try { S.cv.remove(); } catch(e){} try { if (S.src) S.src.stop(); } catch(e){} try { if (S.rec && S.rec.state === 'recording'){ S.rec.onstop = null; S.rec.stop(); } } catch(e){} if (S.cap) S.cap.end(S);
   const ov = document.getElementById('pdRec'); if (ov) ov.remove(); if (cine) exitCine(); if (cancel) return;
   const blob = S.blob || (S.chunks.length ? new Blob(S.chunks, {type: S.mt || 'video/mp4'}) : null); if (!blob || !blob.size){ toast('La story n’a pas pu être créée sur cet appareil'); return; }
   const isImg = blob.type.startsWith('image'), ext = isImg ? 'png' : /webm/.test(blob.type) ? 'webm' : 'mp4', url = URL.createObjectURL(blob), file = new File([blob], 'planetedot-story.' + ext, {type: blob.type});
@@ -8114,7 +8114,7 @@ const PDD = {
   birth: (X, e, s) => { const fov = clamp(X.za * 75, 6, 30), yaw = X.zy0 + s * (.42 - .22 * e), pitch = clamp(X.zp0 + (X.zp0 > .35 ? -.48 : .48), -.6, 1.12);
     const dist = pdFit(X.R * X.za, fov, 1.2 - .12 * e); return {t: pdAim(X, yaw, pitch, dist), k: 0, yaw, pitch, dist, fov}; },
 };
-function mix3(a, b, k){ return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; }
+function mix3(a, b, k){ return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)]; } const PDDC_T = [0, 0, 0], PDDC_G = [0, 0, 0]; function mix3Into(o, a, b, k){ o[0] = lerp(a[0], b[0], k); o[1] = lerp(a[1], b[1], k); o[2] = lerp(a[2], b[2], k); return o; } function pdSet3(o, a){ o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; return o; }   // V10.7.1 : cibles réservées du réalisateur (aucun tableau par image)
 // V9.8 : le point visé pour que la zone jouée soit au centre de l'image. La planète est dessinée en disque (rayon pxR, vue du centre le long
 // du rayon œil → centre) : la zone y tombe en C + R·(w − (w·v) v), v = direction œil → centre (pdZoneP). L'œil dépend du point visé : 3 passes.
 function pdZoneP(X, E){ const C = X.pos, R = X.R / 1.05, w = X.zw, v = norm(sub(C, E)), k = dot(w, v); return [C[0] + R * (w[0] - k * v[0]), C[1] + R * (w[1] - k * v[1]), C[2] + R * (w[2] - k * v[2])]; }
@@ -8169,9 +8169,9 @@ function pdDirCam(dt, sys){ const c = cine; if (readonly){ const v = pdVisitPid(
   const u = PDART.on ? .5 : clamp(rr / sh[1], 0, 1), e = u * u * (3 - 2 * u), side = (k % 2) ? -1 : 1, key = k * 100 + jj;
   if (sh[0] === 'grow'){ pdSunPivot(X, key); const ug = clamp((u - .06) / .88, 0, 1); X.gT = X.zg * Math.pow(ug, 2.2); X.zaT = Math.max(Math.acos(clamp(1 - 2 * pdShare(X.gT), -1, 1)), .075); c.gOv = {pid: X.p.id, id: X.zid, g: X.gT}; } else c.gOv = null;
   const f = PDD[sh[0]](X, sh[0] === 'pullout' || sh[0] === 'dive' || sh[0] === 'spiral' ? e : u * .35 + e * .65, side);
-  const sn = PDART.on ? undefined : PDSUN[sh[0]]; if (sn !== undefined){ if (st.sk !== key){ st.sk = key; st.sg = 0; } f.yaw = pdSunSafe(X, f, sn, st); if (f.k !== undefined) f.t = mix3(pdAim(X, f.yaw, f.pitch, f.dist), X.pos, f.k); }
+  const sn = PDART.on ? undefined : PDSUN[sh[0]]; if (sn !== undefined){ if (st.sk !== key){ st.sk = key; st.sg = 0; } f.yaw = pdSunSafe(X, f, sn, st); if (f.k !== undefined) f.t = mix3Into(PDDC_T, pdAim(X, f.yaw, f.pitch, f.dist), X.pos, f.k); }
   if (st.key !== key){ const prev = st.key === undefined ? null : PDSEQ[st.j]; const tr = prev ? prev[2] : 'first'; st.key = key; st.j = jj;
-    if (tr === 'cut' || tr === 'fade'){ cam.g.t = [...f.t]; cam.g.yaw = wrapA(f.yaw, cam.yaw); cam.g.pitch = f.pitch; cam.g.dist = f.dist; cam.yaw = cam.g.yaw; cam.pitch = cam.g.pitch; cam.dist = cam.g.dist; cam.t = [...f.t]; CV.yaw = CV.pitch = CV.dist = 0; CV.t = [0, 0, 0]; FOV = f.fov * Math.PI / 180 * (tr === 'cut' ? 1.035 : 1);
+    if (tr === 'cut' || tr === 'fade'){ cam.g.t = pdSet3(PDDC_G, f.t); cam.g.yaw = wrapA(f.yaw, cam.yaw); cam.g.pitch = f.pitch; cam.g.dist = f.dist; cam.yaw = cam.g.yaw; cam.pitch = cam.g.pitch; cam.dist = cam.g.dist; pdSet3(cam.t, f.t); CV.yaw = CV.pitch = CV.dist = 0; CV.t[0] = CV.t[1] = CV.t[2] = 0; FOV = f.fov * Math.PI / 180 * (tr === 'cut' ? 1.035 : 1);
       if (tr === 'cut'){ if (!(PD106_CINE && PD106_MQ && PD106_MQ.matches && PD106_CINE.cineReducedCut(st, POST, time))){ POST.flash = Math.max(POST.flash, .12); POST.ca = Math.max(POST.ca, .25); } } }
     else if (tr === 'whip'){ st.whip = .42; POST.ca = Math.max(POST.ca, .9); camSpeed = Math.max(camSpeed, 2.4); POST.flash = Math.max(POST.flash, .06); }
     if (tr === 'fade') st.fin = time + .45; if (sh[0] === 'crowd') pd9Burst(X.p); }
@@ -8180,7 +8180,7 @@ function pdDirCam(dt, sys){ const c = cine; if (readonly){ const v = pdVisitPid(
   const rem = (sh[1] - rr) * barS; st.fk = sh[2] === 'fade' ? sstep(.42, 0, rem) : 0; if (st.fin > time) st.fk = Math.max(st.fk, (st.fin - time) / .45);
   if (st.whip > 0) st.whip -= dt; c.whip = st.whip > 0 ? 1 : 0; if (st.whip > 0){ const k = Math.sin(Math.PI * clamp(st.whip / .42, 0, 1)); POST.mb[0] = side * .011 * k; }
   if (PDART.on){ camSpeed = 0; st.fk = 0; }
-  cam.g.t = [...f.t]; cam.g.yaw = wrapA(f.yaw + Math.sin(time * .23) * .015, cam.yaw); cam.g.pitch = clamp(f.pitch + Math.sin(time * .17) * .01, -.7, 1.2); cam.g.dist = !PD106_CINE ? f.dist * (1 - bassLvl * .012 - beatLvl * .004) : PD106_MQ && PD106_MQ.matches ? f.dist : PD106_CINE.cineBreath(time, f.dist, false) * (1 - bassLvl * .012 - beatLvl * .004);
+  cam.g.t = pdSet3(PDDC_G, f.t); cam.g.yaw = wrapA(f.yaw + Math.sin(time * .23) * .015, cam.yaw); cam.g.pitch = clamp(f.pitch + Math.sin(time * .17) * .01, -.7, 1.2); cam.g.dist = !PD106_CINE ? f.dist * (1 - bassLvl * .012 - beatLvl * .004) : PD106_MQ && PD106_MQ.matches ? f.dist : PD106_CINE.cineBreath(time, f.dist, false) * (1 - bassLvl * .012 - beatLvl * .004);
   FOV = lerp(FOV, f.fov * Math.PI / 180, 1 - Math.exp(-dt * (st.whip > 0 ? 6 : 2.2)));
   POST.bloom = Math.max(POST.bloom, .35 + bassLvl * .25);
   c.X = X; c.shot = sh[0]; }
