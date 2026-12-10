@@ -3,7 +3,7 @@ const vertex=`attribute vec3 aPosition;
 uniform mat4 uMVP;
 varying vec3 vDirection;
 void main(){vDirection=aPosition;gl_Position=uMVP*vec4(aPosition,1.);}`;
-const NAMES=['uMVP','uTerrain','uClimate','uDetail','uHeight','uMicroStrength','uDetailStrength','uDetailAtlas','uDetailInset','uFamily','uLight','uSunIntensity','uSunColor','uEye','uAtmosphereTint','uAtmosphereDensity','uRelief','uShadowQuality','uTexel','uTime','uAudA','uAudB','uStormCenter','uLookA','uLookB','uAtmoLin','uSunsetLin','uNightPre','uAtmo','uAtmoM','uAtmoP','uAtmoS','uAtmoT'];
+const NAMES=['uMVP','uTerrain','uClimate','uDetail','uHeight','uMicroStrength','uDetailStrength','uDetailAtlas','uDetailInset','uFamily','uLight','uSunIntensity','uSunColor','uEye','uAtmosphereTint','uAtmosphereDensity','uRelief','uShadowQuality','uTexel','uTime','uAudA','uAudB','uStormCenter','uLookA','uLookB','uAtmoLin','uSunsetLin','uNightPre','uAtmo','uAtmoM','uAtmoP','uAtmoS','uAtmoT','uRingShadow','uRingR'];   // V10.6 : ombre des anneaux (PD106 seulement, sinon emplacements nuls)
 // V10.4 : `defines` (ex. '#define PD_PACK 1\n#define PD_FAMILY 5\n') spécialise le shader ; sans define, le code du pack
 // est replié à la compilation (uAtmoM/uAtmoS constants nuls) et coûte comme la V10.3. variant() recompile sans refetch.
 // V10.4.1 : variantAsync() lance compilation et édition de liens sans lire le statut, puis attend KHR_parallel_shader_compile
@@ -38,6 +38,6 @@ async function buildAsync(gl,sources,defines){
  return finish(gl,sources,c);
 }
 export async function loadPlanetProgram(gl,{defines=''}={}){
- const sources=await Promise.all(['materials.glsl','relief-atmosphere.glsl','planet-fragment.glsl'].map(async name=>{const r=await fetch(new URL(name+'?v=10.4.1',import.meta.url));if(!r.ok)throw new Error(name+': HTTP '+r.status);return r.text();}));
+ const sources=await Promise.all(['materials.glsl','relief-atmosphere.glsl','planet-fragment.glsl'].map(async name=>{const r=await fetch(new URL(name+'?v=10.6.0',import.meta.url));if(!r.ok)throw new Error(name+': HTTP '+r.status);return r.text();}));
  return build(gl,sources,defines);
 }

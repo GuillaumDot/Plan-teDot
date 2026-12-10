@@ -49,6 +49,26 @@ uniform vec4 uAtmoS;
 #define uAtmoS vec4(0.)
 #endif
 uniform vec4 uAtmoT;
+#ifdef PD106
+// V10.6 Lot 1 (Dot Visuels, Dot Son & Com ; ?cpack106=0 : retour V10.5.0) : ombre portée des anneaux (planet-ring.mjs) sur la planète.
+// uRingShadow=(normale du plan de l'anneau en repère objet, actif 0|1) ; uRingR=(rayon intérieur, extérieur) en rayons de planète.
+uniform vec4 uRingShadow;
+uniform vec2 uRingR;
+// Même profil que l'anneau dessiné : bords adoucis et division de Cassini qui s'ouvre à mix(rIn, rOut, .58).
+float bandMask(float r){float t=(r-uRingR.x)/max(uRingR.y-uRingR.x,.001);
+ return smoothstep(0.,.06,t)*(1.-smoothstep(.9,1.,t))*(1.-.85*(smoothstep(.58,.61,t)*(1.-smoothstep(.64,.67,t))));}
+// Rayon surface → soleil intersecté avec le plan de l'anneau (~10 ALU, aucune texture).
+float ringShadow(vec3 n,vec3 l){if(uRingShadow.w<.5)return 1.;float dl=dot(l,uRingShadow.xyz);if(abs(dl)<.001)return 1.;
+ float t=-dot(n,uRingShadow.xyz)/dl;if(t<=0.)return 1.;return 1.-.68*bandMask(length(n+l*t));}
+// Musique plus expressive (lecture seule) : limbe sur les voix et le kick, veines de lave sur basses + kick ; voile selon le stade (uLookB.y).
+#define RIM_AUD min(.14*mid+.08*kick,cap)
+#define LAVA_AUD (.28*bass+.12*kick)
+#define HAZE_K (evo<.25?1.12:evo>=.7?.85:1.)
+#else
+#define RIM_AUD .08*mid
+#define LAVA_AUD .25*bass
+#define HAZE_K 1.
+#endif
 vec2 atmoUV(vec3 q){return vec2(atan(q.z,q.x)*.15915494+.5,acos(clamp(q.y,-1.,1.))*.31830989);}
 vec3 atmoAt(vec2 uv,float k,float sz){
  vec2 o=vec2(mod(k,2.),floor(k*.5))*.5;
@@ -101,6 +121,9 @@ void main(){
  float bass=uAudA.x,mid=uAudA.y,level=uAudA.w,kick=uAudB.x,cap=uAudB.w;
  // Lumières de ville : jusqu'à +20 % (basses + kick), la nuit seulement (le masque de nuit est déjà dans la ligne d'émission).
  float cityPulse=min(.12*bass+.08*kick,min(.2,cap));
+#ifdef PD106
+ float evo=clamp(uLookB.y,0.,1.);   // V10.6 : stade de la planète 0..5 → 0..1 (focused-host, fp.era / 5)
+#endif
  vec4 terrain=textureCube(uTerrain,n),climate=textureCube(uClimate,n);
  // Gas bands move at different angular speeds according to latitude.
  if(uFamily==5){
@@ -146,10 +169,25 @@ void main(){
  // Earth-only channels: climate.a = river, terrain.a = city site.
  if(uFamily==0){
  m.color=mix(m.color,vec3(.018,.075,.095),climate.a*(1.-terrain.g)*.24);
+ #ifdef PD106
+ // Évolutions (Dot Visuels) : stades 0–1 sans lumière ; 2–3 premiers foyers sodium #ffb35a ; 4–5 réseau complet sodium + LED #dfe8ff.
+ // Tout passe par m.emission, donc dans ce qui luit sans soleil (plafond #5B avant ACES, plus bas).
+ float cityN=(1.-terrain.g)*(1.-smoothstep(-.15,.15,dot(n,l)))*(1.+cityPulse);
+ if(evo>=.7)m.emission+=mix(vec3(1.,.45,.10),vec3(.74,.81,1.),.35*smoothstep(.55,.9,terrain.a))*smoothstep(.35,.6,terrain.a)*terrain.a*terrain.a*.26*cityN;
+ else if(evo>=.25)m.emission+=vec3(1.,.45,.10)*smoothstep(.65,.8,terrain.a)*.20*cityN;
+ if(evo>=.25)m.color*=mix(vec3(1.),vec3(.97,1.10,.96),(1.-terrain.g)*(1.-terrain.b)*smoothstep(.3,.7,climate.g));   // végétation +10 %
+ #else
  m.emission+=vec3(1.,.56,.19)*pow(terrain.a,3.)*.22*(1.+cityPulse)*(1.-terrain.g)*(1.-smoothstep(-.15,.15,dot(n,l)));
+ #endif
  }
  vec3 normal=n;
+#ifdef PD106
+ // V10.6 (Dot Visuels) : sommets piqués ×1,85 sur montagnes et volcans sans bruiter les plaines ; caldeiras creusées sur Volcanique.
+ float rk=uRelief*(1.+.85*smoothstep(.55,.92,terrain.r));if(uFamily==3)rk*=1.-.35*smoothstep(.72,.95,terrain.r);
+ if(uFamily!=5)normal=worldReliefNormal(uTerrain,n,rk*(1.-terrain.g),uTexel);
+#else
  if(uFamily!=5)normal=worldReliefNormal(uTerrain,n,uRelief*(1.-terrain.g),uTexel);
+#endif
  // Perf V10 : micro-relief (9 lectures) seulement là où il se voit : pas sur l'eau ni la glace, et fondu quand son motif devient plus petit
  // qu'un pixel (empreinte du pixel sur la sphère, fwidth), où il ne donnait que du scintillement.
  if(uFamily!=5&&uMicroStrength>0.){float land=(uFamily==0||uFamily==1)?(1.-terrain.g)*(1.-terrain.b):1.;
@@ -165,7 +203,11 @@ void main(){
   normal=normalize(mix(normal,worldOceanNormal(n,uAudB.y,bass,level),openWater));
   m.roughness=mix(m.roughness,.12+.07*clamp(level,0.,1.),openWater);
   // V10.5 (Dot Visuels) : récifs côtiers procéduraux (palier 2, pack seulement) : turquoise léger, éclairé par le soleil, sur la bande peu profonde.
-  if(uAtmoM.x==1.&&uShadowQuality>.5){float reef=openWater*smoothstep(.35,.52,terrain.r)*(.65+.35*sin(dot(n,vec3(91.,57.,73.))+3.*sin(dot(n,vec3(23.,41.,17.)))));m.color+=vec3(.04,.22,.28)*.35*max(reef,0.);}
+  if(uAtmoM.x==1.&&uShadowQuality>.5){float reef=openWater*smoothstep(.35,.52,terrain.r)*(.65+.35*sin(dot(n,vec3(91.,57.,73.))+3.*sin(dot(n,vec3(23.,41.,17.)))));
+#ifdef PD106
+  if(evo>=.25)reef*=1.1;
+#endif
+  m.color+=vec3(.04,.22,.28)*.35*max(reef,0.);}
  }
  if(uFamily==3){
   // Existing lava mask is stable; slow thermal pulses affect light only.
@@ -175,7 +217,7 @@ void main(){
   // V10.4 : veines de lave du pack (fx-v07 lava_*) : les coulées cuites prennent une structure de fissures, et des fissures
   // faibles luisent sur la roche sombre (tout reste sous le plafond #5B de ce qui luit sans soleil).
   if(uAtmoM.x==4.&&uAtmoM.y>0.){vec3 lv=atmoS0(atmoUV(n));float vein=max(lv.r,lv.b);
-   m.emission=m.emission*(.45+1.1*vein)+vec3(1.,.2,.02)*vein*vein*.16*(1.-terrain.r)*min(1.+.25*bass,1.+cap);
+   m.emission=m.emission*(.45+1.1*vein)+vec3(1.,.2,.02)*vein*vein*.16*(1.-terrain.r)*min(1.+LAVA_AUD,1.+cap);
    m.color*=1.-.35*vein*(1.-terrain.r);
    // Cendres (dust_01) : panaches gris qui dérivent, éteignent un peu la lave dessous.
    if(uAtmoS.y>0.){float ash=smoothstep(.55,.95,atmoS1(atmoUV(n)).r)*.4*uAtmoM.z;m.color=mix(m.color,vec3(.09,.085,.08),ash);m.emission*=1.-.5*ash;}}
@@ -194,7 +236,18 @@ void main(){
   visibility=mix(1.,shadow,land);
  }
  float nlg=dot(n,l),dayW=smoothstep(-uLookA.x-.06,uLookA.x+.06,nlg);
+#ifdef PD106
+ visibility*=ringShadow(n,l);   // anneaux → planète (V10.5 ne projetait que la planète sur l'anneau)
+#endif
  vec3 color=shadeWorldPBR(m,normal,l,v,visibility,clamp(uSunColor,vec3(0.),vec3(2.))*uSunIntensity,nlg,uLookA.x,uLookA.w);
+#ifdef PD106
+ // Rebond de l'air dans les ombres (côté jour seulement : ombres bleutées, pas grises) ; crépuscule le long du terminateur
+ // (nuages plus bas, reflet solaire orangé sur l'eau) ; stades 0–1 : voile poussiéreux +12 %. Tout est éclairé par le soleil.
+ color+=uAtmoLin*.04*(1.-visibility)*dayW*uLookB.w*uSunIntensity;
+ float tw=smoothstep(-.06,.18,nlg)*(1.-smoothstep(.18,.42,nlg));
+ if((uFamily==0||uFamily==1)&&tw>0.){float ow=terrain.g*(1.-terrain.b);color+=uSunsetLin*pow(max(dot(reflect(-l,normal),v),0.),48.)*ow*tw*uLookB.z*.35*visibility*uSunIntensity;}
+ if(evo<.25)color=mix(color,vec3(dot(color,vec3(.3,.5,.2)))*vec3(1.06,1.,.86),.12*dayW);
+#endif
  // Glacée : la lumière traverse la glace juste après le terminateur (bande bleue, #3a6f9a × 0,3).
  if(uLookB.x>0.)color+=uLookB.x*vec3(.042,.155,.32)*smoothstep(-.18,0.,nlg)*(1.-smoothstep(0.,.2,nlg))*uSunIntensity*(1.+(uAtmoM.x>0.?min(.15*uAudA.z,cap):0.));   // V10.4 (Dot Son & Com) : scintille sur les aigus
  // Ce qui luit sans soleil (ambiance, côté nuit, base du halo, lave, villes, lueur spectrale) : plafonné à #5B après ACES (voir plus bas).
@@ -226,6 +279,9 @@ void main(){
  cloud+=cir*(1.-cloud);
  float cl=cloud*(.55+.06*mid);
  vec3 cc=wet?vec3(.85):mix(vec3(.85),uAtmoLin,.5);   // V10.4 : voile teinté par l'air sur les mondes secs (sable de Tellurique)
+#ifdef PD106
+ cc=mix(cc,uSunsetLin,.45*uLookB.z*tw);
+#endif
  color=mix(color,cc*.92*max(nlg,0.)*dayW*uSunIntensity,cl);unlit=mix(unlit,vec3(.068),cl);
  }
  // V10.4 : aurores (detail-masks-v09/aurora.png) en rideaux autour des pôles, côté nuit seulement, un peu plus vives sur les aigus
@@ -240,8 +296,8 @@ void main(){
  float t=clamp(1.-dot(n,v),0.,1.),rimF=pow(t,mix(5.,2.2,clamp(uLookA.y/.08,0.,1.)))*uLookB.w;
  float sunAt=smoothstep(-.25,.45,nlg),fwd=1.+.6*pow(1.-abs(dot(v,l)),3.);
  vec3 atmoC=mix(uAtmoLin,uSunsetLin,uLookB.z*(1.-smoothstep(0.,.35,abs(nlg)))*sunAt);
- color=mix(color,atmoC*sunAt*.9*uSunIntensity,clamp(uLookB.w*uLookA.y*4.*(.3+.7*rimF),0.,.35));
- color+=atmoC*rimF*sunAt*fwd*1.6*uSunIntensity*(1.+.08*mid)*vec3(1.+.05*mid,1.,1.-.04*mid);
+ color=mix(color,atmoC*sunAt*.9*uSunIntensity,clamp(uLookB.w*uLookA.y*4.*(.3+.7*rimF)*HAZE_K,0.,.35));
+ color+=atmoC*rimF*sunAt*fwd*1.6*uSunIntensity*(1.+RIM_AUD)*vec3(1.+.05*mid,1.,1.-.04*mid);
  unlit+=atmoC*rimF*.045;
  }
  // Tonalité ACES ; la part sans soleil (plancher de nuit compris) est bornée à .075 avant ACES, soit ≤ #5B à l'écran.

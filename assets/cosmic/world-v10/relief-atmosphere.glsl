@@ -31,6 +31,17 @@ float worldTerrainShadow(samplerCube terrainMap,vec3 n,vec3 l,float height,float
  tangent/=len;
  float e=max(epsilon,.002);
  float occlusion=0.;
+#ifdef PD106
+ // V10.6 Lot 1 (Dot Visuels) : 4 pas de 1,8 e, seuil plus franc et occlusion jusqu'à 84 % : ombres des crêtes et volcans lisibles.
+ for(int i=1;i<=4;i++){
+  float d=e*float(i)*1.8;
+  vec3 q=normalize(n+tangent*d);
+  float rise=(textureCube(terrainMap,q).r-height)*scale;
+  float clearance=d*nl/max(len,.001)+.5*d*d;
+  occlusion=max(occlusion,smoothstep(.0015,.010,rise-clearance));
+ }
+ return 1.-.84*occlusion;
+#else
  for(int i=1;i<=3;i++){
   float d=e*float(i)*1.6;
   vec3 q=normalize(n+tangent*d);
@@ -40,6 +51,7 @@ float worldTerrainShadow(samplerCube terrainMap,vec3 n,vec3 l,float height,float
   occlusion=max(occlusion,smoothstep(.002,.014,rise-clearance));
  }
  return 1.-.72*occlusion;
+#endif
 }
 
 // Analytic wave slopes in world space: no UV seams, no persistent displacement.
