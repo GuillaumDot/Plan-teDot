@@ -1,24 +1,32 @@
 import {cellOf} from '../natural-world-v22/world.mjs';
-import {MODEL_TRIANGLE_BUDGET,MODEL_VERTEX_STRIDE} from './static-glb.mjs';
+import {MODEL_TRIANGLE_BUDGET,MODEL_VERTEX_STRIDE,landFlag} from './static-glb.mjs';
 import {assertTextureGL} from './texture-guard.mjs';
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const norm=a=>{const l=Math.hypot(...a);return a.map(x=>x/l);};
-export function landmarkKind(city,index){
- if(city.port||city.river)return 'factory';
- return index%3===1?'tower':'cottage';
+// V10.5 Lot B : repères selon la ville (capitale, port, fleuve, climat) ; v105=false : choix V10.4.1 à l'identique.
+const CYCLE=['cottage','tower','townhouse','barn','church'];
+export const LANDMARK_SCALE={tower:.019,factory:.016,castle:.02,lighthouse:.018,church:.016,station:.015,windmill:.015,greenhouse:.013};
+export function landmarkKind(city,index,v105=false){
+ if(!v105){if(city.port||city.river)return 'factory';return index%3===1?'tower':'cottage';}
+ if(index===0)return 'castle';
+ if(city.port)return index%2?'factory':'lighthouse';
+ if(city.river)return index%2?'windmill':'station';
+ if(city.tempC<6)return 'church';
+ if(city.precipMm>1200)return 'greenhouse';
+ return CYCLE[index%CYCLE.length];
 }
-export function landmarkGeometry(world,models){
+export function landmarkGeometry(world,models,{v105=landFlag()}={}){
  const out=[];let instances=0,triangles=0;const kinds={};
  if(world.type!=='earth'||!models)return {vertices:new Float32Array(),instances,triangles,kinds};
  const size=world.size,area=size*size;
  for(const [index,city] of (world.natural?.cities??[]).entries()){
-  if(instances>=4)break;
-  const requested=landmarkKind(city,index),kind=models.triangles?'cottage':models[requested]?requested:'cottage';
+  if(instances>=(v105?6:4))break;
+  const requested=landmarkKind(city,index,v105),kind=models.triangles?'cottage':models[requested]?requested:'cottage';
   const model=models.triangles?models:models[kind];
   if(!model?.triangles||triangles+model.triangles>MODEL_TRIANGLE_BUDGET)continue;
   const extent=Math.max(...model.max.map((x,i)=>x-model.min[i]));
   if(!Number.isFinite(extent)||extent<=0||!Array.isArray(city.dir)||!city.dir.every(Number.isFinite)||Math.hypot(...city.dir)<.1)continue;
-  const scale=(kind==='tower'?.019:kind==='factory'?.016:.012)/extent;
+  const scale=(LANDMARK_SCALE[kind]??.012)/extent;
   const n=norm(city.dir),t=norm(cross(Math.abs(n[1])>.9?[1,0,0]:[0,1,0],n)),b=cross(t,n);
   const d=norm(n.map((x,i)=>x+t[i]*.020));const cell=cellOf(d,size),data=world.terrain[Math.floor(cell/area)],offset=(cell%area)*4;
   if(!data||data[offset+1]>=64||data[offset+2]>=128)continue;

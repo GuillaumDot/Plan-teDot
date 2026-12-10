@@ -161,14 +161,19 @@ void main(){
   float d=.08,h0=gNearHeight(vLocal),hx=gNearHeight(vLocal+vec2(d,0.))-h0,hy=gNearHeight(vLocal+vec2(0.,d))-h0;
   normal=normalize(normal-(uEast*clamp(hx,-.2,.2)+uNorth*clamp(hy,-.2,.2))*2.6*close*land);
  }
+ #ifdef PD105   // V10.5 Lot B (Dot Son & Com) : basses comptées une fois, houle continue P1→P4, foyers qui respirent (cap : réduire les animations)
+ float bassW=bass*(1.-.5*close),tide=1.+.6*cpAudB,lampW=uLamp.w*(1.+min(.12*cpAudB+.06*cpAudDrop,min(.18,cap)));
+ #else
+ float bassW=bass,tide=1.+.35*bass+.6*cpAudB,lampW=uLamp.w;
+ #endif
  float openWater=(uFamily==0||uFamily==1)?terrain.g*(1.-terrain.b):0.;
  if(openWater>0.){
-  normal=normalize(mix(normal,worldOceanNormal(n,uAudB.y,bass,level),openWater));
+  normal=normalize(mix(normal,worldOceanNormal(n,uAudB.y,bassW,level),openWater));
   vec2 q=vLocal,g=vec2(0.);float t=uAudB.y;
   g+=vec2(.8,.6)*cos(dot(q,vec2(.8,.6))*1.7+t*2.1)*.07;
   g+=vec2(-.5,.86)*cos(dot(q,vec2(-.5,.86))*2.9-t*2.7)*.045;
   g+=vec2(.97,-.24)*cos(dot(q,vec2(.97,-.24))*5.3+t*3.4)*.028;
-  normal=normalize(normal-(uEast*g.x+uNorth*g.y)*(1.+.35*bass+.6*cpAudB)*openWater*close);   // LOT 7 : marées aux basses
+  normal=normalize(normal-(uEast*g.x+uNorth*g.y)*tide*openWater*close);   // LOT 7 : marées aux basses
   m.roughness=mix(m.roughness,.12+.07*clamp(level,0.,1.),openWater);
  }
  float visibility=1.;
@@ -194,7 +199,7 @@ void main(){
  // Ciel et rebond (au sol seulement : en orbite, la planète garde l'éclairage du moteur).
  color+=m.color*(uSky*(.62+.38*dot(normal,n))+uBounce*.25)*contact*close;
  vec3 toLamp=uLamp.xyz-vPos;float dl=dot(toLamp,toLamp);
- color+=m.color*vec3(1.,.66,.34)*uLamp.w*max(dot(normal,toLamp*inversesqrt(max(dl,1e-4))),0.)/(dl+.6)*close;
+ color+=m.color*vec3(1.,.66,.34)*lampW*max(dot(normal,toLamp*inversesqrt(max(dl,1e-4))),0.)/(dl+.6)*close;
  if(uFamily==0||uFamily==1){
   float a=uTime*(.015+.008*cos(n.y*6.));
   vec3 q=rotateAtmosphere(n,a);
@@ -258,10 +263,11 @@ function sharedGLSL() {
   })).catch(e => { glslSources = null; throw e; });
   return glslSources;
 }
+export const groundV105 = (search = globalThis.location?.search) => { try { const q = new URLSearchParams(search || ''); return q.get('cpack105') !== '0' && q.get('cpack') !== '0'; } catch (_){ return true; } };
 export async function createGroundRenderer(gl, packGpu) {
   if (!isWebGL2(gl)) return {error: {label: 'cosmic-sol', stage: 'context', line: 0, message: 'WebGL2 requis', excerpt: ''}};
   const [materials, relief] = await sharedGLSL();
-  const fs = shaderSource('precision highp float;\nprecision highp int;\n' + materials + '\n' + relief + '\n' + GROUND_FS_MAIN, 'fragment', true);
+  const fs = shaderSource('precision highp float;\nprecision highp int;\n' + (groundV105() ? '#define PD105 1\n' : '') + materials + '\n' + relief + '\n' + GROUND_FS_MAIN, 'fragment', true);
   const ground = compileGuarded(gl, GROUND_VS, fs, 'cosmic-sol');
   if (ground.error) return {error: ground.error};
   packGpu.attach(ground.program, 'cosmic-sol');   // LOT 7 : marées, brume et atmosphère lisent les 4 signaux du CosmicPack

@@ -14,7 +14,7 @@ export const MODE = Object.freeze({off: 0, clouds: 1, gas: 2, spectral: 3, volca
 // Recettes par type d'appli (index.html) : listes de variantes, choix fixe par graine (une planète garde son ciel).
 // s0/s1 : calques globaux (u répété tu fois, v répété tv fois) ; s2 : masque local (cyclone) ; s3 : aurore.
 // cover : couverture nuageuse ; veil : force du calque s1 ; aurora : force des aurores (côté nuit, plafond #5B du shader).
-export const RECIPES = Object.freeze({
+export const RECIPES_V104 = Object.freeze({
   11: {mode: 1, s0: [A + 'cloud_00', A + 'cloud_05'], s1: [A + 'cloud_02'], s2: [F + 'storm_0', 8], s3: M + 'aurora', t: [5, 3, 7, 4], cover: 1, veil: 1, aurora: .9},   // Terre : cumulus / cellules ouvertes + cirrus
   1: {mode: 1, s0: [A + 'cloud_03', A + 'cloud_06'], s1: [A + 'cloud_05'], s2: [F + 'storm_0', 8], s3: null, t: [5, 3, 6, 4], cover: 1, veil: .8, aurora: 0},   // Océanique : cumulonimbus + cellules
   3: {mode: 1, s0: [A + 'cloud_01'], s1: [A + 'cloud_07'], s2: null, s3: M + 'aurora', t: [2, 1, 3, 2], cover: .55, veil: 1, aurora: 1},   // Glacée : stratus + brouillard
@@ -23,10 +23,20 @@ export const RECIPES = Object.freeze({
   6: {mode: 3, s0: [A + 'spectral_00', A + 'spectral_04', A + 'spectral_06'], s1: [A + 'spectral_07'], s2: null, s3: M + 'aurora', t: [2, 1, 3, 2], cover: 1, veil: 1, aurora: .7},   // Spectrale
   4: {mode: 4, s0: [F + 'lava_0', 8], s1: [A + 'dust_01'], s2: null, s3: null, t: [4, 2, 2, 1], cover: 1, veil: .8, aurora: 0}   // Volcanique : veines de lave + cendres
 });
+// V10.5 Lot A (Dot Visuels) : reste du pack débloqué (cloud_04 toujours écarté : hachures) ; ?cpack105=0 : recettes V10.4.1 à l'identique.
+// vk : force propre à une variante de s1 (glace dust_03 plus légère que le brouillard).
+const R4 = RECIPES_V104;
+export const RECIPES = Object.freeze({...R4,
+  2: {...R4[2], s1: [...R4[2].s1, A + 'gas_05']},   // Géante : + cellules convectives
+  6: {...R4[6], s0: [...R4[6].s0, A + 'spectral_01', A + 'spectral_02', A + 'spectral_05'], s1: [...R4[6].s1, A + 'spectral_03']},   // Spectrale (nuit ≤ #5B : plafond du shader)
+  3: {...R4[3], s1: [...R4[3].s1, A + 'dust_03'], vk: ['dust_03.png', .75]},   // Glacée : glace en variante de s1
+  10: {mode: 1, s0: null, s1: [A + 'dust_02'], s2: null, s3: null, t: [5, 3, 3, 2], cover: 0, veil: .2, aurora: 0}   // Rocheuse : silicates, voile de jour très léger
+});
+export const v105Flag = search => { try { const q = new URLSearchParams(search || ''); return q.get('cpack105') !== '0' && q.get('cpack') !== '0'; } catch (_){ return true; } };
 const pick = (list, h) => list.length === 2 && typeof list[1] === 'number' ? list[0] + (h % list[1]) : list[h % list.length];
 // Fichiers retenus pour une planète (sans GL : testable sous Node).
-export function recipeFiles(appType, seed){
-  const r = RECIPES[appType]; if (!r) return null;
+export function recipeFiles(appType, seed, v105 = true){
+  const r = (v105 ? RECIPES : RECIPES_V104)[appType]; if (!r) return null;
   const h = seedHash(String(appType) + ':' + String(seed ?? 0)) >>> 0;
   const f = [r.s0 ? pick(r.s0, h) : null, r.s1 ? pick(r.s1, h >>> 5) : null, r.s2 ? pick(r.s2, h >>> 9) : null, r.s3];
   return f.map(x => x ? x + '.png' : null);
@@ -48,12 +58,12 @@ async function decode(blob){
 export const ATLAS_CACHE = 6;
 export function allRecipeFiles(flags){
   const out = new Set(), add = (x, on) => { if (!x || !on) return; if (typeof x[1] === 'number') for (let i = 0; i < x[1]; i++) out.add(x[0] + i + '.png'); else (Array.isArray(x) ? x : [x]).forEach(f => out.add(f + '.png')); };
-  for (const r of Object.values(RECIPES)){ add(r.s0, r.mode === 4 ? flags.fx : flags.atmo); add(r.s1, flags.atmo); add(r.s2, flags.fx); add(r.s3, flags.fx); }
+  for (const r of Object.values(flags.v105 === false ? RECIPES_V104 : RECIPES)){ add(r.s0, r.mode === 4 ? flags.fx : flags.atmo); add(r.s1, flags.atmo); add(r.s2, flags.fx); add(r.s3, flags.fx); }
   return [...out];
 }
 // Hôte : focused-host.mjs (même gl, même boucle). draw : renderer.mjs lit l'état renvoyé par frame() (unité de texture 4).
 export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, o)} = {}){
-  const flags = atmoFlags(search), on = flags.atmo || flags.fx;
+  const flags = atmoFlags(search), on = flags.atmo || flags.fx, v105 = flags.v105 = v105Flag(search), RT = v105 ? RECIPES : RECIPES_V104;
   const S = {texture: null, ready: false, M: new Float32Array(4), P: new Float32Array(4), S: new Float32Array(4), T: new Float32Array(4), bytes: 0};
   const blobs = new Map(), atlases = new Map();
   let kT = null, kS = null, loading = 0, ctrl = null, cur = null, curE = null, closed = false;
@@ -65,7 +75,7 @@ export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, 
     b = await res.blob(); trackResource(path, 'ready', b.size); blobs.set(path, b); return b;
   }
   function filesFor(appType, seed){
-    const r = RECIPES[appType], files = recipeFiles(appType, seed);
+    const r = RT[appType], files = recipeFiles(appType, seed, v105);
     if (!flags.atmo){ files[0] = r.mode === 4 ? files[0] : null; files[1] = null; }
     if (!flags.fx){ if (r.mode === 4) files[0] = null; files[2] = null; files[3] = null; }
     return files.some(Boolean) ? files : null;
@@ -97,7 +107,7 @@ export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, 
       gl.bindTexture(gl.TEXTURE_2D, old4);
     } catch (e){ if (tex) gl.deleteTexture(tex); throw e; }
     finally { keys.forEach((k, i) => gl.pixelStorei(k, prev[i])); gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, old); }
-    return {tex, size, files, r: RECIPES[appType], dead: false};
+    return {tex, size, files, r: RT[appType], dead: false};
   }
   function remember(key, e){
     atlases.set(key, e);
@@ -107,7 +117,7 @@ export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, 
     const {r, files, size} = e; release();
     S.texture = e.tex; curE = e; S.bytes = 512 * 512 * 4; cur = r;
     S.M[0] = r.mode;
-    S.M[1] = files[0] ? r.cover : 0; S.M[2] = files[1] ? r.veil : 0; S.M[3] = files[3] ? r.aurora : 0;
+    S.M[1] = files[0] ? r.cover : 0; S.M[2] = files[1] ? (r.vk && files[1].endsWith(r.vk[0]) ? r.vk[1] : r.veil) : 0; S.M[3] = files[3] ? r.aurora : 0;
     S.S[0] = size[0]; S.S[1] = size[1]; S.S[2] = size[2]; S.S[3] = size[3];
     S.T[0] = r.t[0]; S.T[1] = r.t[1]; S.T[2] = r.t[2]; S.T[3] = r.t[3];
     S.P[0] = S.P[1] = S.P[2] = S.P[3] = 0; S.ready = true;
@@ -129,7 +139,7 @@ export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, 
     await Promise.all(Array.from({length: 6}, async () => { for (let f; (f = queue.shift()) && !closed;){ try { await blobOf(f); got++; } catch (e){ console.warn('[PlanèteDot V10.4.1] préchargement ' + f + ' :', e?.message || e); } onProgress?.(++n / total); } }));
     for (const w of wanted.slice(0, ATLAS_CACHE)){
       if (closed) break; const key = w.type + ':' + w.seed;
-      try { if (RECIPES[w.type] && !atlases.has(key)){ const e = await compose(w.type, w.seed, null); if (e){ remember(key, e); made++; } } } catch (e){ console.warn('[PlanèteDot V10.4.1] atlas ' + key + ' :', e?.message || e); }
+      try { if (RT[w.type] && !atlases.has(key)){ const e = await compose(w.type, w.seed, null); if (e){ remember(key, e); made++; } } } catch (e){ console.warn('[PlanèteDot V10.4.1] atlas ' + key + ' :', e?.message || e); }
       onProgress?.(++n / total);
     }
     return {files: got, atlases: made};
@@ -138,7 +148,7 @@ export function createAtmoLayers(gl, {search = '', fetcher = (u, o) => fetch(u, 
     get on(){ return on; }, flags, state: S,
     // Appelé à chaque image par l'hôte ; ne charge qu'au changement de planète (clé), sinon n'écrit que les phases.
     frame(appType, seed, dt, reduced, au = null){
-      if (!on || closed || !RECIPES[appType]) return null;
+      if (!on || closed || !RT[appType]) return null;
       if (appType !== kT || seed !== kS){
         kT = appType; kS = seed; release(); const id = ++loading;
         void load(appType, seed, id).catch(e => { if (e?.name !== 'AbortError') console.warn('[PlanèteDot V10.4] calques d\u2019atmosphère indisponibles :', e?.message || e); });
