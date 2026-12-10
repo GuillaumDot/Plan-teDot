@@ -251,7 +251,7 @@ test('Lot 3 · mountAppleUi : pd106 + #pdV106 une seule fois, titre suivi sans b
 });
 test('Lot 3 · index.html : 10.6.0, crochet unique sous drapeaux, pdDirCam branché, V9 intacte, verrous', () => {
   const html = read('index.html');
-  assert.match(html, /<meta name="pd-version" content="10\.7\.0">/);
+  assert.match(html, /<meta name="pd-version" content="10\.7\.1">/);
   for (const f of ['focused-host.mjs?v=10.7.0', 'preload-pack.mjs?v=10.7.0', 'orbit-physics.mjs?v=10.7.0', "import('./src/ui/apple-ui.mjs?v=10.7.0')", "import('./assets/cosmic/world-v10/cine-polish.mjs?v=10.6.0')"]) assert.ok(html.includes(f), f);
   assert.ok(html.includes("var PD106_CINE = null, PD106_MQ = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpack106'].some(k => PD10_QUERY.get(k) === '0')){"));
   assert.ok(html.includes("if (PD10_QUERY.get('cpackUi') !== '0') return import('./src/ui/apple-ui.mjs") && html.includes('a.mountAppleUi({createFader: c.createCineCapFader})'));
@@ -264,7 +264,7 @@ test('Lot 3 · index.html : 10.6.0, crochet unique sous drapeaux, pdDirCam branc
   try {
     const d = execFileSync('git', ['diff', '-U0', '002fe65', '--', 'index.html'], {cwd: new URL('.', root), encoding: 'utf8'});
     const added = d.split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')), removed = d.split('\n').filter(l => l.startsWith('-') && !l.startsWith('---'));
-    assert.ok(added.length <= 12 && removed.length <= 8, 'diff : ' + added.length + '/' + removed.length);
+    assert.ok(added.length <= 12 + 19 && removed.length <= 8 + 19, 'diff : ' + added.length + '/' + removed.length);   // V10.7.1 : +19/+19 crochets de la story fluide (verrouillés par story-recording-v1071.test.mjs)
     assert.ok(!/1e8bf1|0a84ff|3aa8ff|backdrop-filter|og:|twitter:|MediaSession|mediaSession|visibilitychange|requestAnimationFrame|absente? depuis/i.test(added.join('\n')));
     assert.ok(!/og:|twitter:|MediaSession|visibilitychange|0a84ff|3aa8ff/i.test(removed.join('\n')), 'textes de partage, audio et bleus intacts');
   } catch (e){ if (e.code === 'ERR_ASSERTION') throw e; }

@@ -116,7 +116,7 @@ test('Lot B · index.html : crochet chirurgical, V9 sans drapeaux strictement id
     const d = execFileSync('git', ['diff', '-U0', 'f73f4c2', '--', 'index.html'], {cwd: new URL('.', root), encoding: 'utf8'});
     const added = d.split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')), removed = d.split('\n').filter(l => l.startsWith('-') && !l.startsWith('---'));
     // Lot C : plus de taille de diff fixe, mais les verrous sur chaque ligne ajoutée ou retirée.
-    assert.ok(added.length <= 24 && removed.length <= 16, 'diff : ' + added.length + '/' + removed.length);
+    assert.ok(added.length <= 24 + 19 && removed.length <= 16 + 19, 'diff : ' + added.length + '/' + removed.length);   // V10.7.1 : +19/+19 crochets de la story fluide (verrouillés par story-recording-v1071.test.mjs)
     assert.ok(!/1e8bf1|0a84ff|3aa8ff|backdrop-filter|og:|twitter:|MediaSession|visibilitychange|requestAnimationFrame|absente? depuis/i.test(added.join('\n')));
     assert.ok(!/og:|twitter:|MediaSession|visibilitychange|0a84ff|3aa8ff/i.test(removed.join('\n')), 'textes de partage, audio et bleus intacts');
   } catch (e){ if (e.code === 'ERR_ASSERTION') throw e; }
@@ -225,7 +225,7 @@ test('Lot C · index.html : #pdLive, #sheet sans aria-live, un seul contour de f
   assert.ok(!html.includes('rgba(167,212,255,.8)'), 'doublon de focus retiré');
   assert.equal((html.match(/:focus-visible\{outline:2px solid/g) || []).length, 1);
   assert.ok(!/<button class="x" id="mpX">/.test(html), 'mpX nommé');
-  assert.match(html, /name="pd-version" content="10\.7\.0"/);   // V10.7.0 (relève V10.6.0 Lot 3) : version et hôte relevés, modules V10.5 inchangés
+  assert.match(html, /name="pd-version" content="10\.7\.1"/);   // V10.7.0 (relève V10.6.0 Lot 3) : version et hôte relevés, modules V10.5 inchangés
   assert.ok(html.includes("focused-host.mjs?v=10.7.0") && html.includes("preload-pack.mjs?v=10.7.0") && html.includes("tap-ripple.mjs?v=10.5.0") && html.includes("constellation-dots.mjs?v=10.5.0"));
   assert.ok(html.includes("!['cpack', 'cpack105', 'cpackUi'].some(k => PD10_QUERY.get(k) === '0')) Promise.all([import('./src/ui/tap-ripple.mjs"), 'V9 : jamais chargé sans drapeaux');
   assert.ok(html.includes("get spin(){ return dragging || PIV.w > .05; }"));
