@@ -23,13 +23,11 @@ uniform float uRelief;
 uniform float uShadowQuality;
 uniform float uTexel;
 uniform float uTime;
-// Audio V10 (2 vec4, aucune texture) : uAudA=(basses, médiums, aigus, niveau) lissés 0..1 ; uAudB=(kick, phase des vagues, phase des cyclones, plafond de lumière).
-// Les phases sont accumulées côté CPU (jamais temps × vitesse). L'audio ne change JAMAIS le terrain : il ne module que lumière, normales d'eau, phases et nuages.
+// Audio V10 (2 vec4, aucune texture) : uAudA=(basses, médiums, aigus, niveau) lissés 0..1 ; uAudB=(kick, phase des vagues, phase des cyclones, plafond de lumière). // Les phases sont accumulées côté CPU (jamais temps × vitesse). L'audio ne change JAMAIS le terrain : il ne module que lumière, normales d'eau, phases et nuages.
 uniform vec4 uAudA;
 uniform vec4 uAudB;
 uniform vec3 uStormCenter;
-// Rendu V10 (planet-look.mjs, Dot Visuels) : uLookA=(terminateur w, liseré en fraction du rayon, halo, éclats) ;
-// uLookB=(sous-surface Glacée, -, coucher de soleil, densité d'air) ; couleurs linéaires ; plancher de nuit déjà avant ACES.
+// Rendu V10 (planet-look.mjs, Dot Visuels) : uLookA=(terminateur w, liseré en fraction du rayon, halo, éclats) ; // uLookB=(sous-surface Glacée, -, coucher de soleil, densité d'air) ; couleurs linéaires ; plancher de nuit déjà avant ACES.
 uniform vec4 uLookA;
 uniform vec4 uLookB;
 uniform vec3 uAtmoLin;
@@ -180,11 +178,16 @@ void main(){
  if(uFamily==0){
  m.color=mix(m.color,vec3(.018,.075,.095),climate.a*(1.-terrain.g)*.24);
  #ifdef PD106
- // Évolutions (Dot Visuels) : stades 0–1 sans lumière ; 2–3 premiers foyers sodium #ffb35a ; 4–5 réseau complet sodium + LED #dfe8ff.
- // Tout passe par m.emission, donc dans ce qui luit sans soleil (plafond #5B avant ACES, plus bas).
+ // Évolutions (Dot Visuels) : stades 0–1 sans lumière ; 2–3 premiers foyers sodium #ffb35a ; 4–5 réseau complet sodium + LED #dfe8ff. // Tout passe par m.emission, donc dans ce qui luit sans soleil (plafond #5B avant ACES, plus bas).
  float cityN=(1.-terrain.g)*(1.-smoothstep(-.15,.15,dot(n,l)))*(1.+cityPulse);
+#ifdef PD108
+ if(evo>=.7)m.emission+=mix(vec3(1.,.702,.353),vec3(.875,.910,1.),.35*smoothstep(.55,.9,terrain.a))*smoothstep(.35,.6,terrain.a)*terrain.a*terrain.a*.26*cityN;   // V10.8 : sodium #ffb35a / LED #dfe8ff
+ else if(evo>=.25)m.emission+=vec3(1.,.702,.353)*smoothstep(.65,.8,terrain.a)*.20*cityN;
+ if(evo>=.25){vec3 t1=normalize(cross(abs(n.x)>abs(n.y)&&abs(n.x)>abs(n.z)?vec3(0.,1.,0.):vec3(1.,0.,0.),n)),t2=cross(n,t1);float e=2.5*uTexel,halo=max(0.,(textureCube(uTerrain,normalize(n+t1*e)).a+textureCube(uTerrain,normalize(n-t1*e)).a+textureCube(uTerrain,normalize(n+t2*e)).a+textureCube(uTerrain,normalize(n-t2*e)).a)*.25-.3)*cityN,grain=dot(texture2D(uDetail,vec2(atan(n.z,n.x)*.15915494+.5,acos(clamp(n.y,-1.,1.))*.31830989)*3.).rgb,vec3(.3333));m.emission=m.emission*(.90+.20*grain)+vec3(1.,.702,.353)*halo*.06*cityN;}   // halo doux (4 voisins) + grain de toits
+#else
  if(evo>=.7)m.emission+=mix(vec3(1.,.45,.10),vec3(.74,.81,1.),.35*smoothstep(.55,.9,terrain.a))*smoothstep(.35,.6,terrain.a)*terrain.a*terrain.a*.26*cityN;
  else if(evo>=.25)m.emission+=vec3(1.,.45,.10)*smoothstep(.65,.8,terrain.a)*.20*cityN;
+#endif
  if(evo>=.25)m.color*=mix(vec3(1.),vec3(.97,1.10,.96),(1.-terrain.g)*(1.-terrain.b)*smoothstep(.3,.7,climate.g));   // végétation +10 %
  #else
  m.emission+=vec3(1.,.56,.19)*pow(terrain.a,3.)*.22*(1.+cityPulse)*(1.-terrain.g)*(1.-smoothstep(-.15,.15,dot(n,l)));

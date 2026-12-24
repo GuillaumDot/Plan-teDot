@@ -1,3 +1,4 @@
+import {v108Flag} from './v106-flags.mjs';   // V10.8 : fenêtres fondues au lieu d'un seuil net
 // V10fp — villes procédurales vivantes (pack cosmique v18 : expansion-v14, 24 familles × 8 variantes).
 // Placement déterministe à partir des données du générateur (natural-world-v22 : villes, routes, ponts, ports),
 // apparition par ère et par écoute, instancing strict (un appel de dessin par famille/variante), aucun hit-testing.
@@ -171,7 +172,7 @@ precision mediump float;
 in vec3 vNormal;in vec3 vRadial;in vec4 vMaterial;in float vTone;in float vGlow;in float vFocus;
 uniform vec3 uLight;uniform vec3 uSodium;uniform vec3 uLed;uniform float uGain;out vec4 o;
 void main(){vec3 l=normalize(uLight);float day=max(dot(normalize(vNormal),l),0.);float night=1.-smoothstep(-.12,.12,dot(normalize(vRadial),l));
- vec3 c=vMaterial.rgb*(.22+.95*day);float win=vTone>.40&&vTone<.44?1.:.18;
+ vec3 c=vMaterial.rgb*(.22+.95*day);float win=${v108Flag()?'mix(.18,1.,smoothstep(.392,.404,vTone)*(1.-smoothstep(.436,.448,vTone)))':'vTone>.40&&vTone<.44?1.:.18'};
  vec3 e=mix(uSodium,uLed,step(.9,vGlow))*night*vGlow*win*.55*uGain+uSodium*vFocus*(.25+.5*night)*win;o=vec4(c+min(e,vec3(.357)),1.);}`;   // lumière sans soleil plafonnée à #5B (décision du 04/12)
 const SODIUM=[1,.702,.353],LED=[.875,.91,1];   // #ffb35a et #dfe8ff (Dot Visuels), jamais le bleu d'interface
 export function createLivingProgram(gl){

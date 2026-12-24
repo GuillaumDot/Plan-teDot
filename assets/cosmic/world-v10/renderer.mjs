@@ -15,7 +15,7 @@ import {stormCenter} from './weather.mjs';
 import {createParticleProgram} from './particles.mjs';
 import {WAVE_PERIOD,STORM_PERIOD,particleBudget} from './full-potential.mjs';
 import {planetLook} from './planet-look.mjs';
-import {v106Flag,v107Flag} from './v106-flags.mjs';   // V10.6 Lot 1 : reliefs, ombres des anneaux, stades et musique (PD106) ; ?cpack106=0 : V10.5.0 à l'identique
+import {v106Flag,v107Flag,v108Flag} from './v106-flags.mjs';   // V10.6 Lot 1 : reliefs, ombres des anneaux, stades et musique (PD106) ; ?cpack106=0 : V10.5.0 à l'identique
 import {createSurfaceMasks,SURFACE_UNIT} from './surface-masks.mjs';   // V10.7 : atlas de surface (unité 7)
 // V10.7 (Dot Visuels) : amplitude du relief en volume par famille (fraction du rayon : earth, aquatic, rock, volcanic, ice, gas, spectral)
 // et seuil bas de hauteur (Terre : plaines et villes à plat) ; ×(1 − smoothstep(0, .15, plongée)) : rien ne bouge au sol (P2–P4).
@@ -30,7 +30,7 @@ const tints=[[.18,.45,1],[.12,.65,1],[.45,.38,.3],[1,.25,.08],[.4,.7,1],[.9,.65,
 // compilé à l'upload, jamais au rendu) ; sans pack, programme V10.3 inchangé en coût.
 export async function createPlanetRenderer(gl,{pack=false}={}){
  if(gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<4)throw new Error('Four fragment samplers required');
- const V6=pack&&v106Flag(),V7=V6&&v107Flag(),PK=pack?'#define PD_PACK 1\n'+(V6?'#define PD106 1\n':'')+(V7?'#define PD107 1\n':''):'',RELIEF=V7?.32:V6?.22:.12,p=await loadPlanetProgram(gl,{defines:PK}),meshes=new Map(),variants=new Map();let disposed=false,neutral=null,cityProgram=null,vao=null,livingProgram=null,livingBroken=false,trafficProgram=null,trafficBroken=false,particles=null,particlesBroken=false;const fallbackAudio=new Float32Array(8);let surf=null;
+ const V6=pack&&v106Flag(),V7=V6&&v107Flag(),PK=pack?'#define PD_PACK 1\n'+(V6?'#define PD106 1\n':'')+(V7?'#define PD107 1\n':'')+(v108Flag()?'#define PD108 1\n':''):'',RELIEF=V7?.32:V6?.22:.12,p=await loadPlanetProgram(gl,{defines:PK}),meshes=new Map(),variants=new Map();let disposed=false,neutral=null,cityProgram=null,vao=null,livingProgram=null,livingBroken=false,trafficProgram=null,trafficBroken=false,particles=null,particlesBroken=false;const fallbackAudio=new Float32Array(8);let surf=null;
  try{
  if(isWebGL2(gl)){vao=gl.createVertexArray();if(!vao)throw Error('V10 VAO allocation failed');}
  const previous=gl.getParameter(gl.TEXTURE_BINDING_2D);

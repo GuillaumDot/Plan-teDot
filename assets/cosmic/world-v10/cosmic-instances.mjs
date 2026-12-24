@@ -1,3 +1,4 @@
+import {v108Flag} from './v106-flags.mjs';   // V10.8 : lumières revalorisées
 // Pack cosmique · LOT 2 (Claude, 02/12/2026) : objets instanciés de la tranche (maison, foyer, véhicule).
 // LOT 3 : un seul tampon de sommets et un seul tampon d'indices pour toutes les maquettes (mega-vbo-factory.mjs) ;
 // chaque maquette garde sa plage d'indices et sa tranche d'instances (au plus MAX_INSTANCES), un appel de dessin par maquette présente.
@@ -23,7 +24,8 @@ export const EVENT_FIRST = MAX_INSTANCES, EVENT_MAX = 64, GPU_INSTANCES = MAX_IN
 // 8 pivots par maquette (organes 1 à 3, moyeux 1 à 5), tous fixes par défaut (w = -1).
 const PIVOT_SLOTS = 8, NO_PIVOTS = new Float32Array(PIVOT_SLOTS * 4).map((v, i) => i % 4 === 3 ? -1 : 0);
 export function createInstanceRenderer(gl, packGpu) {
-  const built = compileGuarded(gl, VS, FS, 'cosmic-objets');
+  // V10.8 (Dot Visuels) : lanterne au sol à fenêtre lisse (portée R² = 2,4) et sodium #ffb35a ; ?cpack108=0 : texte V10.7.1 à l'identique.
+  const built = compileGuarded(gl, VS, v108Flag() ? FS.replace('/ (dl + .6);', '/ (dl + .25) * pow(max(1. - dl / 2.4, 0.), 2.);').replace('vec3(1., .66, .34)', 'vec3(1., .702, .353)') : FS, 'cosmic-objets');
   if (built.error) return {error: built.error, ready: false, dispose() {}, bytes: 0};
   const program = built.program;
   packGpu.attach(program, 'cosmic-objets');
