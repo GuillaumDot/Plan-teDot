@@ -1,10 +1,19 @@
 # RELAIS PlanèteDot : à lire en premier quand Claude est indisponible
 
-**État de livraison — 10/12/2026 : V10.7.1 (story fluide, retour `?recOpt=0` ou `7ebd152` = V10.7.0) ; V10.7.0 écrite directement sur `main` par Dot (retour arrière `1a5aa92` = V10.6.0, voir la section V10.7.0).** Avant : V10.6.0 (retour `002fe65` = V10.5.0), V10.5.0 (retour `f73f4c2` = V10.4.1), V10.4.1 publiée le 06/12/2026 (PR #10, `96f26c6`). Pack uniquement sous `?world10=1&cosmic=1` ; V9 sans drapeau identique. Vérification réelle sur iPhone à faire par Guillaume.
+**État de livraison — 24/12/2026 : V10.8.0 préparée par Dot sur la branche locale `v10-8-work` (base `c84fa8f` = V10.7.1), pas encore poussée ; retour V10.7.1 : `?cpack108=0` ou `c84fa8f`.** Nouvelle base : « / » sans paramètre charge V10 + pack cosmique (comme `?world10=1&cosmic=1`) ; `?world10=0` ramène l'ancienne V9 ; `?cosmic=0` garde V10 sans le pack cosmique. Avant : 10/12/2026 : V10.7.1 (story fluide, retour `?recOpt=0` ou `7ebd152` = V10.7.0) ; V10.7.0 écrite directement sur `main` par Dot (retour arrière `1a5aa92` = V10.6.0, voir la section V10.7.0).** Avant : V10.6.0 (retour `002fe65` = V10.5.0), V10.5.0 (retour `f73f4c2` = V10.4.1), V10.4.1 publiée le 06/12/2026 (PR #10, `96f26c6`). Pack uniquement sous `?world10=1&cosmic=1` ; V9 sans drapeau identique. Vérification réelle sur iPhone à faire par Guillaume.
 
 Historique précédent — mis à jour le 06/12/2026 par Dot : **V10.3.0 EN LIGNE sur main** (audit Dot : branche audit/v10-3, testée sur iPhone par Guillaume qui a validé le test et la mise en ligne, t179u ; PR #9 fusionnée par Claude le 06/12 vers 10 h 15 Paris, commit de fusion normal, sans force push). **Main en ligne : de31799** (fusion de la PR #9, code de 4837dd2 ; la tête de main peut être ce commit RELAIS qui suit, voir `git log`). Vérifié par Claude : Node 159/159 (134 + render-audio 25), world-v10/test.mjs OK, Pages déployé (de31799), pd-version 10.3.0, SRI supabase-js identique au fichier npm 2.119.1, 0 erreur console sans drapeau et avec ?world10=1&cosmic=1 (Chromium mobile, pas un iPhone). Échec connu, préexistant sur 8e86a26 : CI « V10 WebGL » (world-v10/browser-test.mjs, preview-3d.html, attente « Planète chargée » expirée). **Retour arrière : 8e86a26 = V10.2.2** (avant : 36e8f10/50816da = V10.2.0). Historique : 05/12/2026 à 2 h 40 (Paris) par Claude : V10.2.0 (Perf V10 de Dot) ; 03/12/2026 : V10.1.0 (Phase 5) ; 04/12 : V10.1.1. Ce haut de fichier fait foi ; les sections « Relais » plus bas sont l'historique.
 
 **Règle automatique** : chaque mise en ligne ou étape importante met à jour ce fichier dans le même commit (Claude comme ChatGPT), pour que l'autre puisse toujours reprendre à jour.
+
+## V10.8.0 · lumières, planètes 3D hors visite, interface harmonisée, V10 par défaut (Dot + Dot Visuels, Dot Design, Dot Son & Com, 24/12/2026)
+
+Demande de Guillaume (24/12) : revaloriser les textures de lumière, les modèles 3D des planètes vues hors visite et l'interface globale, puis harmoniser pour une appli agréable et fluide ; puis « Enlève la v9 comme base ». Tout V10.8 sous `?world10=1&cosmic=1` ; retour V10.7.1 à l'identique : `?cpack108=0`. À vérifier sur iPhone par Guillaume.
+- Défaut : une ligne en tête du script principal réécrit l'URL (`history.replaceState`) en `world10=1` et, sauf `cosmic=0`, `cosmic=1`, avant `PD_W10` et tout autre lecteur ; les autres paramètres et le #fragment sont gardés.
+- Lumières (Lot 1) : lanternes au sol à fenêtre lisse et sodium #ffb35a (`cosmic-instances.mjs`), fenêtres de villes fondues (`living-cities.mjs`), villes en sodium/LED avec halo rond (`planet-fragment.glsl`, `#ifdef PD108`, 350 l.). Non éclairé toujours ≤ #5B.
+- Planètes 3D hors visite (Lot 2, `secondary-planets.mjs`) : sphère LOD, océans/continents/calottes ou bandes selon le type, nuages procéduraux (le calque s0 du pack est rayé), terminateur, limbe ; diamètre > 48 px, au plus 4 par image ; branchées en enveloppant `drawBody`/`planetBody` via `globalThis.PD108G`.
+- Interface (Lot 3, `src/ui/harmony-ui.mjs`, classe `pd108`) : un seul verre sans flou, 4 rayons, textes ≥ 12 px, fermer 44 px, un seul rythme, toasts plus calmes ; bulles de zone placées par translate (`zone-bubbles.mjs`).
+- Verrous : 7 `requestAnimationFrame`, aucun backdrop-filter ajouté, #1e8bf1 absent, audio/MediaSession/visibilitychange et og:/twitter: intouchés. Tests : `tests/cosmic-pack-v108.test.mjs`.
 
 ## V10.7.1 · story et vidéo WhatsApp sans à-coups sur iPhone (Dot + équipe, 10/12/2026 ; demande « fluidifie les enregistrements lors du partage »)
 
@@ -111,18 +120,7 @@ Branche `dev/chatgpt-bulles-cosmiques` depuis `e6d2d95`. Validation de Guillaume
 - Toujours vérifier le shader de repli (appareils modestes) en plus du principal.
 - Test minimal avant toute mise en ligne : aucune erreur console ni WebGL, la musique avance, l'écran verrouillé garde le son.
 
-## V9.9 « Natural World », étape 1 : décisions moteur (Claude), d'après NATURAL_WORLD_V20.md
-(Historique : la V9.9 a été remplacée par la V10, qui reprend Natural World V2.2 dans assets/cosmic/world-v10.)
-- La surface reste calculée par pixel : sphère continue, sans couture ni saut de LOD.
-- Version de générateur par planète (`uGen`) : 0 = relief actuel, 1 = nouveau. Planètes existantes en 0.
-- Champs planétaires calculés une seule fois par graine dans un Worker, sur une cube-sphère (6 faces × 128²) envoyée au GPU en cube map, cache borné (planète visée + quelques voisines) : altitude grossière, température, humidité (pluies orographiques, ombre pluviométrique), vents par bandes de latitude, drainage jusqu'à la mer, lacs, aptitude à la végétation et aux villes.
-- Relief génération 1, méthode inspirée de Minecraft (pas son aspect) : continentalité, érosion, crêtes et vallées combinées ; rivières creusées jusqu'à la mer ; îles ; côtes rocheuses.
-- Dual Identity : un champ de transition déterministe (géodésique, modulé par le relief et le climat) mélange palettes et atmosphère, sans changer la géométrie. L'identité Face cachée n'est envoyée aux appareils qu'après la date de sortie, par le serveur (demande l'accord de Guillaume pour Supabase). Palettes définitives tirées des deux pochettes, gardées hors dépôt.
-- Musique : modulation lissée et bornée (vagues, lumière, particules), jamais de changement permanent du terrain.
-
-**Natural World V2.2** (assets/cosmic/natural-world-v22/, Claude, 27/11) : analyse de la V2.1 de ChatGPT et base de données du monde (vents, pluies orographiques, drainage, lacs, érosion, biomes de Whittaker, villes, routes, ponts, ports, front Dual Identity, chunks LOD). Le README donne la comparaison, les mesures et le branchement prévu.
-
-Prochaines étapes, dans l'ordre : 1) brancher la V2.2 derrière `?gen=22` (Worker, 2 cube maps, version de générateur par planète) ; 2) shader guidé par les cube maps (climat, rivières, lacs, biomes) ; 3) villes de la V9.8 posées sur les sites, routes, ponts et ports ; 4) Dual Identity en labo avec des palettes provisoires ; 5) tuiles tempérées V1.9 (mission ChatGPT).
+## V9.9 « Natural World », étape 1 (Claude) : archivée telle quelle dans `docs/relais-archive.md` (déplacée le 24/12/2026 pour tenir la règle des 135 lignes).
 
 ## Ce que ChatGPT peut faire en relais
 - Ressources et documents dans assets/cosmic/, comme avant.
