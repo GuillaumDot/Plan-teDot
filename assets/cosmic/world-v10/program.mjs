@@ -49,6 +49,6 @@ async function buildAsync(gl,sources,defines){
  return finish(gl,sources,c);
 }
 export async function loadPlanetProgram(gl,{defines=''}={}){
- const sources=await Promise.all(['materials.glsl','relief-atmosphere.glsl','planet-fragment.glsl'].map(async name=>{const r=await fetch(new URL(name+'?v=10.7.0',import.meta.url));if(!r.ok)throw new Error(name+': HTTP '+r.status);return r.text();}));
+ const sources=await Promise.all(['materials.glsl','relief-atmosphere.glsl','planet-fragment.glsl'].map(async name=>{const r=await fetch(new URL(name+(name==='planet-fragment.glsl'?'?v=10.8.0':'?v=10.7.0'),import.meta.url));if(!r.ok)throw new Error(name+': HTTP '+r.status);return r.text();}));
  return build(gl,sources,defines);
 }

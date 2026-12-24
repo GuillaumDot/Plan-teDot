@@ -13,3 +13,10 @@ export function v107Flag(search = globalThis.location?.search){
   try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V107_KEYS.some(k => q.get(k) === '0'); }
   catch (_){ return false; }
 }
+// PlanèteDot V10.8 (Dot, avec Dot Visuels, Dot Design et Dot Son & Com, 24/12/2026) : lumières revalorisées, planètes 3D hors visite,
+// interface harmonisée. Mêmes conditions que V10.7 ; retour V10.7.1 à l'identique : ?cpack108=0 (ou ?cpack107=0 … ?cpack=0).
+export const V108_KEYS = Object.freeze([...V107_KEYS, 'cpack108']);
+export function v108Flag(search = globalThis.location?.search){
+  try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V108_KEYS.some(k => q.get(k) === '0'); }
+  catch (_){ return false; }
+}
