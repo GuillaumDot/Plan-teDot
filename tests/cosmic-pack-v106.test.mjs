@@ -251,7 +251,7 @@ test('Lot 3 · mountAppleUi : pd106 + #pdV106 une seule fois, titre suivi sans b
 });
 test('Lot 3 · index.html : 10.6.0, crochet unique sous drapeaux, pdDirCam branché, V9 intacte, verrous', () => {
   const html = read('index.html');
-  assert.match(html, /<meta name="pd-version" content="10\.7\.1">/);
+  assert.match(html, /<meta name="pd-version" content="10\.8\.0">/);
   for (const f of ['focused-host.mjs?v=10.7.0', 'preload-pack.mjs?v=10.7.0', 'orbit-physics.mjs?v=10.7.0', "import('./src/ui/apple-ui.mjs?v=10.7.0')", "import('./assets/cosmic/world-v10/cine-polish.mjs?v=10.6.0')"]) assert.ok(html.includes(f), f);
   assert.ok(html.includes("var PD106_CINE = null, PD106_MQ = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpack106'].some(k => PD10_QUERY.get(k) === '0')){"));
   assert.ok(html.includes("if (PD10_QUERY.get('cpackUi') !== '0') return import('./src/ui/apple-ui.mjs") && html.includes('a.mountAppleUi({createFader: c.createCineCapFader})'));
