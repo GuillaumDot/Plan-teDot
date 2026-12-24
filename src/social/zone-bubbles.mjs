@@ -13,6 +13,8 @@ for (const k in POSTER) POSTER[k] = 'url("' + new URL(POSTER[k] + '.png', art) +
 const SIGN = ['operator','social','ghost'], KIND = ['message','reply','dot','sent'];
 // V10.7 (?world10=1&cosmic=1, retour ?cpack107=0) : « Toi », auteur tronqué à 18 caractères, dernier message + pastille « +N »,
 // sortie fondue .45 s et tintement au plus une fois toutes les 4 s. Sans drapeau : comportement V10.6/V9 à l'identique.
+// V10.8 (?world10=1&cosmic=1, retour ?cpack108=0) : bulles placées par translate (compositeur) au lieu de left/top, seulement sous html.pd108.
+const pd108Root = globalThis.document?.documentElement?.classList;
 const V7_KEYS = ['cpack','cpack105','cpack106','cpack107','cpackUi'];
 export function zoneV107(search = globalThis.location?.search) {
   try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V7_KEYS.some(k => q.get(k) === '0'); }
@@ -130,8 +132,8 @@ export function mountZoneBubbles(project, replay, ping, {v107 = zoneV107()} = {}
       const biome = point[2], pin = ax-s.x;
       if (s.biome !== biome) { s.biome = biome; s.card.style.setProperty('--rock',ROCK[biome] || ROCK[7]); }
       if (s.pin !== pin) { s.pin = pin; s.card.style.setProperty('--pin',pixels[pin]); }
-      if (s.left !== s.x) { s.left = s.x; s.card.style.left = pixels[s.x]; }
-      if (s.top !== s.y) { s.top = s.y; s.card.style.top = pixels[s.y]; }
+      if (s.left !== s.x) { s.left = s.x; if (pd108Root && pd108Root.contains('pd108')) s.card.style.setProperty('--pd8x', pixels[s.x]); else s.card.style.left = pixels[s.x]; }
+      if (s.top !== s.y) { s.top = s.y; if (pd108Root && pd108Root.contains('pd108')) s.card.style.setProperty('--pd8y', pixels[s.y]); else s.card.style.top = pixels[s.y]; }
     }
     for (let i=0;i<SIZE;i++) {
       const s = slots[i], hide = s.group !== i;

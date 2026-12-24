@@ -3,6 +3,8 @@
 // Retours arrière : ?cpack106=0 (tout V10.6), ?cpackUi=0 (interface), ?cpack105=0 ou ?cpack=0. Sans drapeau : rien n'est injecté (V9 intacte).
 // V10.7 : verre unifié des messages de zone (zone-glass.mjs, classe pd107) monté ici aussi ; ?cpack107=0 : V10.6.0 à l'identique.
 import {mountZoneGlass} from './zone-glass.mjs?v=10.7.0';
+import {mountHarmonyUi} from './harmony-ui.mjs?v=10.8.0';   // V10.8 : interface harmonisée (?cpack108=0 : V10.7.1 à l'identique)
+import {createSecondaryPlanets} from '../../assets/cosmic/world-v10/secondary-planets.mjs?v=10.8.0';   // V10.8 : planètes 3D hors visite
 // Verrous : aucun flou d’arrière-plan (verre simulé par dégradé translucide, filet lumineux de 1 px et reflet intérieur en haut),
 // #1e8bf1 seulement en trait de 2 px, aucune boucle d'image (le titre #cineCap est suivi par un MutationObserver, rien par image).
 export const APPLE_UI_KEYS = Object.freeze(['cpack', 'cpack105', 'cpack106', 'cpackUi']);
@@ -63,6 +65,8 @@ export function mountAppleUi({doc = globalThis.document ?? null, search = global
   if (!style){ style = doc.createElement('style'); style.id = APPLE_STYLE_ID; style.textContent = APPLE_CSS; (doc.head || root).appendChild(style); own = true; }
   const mq = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
   const cap = wireCineCap(doc, createFader, mq), zone = mountZoneGlass({doc, search});
+  const harmony = mountHarmonyUi({doc, search});
+  try { const cv = typeof doc.getElementById === 'function' ? doc.getElementById('gl') : null; if (harmony && cv) createSecondaryPlanets(cv.getContext ? cv.getContext('webgl2') : null, globalThis.PD108G || null, {search, canvas: cv}); } catch (e){ console.warn('[PlanèteDot V10.8] planètes secondaires :', e && e.message); }
   let closed = false;
   return {
     cap, zone,
