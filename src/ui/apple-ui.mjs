@@ -4,7 +4,7 @@
 // V10.7 : verre unifié des messages de zone (zone-glass.mjs, classe pd107) monté ici aussi ; ?cpack107=0 : V10.6.0 à l'identique.
 import {mountZoneGlass} from './zone-glass.mjs?v=10.7.0';
 import {mountHarmonyUi} from './harmony-ui.mjs?v=10.8.0';   // V10.8 : interface harmonisée (?cpack108=0 : V10.7.1 à l'identique)
-import {createSecondaryPlanets} from '../../assets/cosmic/world-v10/secondary-planets.mjs?v=10.8.0';   // V10.8 : planètes 3D hors visite
+import {createSecondaryPlanets} from '../../assets/cosmic/world-v10/secondary-planets.mjs?v=10.9.0';   // V10.9 (était ?v=10.8.0 en V10.8) : planètes 3D hors visite
 // Verrous : aucun flou d’arrière-plan (verre simulé par dégradé translucide, filet lumineux de 1 px et reflet intérieur en haut),
 // #1e8bf1 seulement en trait de 2 px, aucune boucle d'image (le titre #cineCap est suivi par un MutationObserver, rien par image).
 export const APPLE_UI_KEYS = Object.freeze(['cpack', 'cpack105', 'cpack106', 'cpackUi']);
