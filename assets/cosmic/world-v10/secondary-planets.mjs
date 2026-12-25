@@ -6,11 +6,12 @@
 // Seulement sous ?world10=1&cosmic=1 ; retour V10.7.1 à l'identique : ?cpack108=0 (ou ?cpack107=0 … ?cpack=0).
 import {uploadSphere} from './sphere.mjs';
 import {planetLook, UNLIT_CAP} from './planet-look.mjs';
-import {v108Flag} from './v106-flags.mjs';
+import {v108Flag, v109Flag} from './v106-flags.mjs?v=10.9.0';   // V10.9 : ?v= neuf pour ne pas relire un v106-flags.mjs en cache sans v109Flag
 const A = 'assets/cosmic/world/atmosphere/', F = 'assets/cosmic/world/fx-v07/';
 // calque s0 par type d'appli (recettes atmo-layers.mjs) ; 0 et 10 n'ont pas de s0.
 export const S0 = Object.freeze({11: A + 'cloud_00', 1: A + 'cloud_03', 3: A + 'cloud_01', 2: A + 'gas_00', 6: A + 'spectral_00', 4: F + 'lava_0'});
 export const MAX_SECONDARY = 4, MIN_DIAMETER = 48;
+export const PHOTO_SUN = 1.12, PHOTO_ATMO = 1.15;   // V10.9
 const VS = `#version 300 es
 in vec3 aPosition;uniform vec4 uRect;uniform vec2 uRes;uniform mat3 uRot;out vec3 vN;out vec3 vO;
 void main(){vN=aPosition;vO=uRot*aPosition;vec2 px=uRect.xy+aPosition.xy*uRect.zw;gl_Position=vec4(px.x/uRes.x*2.-1.,1.-px.y/uRes.y*2.,0.,1.);}`;
@@ -136,8 +137,18 @@ export function createSecondaryPlanets(gl, G = globalThis, {search = globalThis.
   }
   const pb = G.planetBody, db = G.drawBody;
   G.planetBody = function(p, pos, pr, r, lvl, extra){ const b = pb(p, pos, pr, r, lvl, extra); if (phase){ phase = 0; stats.drawn = drawn; stats.frames++; drawn = 0; nCand = 0; } consider(b); return b; };
+  // V10.9 : la planète hors visite retrouve le rendu photo réaliste V9 (drawBody : atlas V9, relief, nuages texturés), en mieux :
+  // soleil un peu plus présent et atmosphère (limbe, diffusion) plus marquée. Aucune allocation : deux nombres remplacés puis rendus.
+  const photo = v109Flag(search);
   G.drawBody = function(o){
     phase = 1;
+    if (photo){
+      if (o && o.pd9 && o.kind === 0 && o.r * 2 > MIN_DIAMETER){
+        const s0 = o.sunI, a0 = o.atmo; o.sunI = (s0 ?? 1) * PHOTO_SUN; o.atmo = (a0 ?? 1) * PHOTO_ATMO;
+        try { return db(o); } finally { o.sunI = s0; o.atmo = a0; }
+      }
+      return db(o);
+    }
     if (o && o.pd9 && nCand && chosen(o) && eligible(o)){ try { draw(o); return; } catch (e){ console.warn('[PlanèteDot V10.8] planète secondaire :', e && e.message); nCand = 0; } }
     return db(o);
   };

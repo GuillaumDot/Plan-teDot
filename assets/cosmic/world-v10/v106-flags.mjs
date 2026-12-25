@@ -20,3 +20,10 @@ export function v108Flag(search = globalThis.location?.search){
   try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V108_KEYS.some(k => q.get(k) === '0'); }
   catch (_){ return false; }
 }
+// PlanèteDot V10.9 (Dot, 24/12/2026) : planètes photo réalistes comme en V9, en mieux (Guillaume : « gardes l’aspect photo réaliste
+// des planètes de la v9 », « Mais en mieux »). Mêmes conditions que V10.8 ; retour V10.8.0 à l'identique : ?cpack109=0 (ou ?cpack108=0 … ?cpack=0).
+export const V109_KEYS = Object.freeze([...V108_KEYS, 'cpack109']);
+export function v109Flag(search = globalThis.location?.search){
+  try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V109_KEYS.some(k => q.get(k) === '0'); }
+  catch (_){ return false; }
+}

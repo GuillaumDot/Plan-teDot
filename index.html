@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.8.0">
+<meta name="pd-version" content="10.9.0">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -2423,6 +2423,7 @@ uniform int uKind,uType,uTerN,uSel; uniform vec3 uC1,uC2,uAt,uRingC,uL; uniform 
 uniform float uAtmo,uSeed,uT,uAng,uTilt,uRoll,uRingS,uAudio,uAlpha,uClouds,uR,uMap,uHi,uStage,uPlay,uBeat,uSunI,uIrr,uLv,uBt,uBs; uniform vec3 uLC,uPath,uSun;
 uniform vec4 uTer[12]; uniform vec4 uTerB[12]; uniform float uQ;
 uniform float uQual,uEvo,uArch; uniform vec3 uEvoD;
+uniform float uP109;
 uniform mat3 uVW; uniform vec4 uOcc[3]; uniform int uOccN; uniform float uWx,uFlash;
 uniform vec4 uTk[16]; uniform vec4 uTkB[16]; uniform vec4 uTkG[8]; uniform int uTkN,uTkSel; uniform float uTkHi;
 int gOct=8;
@@ -2432,7 +2433,7 @@ uniform sampler2DArray uTx,uGal; uniform sampler2D uRingT; uniform float uTxOn,u
 vec3 gW=vec3(0.,0.,1.),gS=vec3(0.,0.,1.),gLo=vec3(0.,0.,1.); float gMu=1.,gE=.01,TXR=0.,TXK=0.,BZR=0.,BZK=0.;
 vec3 txT(float ly,vec3 p,float lod){ vec3 c=vec3(0.); if(gW.x>0.) c+=textureLod(uTx,vec3(p.yz,ly),lod).rgb*gW.x; if(gW.y>0.) c+=textureLod(uTx,vec3(p.zx,ly),lod).rgb*gW.y;
   if(gW.z>0.) c+=textureLod(uTx,vec3(p.xy,ly),lod).rgb*gW.z; return c; }   /* V8.4 : une face sans poids ne lit plus la texture (moins de lectures) */
-float gLB=0.; bool gST=false; float txL(float sc){ return log2(max(uTxS*sc/(max(uR,1.)*gMu),1e-3))-.35+gLB; }
+float gLB=0.; bool gST=false; float txL(float sc){ return log2(max(uTxS*sc/(max(uR,1.)*gMu),1e-3))-.35-(uP109>.5?.75:0.)+gLB; }   // V10.9 : texture photo lue un demi-niveau de mip plus net
 float hot84(float ly,vec3 t);   // V9.4 : définie plus bas (chaleur lue dans la texture)
 vec3 txS(float ly,float sc,out float rl){ vec3 o=fract(vec3(.37,.71,.53)*(uSeed+ly*.31))*4.; float lod=txL(sc); vec3 c=txT(ly,gS*sc+o,lod); rl=0.;
   if(uR>16.){ bool cl0=lod<1.1; float lb=cl0?1.5:lod, eB=cl0?max(gE,exp2(lb)*1.2/(uTxS*sc)):gE, kB=sqrt(gE/eB); vec3 cb=cl0?txT(ly,gS*sc+o,lb):c, c1=txT(ly,(gS+gLo*eB)*sc+o,lb);   /* V9.6 : de près, relief lu sur une image plus floue (plus de neige d'écran) */
@@ -2521,7 +2522,7 @@ float cloudA=0.;
 float liveZ=0., setl=0.; float lvA[2], lvE[2], lvW[2], lvT[2]; vec3 lvC[2], lvD[2];
 float archLt=1.;
 /* gamma-correct Lambert with a little atmospheric wrap: bright day side, crisp terminator */
-float lam(float x){ float w=.1*uAtmo; return pow(clamp((x+w)/(1.+w),0.,1.),.72); }
+float lam(float x){ float w=.1*uAtmo*(uP109>.5?.5:1.); return pow(clamp((x+w)/(1.+w),0.,1.),uP109>.5?.8:.72); }   // V10.9 : terminateur plus net
 uniform vec4 uSp;
 uniform vec4 uPh; uniform vec2 uPh2;   // V9.3.1 : avance des ondes accumulée image par image (x anneaux, y et z houle, w fronts ; uPh2.x rafales, uPh2.y force du dernier coup de basse)
 float spB(float x){ x=fract(x)*4.; int i=int(floor(x)); float f=smoothstep(0.,1.,fract(x)); return mix(uSp[i],uSp[(i+1)%4],f); }
@@ -2740,7 +2741,7 @@ vec4 surface(vec3 n,vec3 s,vec3 L,mat3 RM){ gFs=max(n.z,.12);
   if(bA>0.&&uR>14.){ float e=clamp(2.5/uR,.004,.02); vec3 b0=RM*n; float gc,hx,hy;
     if(sT){ gh=relief84(b0); gc=gh; hx=relief84(RM*normalize(n+vec3(e,0.,0.)))-gh; hy=relief84(RM*normalize(n+vec3(0.,e,0.)))-gh; }   /* V8.4 */
     else { gh=reliefB(b0,det,gc); tF=gTF; tM=gTM; tV=gTV; tS=gTS; tOk=true; float dg=uQual>.85?det:0.; float g0=dg>0.?gh:gc; hx=relief(RM*normalize(n+vec3(e,0.,0.)),dg)-g0; hy=relief(RM*normalize(n+vec3(0.,e,0.)),dg)-g0; }
-    nb=normalize(n-vec3(hx,hy,0.)/e*bA*.1*smoothstep(9.,34.,uR));
+    nb=normalize(n-vec3(hx,hy,0.)/e*bA*.1*(uP109>.5?2.:1.)*smoothstep(9.,34.,uR));
     if(det>.2&&uQual>.55){ vec3 lb=RM*L; float Lz0=dot(n0,L); vec3 lt3=lb-b0*dot(lb,b0); float ltl=length(lt3);
       /* V9.3 · ombres portées du relief : on remonte vers le soleil et le rayon monte avec sa hauteur (ombres longues au lever et au coucher,
          presque rien à midi), pénombre douce, jamais noires (la lumière du ciel les éclaire) ; posées plus bas sur les terres seulement */
@@ -3057,10 +3058,11 @@ vec4 surface(vec3 n,vec3 s,vec3 L,mat3 RM){ gFs=max(n.z,.12);
   if(bA>0.&&(uType==0||uType==1||uType==11)) col=mix(col,col*vec3(1.08,.95,.82),smoothstep(.55,.8,gh)*.5*land);
   if((uType==10||uType==9||uType==0)&&!sT) col*=1.+det*det*(n3(sp*300.)-.5)*.14*pxK(300.);
   col=mix(col,uAt*.55+col*.3,pow(1.-max(n0.z,0.),3.)*uAtmo*.55);
+  if(uP109>.5&&uType!=8){ float lP9=dot(col,vec3(.3,.59,.11)); col=max(mix(vec3(lP9),col,1.05),0.); col=max(mix(vec3(.16),col,1.18),0.); }   // V10.9 : contraste maîtrisé de la matière photo
   // [PBR] normal : n = normale d’éclairage (repère vue), n0 = normale de la sphère, s = direction sur la planète (UV inchangées), RM = vue → planète ; TXR/TXK = relief Figma actuel
   float pdMask=(uType==1||uType==11)?1.-land:1.;
   if(uPDMaterial.x>0.&&uType!=8){n=pdV9Detail(n0,n,s,RM,det,pdMask);ndl=dot(n,L);dif=lam(ndl)*shd;}
-  if(TXK>0.&&uR>16.){ float lt=smoothstep(-.12,.35,dot(n0,L))*smoothstep(0.,.3,n0.z); dif*=mix(1.,clamp(1.-TXR*TXK*5.,sT?.45:.28,sT?1.55:1.8),lt); }
+  if(TXK>0.&&uR>16.){ float lt=smoothstep(-.12,.35,dot(n0,L))*smoothstep(0.,.3,n0.z); dif*=mix(1.,clamp(1.-TXR*TXK*5.*(uP109>.5?2.4:1.),sT?.45:.28,sT?1.55:1.8),lt); }
   vec3 sun=uSun*uSunI; if(uType==2) col*=.62+.38*pow(max(n0.z,0.),.35); if(uType==10||uType==0||uType==9) dif*=1.+.22*pow(max(L.z,0.),8.)*shd;
   vec3 sky=mix(sun,uAt*1.2,.55*clamp(uAtmo*1.4,0.,1.));
   vec3 lit=col*(amb*mix(vec3(1.),sky,.7)+dif*sun+(1.-shd)*max(ndl,0.)*sky*.06*uAtmo)+emi;
@@ -3086,7 +3088,7 @@ vec4 surface(vec3 n,vec3 s,vec3 L,mat3 RM){ gFs=max(n.z,.12);
   if(uType==9) lit+=mix(vec3(.12,.16,.3),uAt,.4)*fres*.6;
   float tq=ndl*5.; float term=exp(-tq*tq);
   lit+=vec3(1.,.45,.2)*term*uAtmo*.18;
-  float fr=pow(1.-max(n.z,0.),2.6);
+  float fr=pow(1.-max(n.z,0.),uP109>.5?4.6:2.6);   // V10.9 : limbe d'atmosphère fin
   float bk=pow(max(-L.z,0.),3.);
   lit+=uAt*fr*uAtmo*(.12+dif*.9+bk*1.1*smoothstep(-.4,.15,ndl));
   // war-table overlay: territories like countries
@@ -3177,6 +3179,7 @@ void main(){
   vec4 pl=vec4(0.);
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
   if(uIrr>0.){ vec3 d3=RM*vec3(p/max(r,1e-4),0.); rad=1.+uIrr*(fbm3(d3*1.7+uSeed)-.5)*1.7; }
+  if(uP109>.5&&uKind==0&&uIrr<=0.&&uType!=2&&uType!=8&&uR>60.&&r>1.-aa&&r<1.12){ vec3 lb=RM*vec3(p/max(r,1e-4),0.); float hL=uTxOn>.5&&(uType==10||uType==9||uType==4)?relief84(lb):relief(lb,0.); rad=1.+(uType==10||uType==4||uType==9?.085:.068)*pow(smoothstep(uType==11||uType==1?.5:.36,.98,hL),1.55); }   // V10.9 : sommets du limbe en orbite (1 seul appel a surface)
   float rs=r/rad;
   if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*smoothstep(1.,1.-aa,rs); }
   float d=max(rs-1.,0.);
@@ -3798,6 +3801,7 @@ function pd9PbrDraw(o){
   gl.uniform2f(SP.u.uPDMaterial,t?.35:0,entry?entry[1]:.5);
 }
 pd9PbrInit();
+/* V10.9 (Guillaume : « gardes l’aspect photo réaliste des planètes de la v9 », « Mais en mieux ») : même matière photo V9, réglée une fois au chargement (aucune allocation par image). */ try { const q9 = new URLSearchParams(location.search); if (SP.u.uP109 && q9.get('world10') === '1' && q9.get('cosmic') === '1' && !['cpack','cpack105','cpack106','cpack107','cpack108','cpack109'].some(k => q9.get(k) === '0')){ gl.useProgram(SP.p); gl.uniform1f(SP.u.uP109, 1); } } catch (e) {}
 // V9.4 · relief cuit dans Blender (essai sur le volcan principal) : chargé après l'ouverture, sans rien bloquer.
 // S'il manque ou si le téléphone refuse, le volcan V9.3 reste tel quel. ?relief=0 pour comparer.
 const PDRV = {on: 0, tx:null};
@@ -4893,7 +4897,7 @@ function pd10ViewInto(p,ax,o){ let c=Math.cos(-(p._ang||0)),s=Math.sin(-(p._ang|
 let PD10P = null;
 function pd10Create(){
   if(PD10P)return PD10P;PD10Loading=true;
-  return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.7.0').then(m=>{
+  drawBody=(db9=>o=>{db9(o);if(o&&o.pd9)PD10Host?.drawPhotoRings?.();})(drawBody); return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.9.0').then(m=>{   // V10.9 : anneaux V10 reposés juste après drawBody pour la planète visitée dessinée par le rendu photo V9
     if(PD10Closed||PD10Failed)return null;
     return PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
   }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);return null;});
