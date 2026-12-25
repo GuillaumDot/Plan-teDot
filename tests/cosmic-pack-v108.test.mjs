@@ -52,7 +52,7 @@ test('V10.8 · drapeau cpack108 : actif sous world10+cosmic, coupé par ?cpack10
 
 test('V10.8 · planètes secondaires : branchées sous pd108, shader GLSL ES 3.00 déclaré dans l\'ordre, sans rayures du calque nuage', () => {
   const ui = read('src/ui/apple-ui.mjs'), sec = read(W + 'secondary-planets.mjs');
-  assert.ok(ui.includes('secondary-planets.mjs?v=10.8.0') && ui.includes('harmony-ui.mjs?v=10.8.0'));
+  assert.ok(ui.includes('secondary-planets.mjs?v=10.9.0') && ui.includes('harmony-ui.mjs?v=10.8.0'));
   assert.ok(html.includes('globalThis.PD108G'), 'accès drawBody/planetBody exposé');
   assert.ok(sec.includes('v108Flag(search)'), 'gated par v108Flag');
   assert.equal(MAX_SECONDARY, 4); assert.equal(MIN_DIAMETER, 48);
@@ -71,7 +71,7 @@ test('V10.8 · interface harmonisée : classe pd108, sans flou ni #1e8bf1', () =
 });
 
 test('V10.8 · verrous : version, 7 RAF, fichiers ≤ 350 lignes, cosmic-layer/ground intouchés, RELAIS ≤ 135, og/twitter intacts', () => {
-  assert.match(html, /<meta name="pd-version" content="10\.8\.0">/);
+  assert.match(html, /<meta name="pd-version" content="10\.9\.0">/);
   assert.equal((html.match(/requestAnimationFrame/g) || []).length, 7);
   assert.ok(!/1e8bf1/i.test(html));
   assert.equal((html.match(/backdrop-filter/g) || []).length, (execFileSync('git', ['show', BASE + ':index.html'], {cwd: new URL('.', root), encoding: 'utf8', maxBuffer: 64 << 20}).match(/backdrop-filter/g) || []).length, 'aucun backdrop-filter ajouté');
