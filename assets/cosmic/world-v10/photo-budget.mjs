@@ -25,8 +25,8 @@ export function scaleFor(area, budget){ return !(area > 0) || area <= budget ? 1
 // Régulateur pur : dt en ms. V10.10.1 : paliers fixes (la netteté ne respire plus) ; un cran de moins après 0,5 s de peine, un de plus après 4 s de calme,
 // et jamais sous la moitié (mode économie d'énergie : 30 images/s imposées par iOS, baisser encore n'apporte rien).
 export const LEVELS = Object.freeze([1, .8, .65, .5]);
-export function createLoad(){ const g = {f: 1, ema: 16.7, t: 0, i: 0, calm: 0}; g.tick = dt => { if (!(dt > 0) || dt > 400) return g.f; g.ema += (dt - g.ema) * .08; g.t += dt;
-  if (g.t < 500) return g.f; g.calm = g.ema < FAST_MS ? g.calm + g.t : 0; g.t = 0; if (g.ema > SLOW_MS && g.i < LEVELS.length - 1) g.i++; else if (g.calm >= 4000 && g.i > 0){ g.i--; g.calm = 0; } g.f = LEVELS[g.i]; return g.f; }; return g; }
+export function createLoad(){ const g = {f: 1, ema: 16.7, t: 0, i: 0, calm: 0, up: 1e9, wait: 4000}; g.tick = dt => { if (!(dt > 0) || dt > 400) return g.f; g.ema += (dt - g.ema) * .08; g.t += dt; g.up += dt;
+  if (g.t < 500) return g.f; g.calm = g.ema < FAST_MS ? g.calm + g.t : 0; g.t = 0; if (g.ema > SLOW_MS && g.i < LEVELS.length - 1){ if (g.up < 8000) g.wait = Math.min(g.wait * 2, 64000); g.up = 1e9; g.i++; } else if (g.calm >= g.wait && g.i > 0){ g.i--; g.calm = g.up = 0; } g.f = LEVELS[g.i]; return g.f; }; return g; }
 export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.location?.search ?? '', guard = null, now = () => performance.now()} = {}){
   if (!v110Flag(search) || !gl || !SP || !SP.u || !SP.u.uC || !SP.u.uRes) return null;
   let P = null; const U = {}, slots = [], load = createLoad(), g = guard || createCrashGuard({canvas: gl.canvas});
@@ -35,6 +35,7 @@ export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.locatio
     if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(P)); }
   catch (e){ console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message); return null; }
   for (const n of ['uRect', 'uRes', 'uMax', 'uS', 'uPx', 'uSharp']) U[n] = gl.getUniformLocation(P, n);
+  const CAD = globalThis.PDCadence || null;   // V10.10.5 : écran limité à 30 images/s
   const S = glState(gl), RS = new Float64Array(4), stats = {fresh: 0, reused: 0, direct: 0, pixels: 0, k: 1, load: 1, safe: g.level};
   let frame = NaN, seq = 0, baked = -1, used = 0, last = 0, big = 0, share = 1, fine = g.level > 1 ? 0 : 1;
   const base = BUDGET[Math.max(0, Math.min(2, tier | 0))] * (g.level > 0 ? .55 : 1);
@@ -62,7 +63,7 @@ export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.locatio
   function draw(o, vw, time){
     if (gl.isContextLost() || !(o.r > 0)) return false;
     const W = gl.canvas.width, H = gl.canvas.height, area = shadedPixels(o.x, o.y, o.r, W, H);
-    if (time !== frame){ const t = now(); if (last) load.tick(t - last); last = t; frame = time; seq++; share = Math.max(1, big); big = 0; stats.pixels = used; used = 0; stats.load = load.f; }
+    if (time !== frame){ const t = now(); if (last) load.tick((t - last) * (CAD ? CAD.k : 1)); last = t; frame = time; seq++; share = Math.max(1, big); big = 0; stats.pixels = used; used = 0; stats.load = load.f; }
     if (descent && baked !== seq){ baked = seq; if (descent.step(o)){ g.touch(); return 2; } }   // une étape par image
     const fin = g.level > 1 || load.f < .7 ? 0 : 1; if (fin !== fine && cap.uP109){ fine = fin; set('uP109', fin); }   // V10.10.1 : finitions V10.9 coupées d'abord quand la carte peine
     if (area < DIRECT){ used += area; stats.direct++; return false; }
@@ -71,7 +72,7 @@ export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.locatio
     const q = o.r * (o.q || 1), asp = o.asp || 1, x0 = Math.max(0, Math.floor(o.x - q * asp)), y0 = Math.max(0, Math.floor(o.y - q)), x1 = Math.min(W, Math.ceil(o.x + q * asp)), y1 = Math.min(H, Math.ceil(o.y + q));
     if (x1 <= x0 || y1 <= y0) return true;
     const L = o.L || LZ, clip = x0 === 0 || y0 === 0 || x1 === W || y1 === H, move = Math.abs(o.x - s.x) + Math.abs(o.y - s.y) + Math.abs(o.r - s.r) * (clip ? 2 : 1);
-    const every = load.f <= .5 || g.level > 0 ? 3 : 2, tv = turn(s, o, vw), busy = tv > (load.f < 1 ? 3 : 1.6) || move > (clip ? 2 : 24);
+    const every = (load.f <= .5 || g.level > 0 ? 3 : 2) - (CAD && CAD.locked ? 1 : 0), tv = turn(s, o, vw), busy = tv > (load.f < 1 ? 3 : 1.6) || move > (clip ? 2 : 24);
     const stale = seq - s.fresh >= every || busy || light(s, L) > .02 || Math.abs((o.alpha ?? 1) - s.al) > .004 || (o.hi || 0) !== s.hi || (o.sel ?? -1) !== s.sel || Math.abs((o.flash || 0) - s.flash) > .05 || s.bad;
     const pu = S.unit; gl.activeTexture(gl.TEXTURE0 + 3); const pt = S.tex2[3];
     if (stale){

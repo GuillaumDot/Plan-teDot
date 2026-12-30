@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.10.4">
+<meta name="pd-version" content="10.10.5">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -749,7 +749,7 @@ html.pdThumb .tab:active,html.pdThumb .circ:active,html.pdThumb .chip:active,htm
 <button id="radio" class="glass hide" aria-label="Interception radio"></button>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js" integrity="sha384-2DeuFKyqIlpZfFmj+jl/+IbM3DwDM4vGKsvK0fI32E0ZDt24W33hB6pka4RAdbz2" crossorigin="anonymous"></script>
-<script src="assets/boot-guard.js?v=10.10.4"></script><script src="assets/photo-variants.js?v=10.10.3"></script><script src="assets/logo-lod.js?v=10.10.4"></script><script src="assets/perf-witness.js?v=10.10.4"></script>
+<script src="assets/boot-guard.js?v=10.10.5"></script><script src="assets/photo-variants.js?v=10.10.5"></script><script src="assets/logo-lod.js?v=10.10.4"></script><script src="assets/perf-witness.js?v=10.10.5"></script><script src="assets/cadence.js?v=10.10.5"></script>
 <script>
 /* V10.8 (Guillaume, 24/12/2026) : le pack V10 + cosmique devient l'expérience par défaut. « / » sans paramètre = ?world10=1&cosmic=1 ; ?world10=0 ramène l'ancienne V9 ; ?cosmic=0 garde V10 sans le pack cosmique. Les retours ?cpack…=0 restent lus tels quels. */ try { const q = new URLSearchParams(location.search); if (q.get('world10') !== '0'){ let ch = false; if (q.get('world10') !== '1'){ q.set('world10', '1'); ch = true; } if (q.get('cosmic') !== '0' && q.get('cosmic') !== '1'){ q.set('cosmic', '1'); ch = true; } if (ch) history.replaceState(history.state, '', location.pathname + '?' + q.toString() + location.hash); } } catch (e) {}
 {
@@ -1334,15 +1334,16 @@ let slowN = 0, fastN = 0, PERF_UP = 0, postBackN = 0;
    - à 30 images/s, le retour aux 60 est retenté juste après un changement de scène ; s'il ne tient pas, retour immédiat aux 30 (essais espacés de 30 s, 1, 2, 4, 8 min). */
 const PRV = {s0: scale, q0: clamp((scale - .4) / .5, .35, 1) * (TIER === 0 ? .6 : 1), qN: 0, qLow: false, sh: null, miss: 0, jank: 0, ok: 0, ceil: 1, ceilT: 0, back: 60000, upAt: -1e9, upFrom: 0, fT: 0, fBack: 30000, fTry: null, v: null, m: '', c: false, scT: 0, postN: 6, lpm: 0, c30: 0};
 function perf(dt){ pdTxTick();
+  if (PDCadence.fresh && PD10_GOV && !STORY){ PDCadence.fresh = false; const g = PD10_GOV; if (!g.forced && g.dpr < Math.min(g.ceil, 1.3)){ g.dpr = Math.min(g.ceil, 1.3); resize(); } }
   if (PD10_GOV){ const g = PD10_GOV, nowG = performance.now(), sc = VIEW !== PD10_GSC.v || mode !== PD10_GSC.m || !!cine !== PD10_GSC.c; if (sc){ PD10_GSC.v = VIEW; PD10_GSC.m = mode; PD10_GSC.c = !!cine; }
-    if (g.tick(dt, PD10_WORK, nowG, dragging || !!pinch, sc) && !(STORY && STORY.cap)) resize();   // V10.7.1 : netteté figée pendant la story (réappliquée à la fin)
+    if (g.tick(dt * PDCadence.k, PD10_WORK, nowG, dragging || !!pinch, sc) && !(STORY && STORY.cap)) resize();   // V10.7.1 : netteté figée pendant la story (réappliquée à la fin)
     scale = SMIN + (1 - SMIN) * (g.dpr - g.floor) / Math.max(.001, g.ceil - g.floor); }   // le régulateur V9 garde ses replis (30 images/s, effets) quand la netteté est au plancher
   perfAcc += dt; perfN++; perfT += dt; if (dt > 1.45 / pdCap()) PRV.miss++; if (dt > .029 && dt < .038) PRV.c30 = (PRV.c30 || 0) + 1; if (perfT < 1.2) return; const avg = perfAcc / perfN, mr = PRV.miss / perfN, r30 = (PRV.c30 || 0) / perfN; perfAcc = perfN = perfT = 0; PRV.miss = 0; PRV.c30 = 0; pdGov(avg); const tgt = 1 / pdCap(), smooth = mr < .02 && avg < tgt * 1.06;
   const nowP = performance.now(); const shN = cine ? cine.shot : null; if (VIEW !== PRV.v || mode !== PRV.m || !!cine !== PRV.c || shN !== PRV.sh){ PRV.v = VIEW; PRV.m = mode; PRV.c = !!cine; PRV.sh = shN; PRV.scT = nowP; }
   PRV.jank = mr > .15 ? PRV.jank + 1 : 0;
   // V10.0.4 · mode économie d'énergie iOS : Safari bride requestAnimationFrame à 30 Hz. Une cadence très régulière autour de 33 ms n'est pas
   // un appareil lent : on passe directement à 30 images/s sans baisser la netteté ni mémoriser un palier plus bas (dot-design.md §A.3).
-  if (FCAP === 60 && !document.hidden && r30 > .85){ if (++PRV.lpm >= 2){ PRV.lpm = 0; FCAP = 30; PRV.fT = Math.max(PRV.fT, nowP + 60000); slowN = fastN = PRV.ok = PRV.jank = 0; PERF_UP = nowP + 4000; return; } } else PRV.lpm = 0;
+  if (FCAP === 60 && !document.hidden && (PDCadence.locked || r30 > .85)){ if (PDCadence.locked || ++PRV.lpm >= 2){ PRV.lpm = 0; FCAP = 30; PRV.fT = Math.max(PRV.fT, nowP + 60000); slowN = fastN = PRV.ok = PRV.jank = 0; PERF_UP = nowP + 4000; return; } } else PRV.lpm = 0;
   if (pdHold() && avg < tgt * (STORY ? 1.3 : 1.8)) return;
   if (PRV.fTry){ if (avg > tgt * 1.22 || PRV.jank >= 2){ FCAP = 30; scale = PRV.fTry.s; resize(); PRV.fT = nowP + PRV.fBack; PRV.fBack = Math.min(PRV.fBack * 2, 480000); PRV.fTry = null; slowN = fastN = PRV.ok = PRV.jank = 0; PERF_UP = nowP + 4000; return; }
     if (nowP - PRV.fTry.at > 4000){ PRV.fTry = null; PRV.fBack = 30000; } }
@@ -1354,7 +1355,7 @@ function perf(dt){ pdTxTick();
   else if (!smooth) PRV.ok = 0;
   if (FCAP === 60){ slowN = avg > .024 && scale <= SMIN + .01 ? slowN + 1 : 0; if (slowN >= 3){ slowN = 0; if (POST.ms){ POST.msaa = false; POST.resize(); } else { FCAP = 30; scale = Math.min(1, scale * 1.3); resize(); PRV.fT = Math.max(PRV.fT, nowP + 20000); } } }
   else { fastN = avg < .02 ? fastN + 1 : 0; if (fastN >= 8){ FCAP = 60; fastN = 0; }
-    else if (!PRV.fTry && smooth && nowP > PRV.fT && nowP - PRV.scT > 1000 && !document.hidden && !STORY && !pdGateUp()){ PRV.fTry = {at: nowP, s: scale}; FCAP = 60; scale = Math.max(SMIN, scale / 1.3); resize(); slowN = PRV.ok = 0; PERF_UP = nowP + 2400; return; } }
+    else if (!PRV.fTry && !PDCadence.locked && smooth && nowP > PRV.fT && nowP - PRV.scT > 1000 && !document.hidden && !STORY && !pdGateUp()){ PRV.fTry = {at: nowP, s: scale}; FCAP = 60; scale = Math.max(SMIN, scale / 1.3); resize(); slowN = PRV.ok = 0; PERF_UP = nowP + 2400; return; } }
   if (avg > Math.max(.03, tgt * 1.2) && scale <= .46 && POST.on){ POST.on = false; POST.allow = false; postBackN = 0; }   // à 30 images/s, 33 ms par image n'est pas un retard
   else if (POST.allow === false && TIER > 0){ postBackN = (avg < tgt * .75 || smooth) ? postBackN + 1 : 0; if (postBackN >= PRV.postN && nowP - PRV.scT > 1000 && !document.hidden){ postBackN = 0; PRV.postN = Math.min(PRV.postN * 2, 48); POST.allow = true; POST.resize(); } }
   // V9.7 : la finesse des détails ne suit plus la netteté de l'écran (les villes ne passent plus de 3D à plat en plein jeu) ; dernier recours seulement
@@ -1411,13 +1412,13 @@ async function pd96Get(file, kb, kt){ const r = await fetch(file + '?v=' + encod
 const PD_RING = '//nnLf/55S//+OQ0//nkOP/55Tz/+ONB//XfTv/z3lz/7tqA//Hc5f/y3u7/8d2+//PesP/04aj/8+Gh//bmqv/36aj/+e21//nuqf/4643/9uiH//Xldv/042T/9+l8//TeRv/03nb/+O////ju///26f//9ejl//fu///16v7/9ur4//Xm+v/36eH/9+3///jw///68f//9+f//+/ctv/05P//+vD///ju///68P//8tz6//Ha8//v18r/9eSy//fq///t0Mj/79Pv/+3N3v/tyPH/89P///PV///76f//67/X//Hb///y4Pz/8NzM//Hbrf/y2dD/9eDq//fqrP/05Ov/9ebj//Xmi//35Lv/9NzK//npkv/253X/9N/Q//jo///454P/9eO8//biof7/8X//++Np//HZv//25LD/+Oi6//np2v/04eL/9uXO//jrrv/45lr/9ePL//ntmf/04KX/9ODS//rtuv/68bv/+vHl//310fH//Qv/7tkt//fs/v/89sv/9OYH/+zZCv/25wz//e0K//XpC//w4wv/9uwK//XmCv7/6gr/8ugK/+XeCf/y6gn/9uEJ/+/cCf/u2Qj/8OMI//LcCP/w3Qj/4c0I/+/iCv7/5Qr//OsL/+3aC//q4gz/8OoM//LdDP/1zQz/78oM//jvD//43Q3/99MO/v/ZDv/12g//+PHF//frhP/78dn/+++5//HgDf/05Av/+eoK//feDf/66pv/+Ov///jq0//35sX/9N3d//fncv/35///9N/r//Te0v/03v3/9eCm//Pd6P/z25z/9uA1//Lb1P/w1qH/89+Z//Tj8P/039j/893i//Pd7f/z3uX/8dr///Lb3f/w2f//8Nj///PZ///pwtn/++r//+zJ///syv//6cTc/+jC6P/owtX/68ip//DW+f/z2cT/8NXl/+/T7f/t0s//8Nn///Xf///x2P//8NP///DTn//qzLv/7dH///Tg///25///9+r///Pcq//79M7/+PP5//bq3v/16LP/9OX1//Tgyv/15uD/9N7//+/Qgf/nxyH/7N0G/+bOBv/n0QX/8tuL//LZiv/x2dP/9d/6//Pc5P/z3dv/79XY/+7Sxv/x2ez/89z///Xg///04eb/9OL///Ph9P/14v//892b//Pd///y3e//79nA//HZ0//x2rj/89/q//Ph6f/x2bb/8NWW/+/Uaf/z3Hf/9OBo//Xia//143L/9eR8//blhv/25IP/9uST//Thif/03pb/8tmW//HWnf/x06r/8Nbf/+/V0P/v1Iz/8txX//XgSP/34kH/+OU6//flNv/45DX/+OUy//jnLv/46Cj/+Osl/+3cBQ==';
 const PD_TXN = ['s0_terrain', 's1_moon', 's2_lava', 's3_ice', 's4_desert', 's5_metal', 's6_crystal', 's7_clouds', 's8_sun', 's9_gas', 's10_forest', 's11_savanna', 's12_prairie',
   's13_mercury', 's14_basalt', 's15_canyon', 's16_metalflow', 's17_sulfur', 's18_lavariver', 's19_obsidian'];   // V8.4 · sols rocheux, métalliques et volcaniques
-function pdCompile2(vs, fs, fb){ globalThis.PDBoot?.mark('rendu des planètes'); try { if (globalThis.PDBoot?.level >= 3) throw Error('mode allégé 3'); const pv = globalThis.PDVariants && !/[?&]variants=0/.test(location.search) && PDVariants.create(gl, vs, fs, {vol: !PD_MOBILE || !globalThis.PDBoot?.level}); if (pv) return pv; const r = compile(vs, fs); r.v82 = true; return r; } catch(e){ console.warn('[PlanèteDot] rendu 8.2 refusé par ce téléphone, rendu V8.0 gardé', e); PDTX.shaderErr = String(e && e.message || e); PDTX.bad = 1; return compile(vs, fb); } }
+function pdCompile2(vs, fs, fb){ globalThis.PDBoot?.mark('rendu des planètes'); try { if (globalThis.PDBoot?.level >= 3) throw Error('mode allégé 3'); const pv = globalThis.PDVariants && !/[?&]variants=0/.test(location.search) && PDVariants.create(gl, vs, fs, {vol: !PD_MOBILE || (TIER > 1 && !globalThis.PDBoot?.level)}); if (pv) return pv; const r = compile(vs, fs); r.v82 = true; return r; } catch(e){ console.warn('[PlanèteDot] rendu 8.2 refusé par ce téléphone, rendu V8.0 gardé', e); PDTX.shaderErr = String(e && e.message || e); PDTX.bad = 1; return compile(vs, fb); } }
 function pdTxMk(unit, tg, ws, wt, mip){ const G = gl, t = G.createTexture(), au = G.getParameter(G.ACTIVE_TEXTURE); G.activeTexture(G.TEXTURE0 + unit); G.bindTexture(tg, t);
   G.texParameteri(tg, G.TEXTURE_MIN_FILTER, mip ? G.LINEAR_MIPMAP_LINEAR : G.LINEAR); G.texParameteri(tg, G.TEXTURE_MAG_FILTER, G.LINEAR);
   G.texParameteri(tg, G.TEXTURE_WRAP_S, ws); G.texParameteri(tg, G.TEXTURE_WRAP_T, wt);
   if (mip){ const an = G.getExtension('EXT_texture_filter_anisotropic'); if (an) G.texParameterf(tg, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, G.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   G.activeTexture(au); return t; }
-function pdTxUp(unit, fn){ const G = gl, au = G.getParameter(G.ACTIVE_TEXTURE), fy = G.getParameter(G.UNPACK_FLIP_Y_WEBGL), pm = G.getParameter(G.UNPACK_PREMULTIPLY_ALPHA_WEBGL), al = G.getParameter(G.UNPACK_ALIGNMENT), cs = G.getParameter(G.UNPACK_COLORSPACE_CONVERSION_WEBGL);
+function pdTxUp(unit, fn){ globalThis.PDPerf?.note?.('texture ' + unit); const G = gl, au = G.getParameter(G.ACTIVE_TEXTURE), fy = G.getParameter(G.UNPACK_FLIP_Y_WEBGL), pm = G.getParameter(G.UNPACK_PREMULTIPLY_ALPHA_WEBGL), al = G.getParameter(G.UNPACK_ALIGNMENT), cs = G.getParameter(G.UNPACK_COLORSPACE_CONVERSION_WEBGL);
   G.pixelStorei(G.UNPACK_FLIP_Y_WEBGL, false); G.pixelStorei(G.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); G.pixelStorei(G.UNPACK_ALIGNMENT, 4); G.pixelStorei(G.UNPACK_COLORSPACE_CONVERSION_WEBGL, G.NONE); G.activeTexture(G.TEXTURE0 + unit);
   try { fn(); } finally { G.pixelStorei(G.UNPACK_FLIP_Y_WEBGL, fy); G.pixelStorei(G.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pm); G.pixelStorei(G.UNPACK_ALIGNMENT, al); G.pixelStorei(G.UNPACK_COLORSPACE_CONVERSION_WEBGL, cs); G.activeTexture(au); } }
 // at start-up: only tiny placeholders (the ring profile is 1 pixel high and built in); nothing is downloaded yet
@@ -1488,9 +1489,11 @@ function pdTxPut(x){ const G = gl, e = x.e, im = x.im, sz = PDTX.sz, gs = (T => 
   } catch(err){ console.warn('[PlanèteDot] texture ' + e.n, err); pdAtlasFail(err); }
   try { if (im.close) im.close(); else if (im instanceof HTMLImageElement) im.src = ''; } catch(_){}   // V10.0.4 : libère aussi l'image décodée (chemin HTMLImageElement des mobiles)
   if (PDTX.n && PDTX.got === PDTX.n){ if (INTRO.on && INTRO.ph === 'seq' && !INTRO.flashed){ PDTX.mipWait = 1; return; } pdTxFin(); } }   // V9.6 : pendant l'ouverture, la fin (mipmaps) se fait sous le flash d'arrivée
-function pdTxFin(){ const G = gl, T = PDTX.t; PDTX.mipWait = 0; if (!T || !T.arr2 || !T.gal2) return;
-  { try { pdTxUp(8, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.arr2); G.generateMipmap(G.TEXTURE_2D_ARRAY); }); pdTxUp(10, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.gal2); G.generateMipmap(G.TEXTURE_2D_ARRAY); });
-      if (T.gz2){ pdTxUp(13, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.gz2); G.generateMipmap(G.TEXTURE_2D_ARRAY); }); }
+function pdTxFin(){ const G = gl, T = PDTX.t; if (!T || !T.arr2 || !T.gal2){ PDTX.mipWait = PDTX.fs = 0; return; }
+  const fs = PDTX.fs = (PDTX.fs || 0) + 1; PDTX.mipWait = fs < 4 ? 1 : 0; if (fs === 4) PDTX.fs = 0;   // V10.10.5 : une étape par image, plus tout d'un coup à l'arrivée
+  { try { if (fs === 1) pdTxUp(8, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.arr2); G.generateMipmap(G.TEXTURE_2D_ARRAY); }); if (fs === 2) pdTxUp(10, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.gal2); G.generateMipmap(G.TEXTURE_2D_ARRAY); });
+      if (fs === 3 && T.gz2) pdTxUp(13, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.gz2); G.generateMipmap(G.TEXTURE_2D_ARRAY); });
+      if (fs < 4) return;
       const error=G.getError();if(error!==G.NO_ERROR)throw Error('WebGL mipmaps : '+error);
       G.deleteTexture(T.arr); G.deleteTexture(T.gal); T.arr = T.arr2; T.gal = T.gal2;
       if(T.gz2){G.deleteTexture(T.gz);T.gz=T.gz2;} PDTX.ready = 1; } catch(err){ console.warn('[PlanèteDot] textures', err); pdAtlasFail(err); } } }
@@ -4318,6 +4321,13 @@ function pdRepairSamplers(){
 }
 function pdSPFrame(u){ gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uT, time); gl.uniform1f(u.uTxOn, PDTX.on); gl.uniform1f(u.uTxS, PDTX.sz); }
 if (SP.use) SP.onFrame = pdSPFrame;
+/* V10.10.5 · premier dessin d'un morceau du rendu : la carte finit de le préparer à ce moment-là (gel de 2,6 s mesuré à l'arrivée dans un système).
+   On dessine donc un seul pixel, un morceau à la fois, pendant que l'accueil attend le toucher ; tracé direct, puis image réduite des grandes planètes. */
+let PDPRF = null;
+if (SP.use) SP.prime = () => { gl.bindVertexArray(quad); pdRepairSamplers(); if (!PDPRF){ PDPRF = {t: gl.createTexture(), f: gl.createFramebuffer()}; const pt = gl.getParameter(gl.TEXTURE_BINDING_2D); gl.bindTexture(gl.TEXTURE_2D, PDPRF.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindTexture(gl.TEXTURE_2D, pt); gl.bindFramebuffer(gl.FRAMEBUFFER, PDPRF.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, PDPRF.t, 0); }
+  const u = SP.u; gl.uniform2f(u.uRes, 1, 1); gl.uniform2f(u.uC, .5, .5); gl.uniform1f(u.uR, 1); gl.uniform1f(u.uQ, 1); gl.uniform1f(u.uAsp, 1); gl.uniform1f(u.uAlpha, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, PDPRF.f); gl.viewport(0, 0, 1, 1); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, POST.target()); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.viewport(0, 0, W, H); gl.uniform2f(u.uRes, W, H); gl.flush(); };
 function useSP(){ gl.useProgram(SP.p); gl.bindVertexArray(quad); pdRepairSamplers(); if (SP.use) SP.nextFrame(); else pdSPFrame(SP.u); }
 const TER0 = new Float32Array(48), OCC12 = new Float32Array(12);
 /* V8.4 · repère de vue propre à chaque astre (de la caméra vers son centre) : sa surface ne tourne plus avec la caméra */
@@ -4894,8 +4904,8 @@ if (zonePack) import('./src/social/zone-bubbles.mjs?v=10.7.0').then(m => {
 }).catch(e => console.warn('[PlanèteDot] Bulles cosmiques indisponibles', e));
 const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
 /* Perf V10 : régulateur de netteté (plancher 1,0, pas de 0,15, hystérésis 18 / 12 ms, jamais pendant un geste ; ?dpr=1 pour les essais) ; sans ?world10=1 rien n'est chargé */
-if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.10.1').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
-if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') globalThis.PD110P = import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.10.4').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
+if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.10.5').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
+if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') globalThis.PD110P = import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.10.5').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
 // Pack cosmique · LOT 2 : plancher du zoom planète. 0,2 comme avant ; 0,08 seulement si la plongée V10 est prête (?world10=1&cosmic=1, planète earth).
@@ -5426,10 +5436,11 @@ window.PD93 = {own(v){ PD93Z.ext = PIV.ext = !!v; if (!v) PIV.dio = false; }, di
 function fade(dt){ const f = $('#flash'); const fo = parseFloat(f.style.opacity || 0); if (fo > 0) f.style.opacity = Math.max(0, fo - dt * 1.6); }
 function frame(now, once){
   if (!running && !once) return;
+  PDCadence.raw(now, mode === 'splash' || mode === 'galaxy' || !!(PD110 && PD110.stats.load <= .5));   // V10.10.5 : écran limité à 30 images/s (économie d'énergie) ≠ appareil lent
   if (!once){ const iv = 1000 / pdCap(); if (now - lastDraw < iv - 3){ pdQueueFrame(); return; } lastDraw = now - lastDraw < iv * 1.5 ? lastDraw + iv : now; } else lastDraw = now; PD_REC_BODIES.length=0; SHOT_PT = null; ambTick(Math.min(.05, (now - last) / 1000));
-  SP.poll?.(); const pdW0 = PD10_GOV ? performance.now() : 0;   // Perf V10 : travail CPU de l'image, pour le régulateur de netteté (?world10=1)
+  if (SP.poll){ SP.hold = mode !== 'splash' || (INTRO.on && INTRO.ph !== 'img'); SP.poll(); } const pdW0 = PD10_GOV ? performance.now() : 0;   // Perf V10 : travail CPU de l'image, pour le régulateur de netteté (?world10=1)
   const rawDt = Math.min(.25, (now - last) / 1000); const dt = Math.min(.05, rawDt); last = now; time = now / 1000 - T0;
-  FDT = rawDt; perf(dt); if (PDDIAG) PDDIAG.tick(rawDt); if (window.PDPerf && PDPerf.tick) PDPerf.tick(now, cine ? 'cinématique' : {splash: 'entrée', system: 'système', planet: 'planète', galaxy: 'galaxie'}[mode] || mode, 'netteté ' + RS.toFixed(2) + ' · palier ' + TIER + ' · max ' + FCAP + ' · planètes ' + (PD110 ? PD110.stats.load : '-')); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
+  FDT = rawDt; perf(dt); if (PDDIAG) PDDIAG.tick(rawDt); if (window.PDPerf && PDPerf.tick) PDPerf.tick(now, cine ? 'cinématique' : {splash: 'entrée', system: 'système', planet: 'planète', galaxy: 'galaxie'}[mode] || mode, 'netteté ' + RS.toFixed(2) + ' · palier ' + TIER + ' · max ' + FCAP + ' · planètes ' + (PD110 ? PD110.stats.load : '-') + (PDCadence.locked ? ' · éco' : '')); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
   if (mode !== 'splash' && !cine) FOV = lerp(FOV, FOV0, 1 - Math.exp(-dt * 2.2));
   POST.flash = Math.max(0, POST.flash - dt * 3); POST.shaft = lerp(POST.shaft, POST.shaftT, 1 - Math.exp(-dt * 5)); POST.shaftT = 0; POST.zb = mode === 'splash' || cine ? 0 : speedFx() * 1.1; POST.zc[0] = POST.zc[1] = .5; POST.mb[0] = POST.mb[1] = 0; POST.ca = POST.ca < .003 ? 0 : lerp(POST.ca, 0, 1 - Math.exp(-dt * 3)); POST.bloom = lerp(POST.bloom, (cine ? .5 + beatLvl * .25 : .38) * (1 + 1.1 * (1 - ECLs)), 1 - Math.exp(-dt * 6)); if (mode !== 'system') ECL = 1; ECLs = lerp(ECLs, ECL, 1 - Math.exp(-dt * 4));
   if (ECL < .45 && !eclOn){ eclOn = true; POST.flash = Math.max(POST.flash, .1); if (actx && SND.bus && SND.amb){ const t = actx.currentTime; tone(58, t, 3.2, .06, 'sine', true, 44); swell(t, 1.6, .02, 900, 200); } }
@@ -7288,7 +7299,7 @@ function introDraw(dt){ const I = INTRO; if (!I.gl || !I.K || time < I.K - .62) 
    Les textures partent aussi plus tôt si la vidéo d'intro est déjà prête (moins de travail pendant l'animation du logo). */
 const PDWARM = {done: false};
 // V10.10.3 : les morceaux utiles à ton système (et à l'album) se préparent un par un pendant l'accueil
-function pdWarmList(){ const L = [{kind: 0, type: 10, r: 9}]; for (const y of [SYS, GD]) for (const p of (y && y.planets) || []) L.push({kind: 0, type: p.type, r: 2, gd: p.gd ? 1 : 0}); for (const o of L) SP.warm(o); }
+function pdWarmList(){ const L = [{kind: 0, type: 10, r: 9}]; for (const y of [SYS, GD]) for (const p of (y && y.planets) || []) { let cq = null; try { cq = conquest(p); } catch(_){} L.push({kind: 0, type: p.type, r: 9, gd: p.gd ? 1 : 0, cq}); } for (const o of L) SP.warm(o); }
 function pdWarm(){ if (PDWARM.done || !SP || !SP.p) return; PDWARM.done = true; globalThis.PDBoot?.mark('chauffe du rendu'); const t0 = performance.now();
   try { if (SP.use) pdWarmList(); else { useSP(); drawBody({kind: 0, type: 11, x: 1, y: 1, r: 1.5, q: 1.2, asp: 1, c1: [.3, .55, .35], c2: [.25, .4, .55], at: [.45, .65, 1], atmo: .7, seed: 3.3, ang: 0, tilt: 0, vw: [1, 0, 0, 0, 1, 0, 0, 0, 1],
     L: [.75, .35, .56], audio: 0, alpha: .002, clouds: .5, stage: 1, lc: [1, .72, .38], path: [-1, -1, -1], arch: 0, irr: 0, sun: [1, 1, 1], sunI: 1, wx: 0, play: 0, beat: 0, lv: 0, bs: 0, spb: [0, 0, 0, 0], bt: 9}); gl.flush(); } }

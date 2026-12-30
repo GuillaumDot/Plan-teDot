@@ -72,12 +72,12 @@ test('V10.10.2 · témoin de démarrage : un arrêt au chargement est noté, l�
   w = boot(w.location.search); assert.equal(w.PDBoot.level, 2); w.PDBoot.done(); w.later(); assert.equal(mem.pdBoot, undefined);
   clock += day + 1; w = boot(w.location.search); assert.equal(w.PDBoot.level, 0); assert.equal(w.location.search, ''); assert.equal(mem.pdCompte, 'intact');
   w = boot('?bootguard=0'); w.PDBoot.mark('x'); assert.equal(mem.pdBoot, undefined);
-  assert.match(read('index.html'), /<script src="assets\/boot-guard\.js\?v=10\.10\.4"><\/script>/);
+  assert.match(read('index.html'), /<script src="assets\/boot-guard\.js\?v=10\.10\.5"><\/script>/);
 });
 
 test('V10.10.3 · grand rendu découpé : le bon morceau pour chaque astre, constantes posées, un seul préparé à la fois', () => {
   const w = {}; new Function('window', read('assets/photo-variants.js'))(w); const P = w.PDVariants, html = read('index.html');
-  const zones = {cq: {n: 3}}; assert.equal(P.keyOf({kind: 1}, 90, true), 0); assert.equal(P.keyOf({kind: 0, type: 0}, 90, true), 1); assert.equal(P.keyOf({kind: 0, type: 4, ...zones}, 90, true), 26); assert.equal(P.keyOf({kind: 0, type: 4, ...zones}, 3, true), 25);
+  const zones = {cq: {n: 3}}; assert.equal(P.keyOf({kind: 1}, 90, true), 0); assert.equal(P.keyOf({kind: 0, type: 0}, 90, true), 1); assert.equal(P.keyOf({kind: 0, type: 4, ...zones}, 90, true), 26); assert.equal(P.keyOf({kind: 0, type: 4, ...zones}, 3, true), 26);
   const gd = {kind: 0, type: 11, gd: 1}; assert.equal(P.keyOf(gd, 90, true), 71); assert.equal(P.keyOf({...gd, ...zones}, 90, true), 69); assert.equal(P.keyOf({...gd, ...zones}, 400, true), 70); assert.equal(P.keyOf({...gd, ...zones}, 400, false), 69);
   const i = html.indexOf('`#version 300 es\n#ifndef PDCITY'), fs = html.slice(i + 1, html.indexOf('`', i + 1)).replace('uniform vec4 uTk[16];', 'uniform float uGD;\nuniform vec4 uTk[16];');   // uGD vient d'un morceau inséré
   const far = P.source(fs, 25); assert.match(far, /#define uKind 0\n#define uType 4\n/); assert.match(far, /#define uTkN 0/); assert.match(far, /#define uGD 0\./); assert.match(P.source(fs, 70), /#define PDCITY 2[\s\S]*#define uGD 1\./); assert.match(P.source(fs, 0), /#define PDFX[\s\S]*#ifndef PDFX[\s\S]*#endif\n\}$/);
@@ -96,4 +96,12 @@ test('V10.10.4 · fluidité : aucun flou d\'arrière-plan, logo de loin allégé
   const off = {location: {search: '?logolod=0'}}; new Function('window', read('assets/logo-lod.js'))(off); assert.equal(off.PDLogoLod.pack(d, Uint16Array.from(ix)).lods.length, 0);
   const m = {location: {search: ''}}; new Function('window', read('assets/perf-witness.js'))(m); assert.equal(m.PDPerf.tick, null);
   const c = m.PDPerf.counter(); for (let i = 0; i < 100; i++) c.tick(i === 50 ? .4 : .02, 'galaxie'); assert.match(c.text(), /galaxie : \d+ i\/s, pire 400 ms, gels 1/);
+});
+
+test('V10.10.5 · économie d\'énergie reconnue, qualité gardée, premiers dessins étalés', async () => {
+  const w = {}; new Function('window', read('assets/cadence.js'))(w); const C = w.PDCadence; let t = 0; const run = (n, d, light) => { for (let i = 0; i < n; i++) C.raw(t += typeof d === 'function' ? d(i) : d, light); };
+  run(200, 33.3, false); assert.equal(C.locked, false, 'scène lourde : on ne conclut pas'); run(130, 33.3, true); assert.equal(C.locked, true); assert.equal(C.k, .5); run(130, 16.7, true); assert.equal(C.locked, false); run(130, i => i % 3 ? 33.3 : 16.7, true); assert.equal(C.locked, false);
+  const g = createLoad(); for (let i = 0; i < 300; i++) g.tick(33.3 * .5); assert.equal(g.f, 1, 'cadence de 30 : planètes nettes');
+  const {createDprGovernor} = await import('../assets/cosmic/world-v10/dpr-governor.mjs'), d = createDprGovernor({tier: 1, device: 3}); let now = 5000; for (let i = 0; i < 300; i++) d.tick(.0333 * .5, 5, now += 33, false, false); assert.equal(d.dpr, 1.3);
+  const src = read('assets/photo-variants.js'); assert.match(src, /S\.prime && !S\.hold/); assert.match(src, /now\(\) - hotT < 100/); assert.match(read('index.html'), /SP\.hold = mode !== 'splash'/);
 });
