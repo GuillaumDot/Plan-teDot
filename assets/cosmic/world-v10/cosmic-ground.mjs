@@ -7,7 +7,7 @@
 import {isWebGL2, shaderSource} from './gl-compat.mjs';
 import {compileGuarded} from './cosmic-guard.mjs';
 import {COSMIC_PACK_UBO_GLSL, COSMIC_AUDIO_GLSL, mulberry32} from './cosmic-contracts.mjs';
-import {UNIT} from './cosmic-dive.mjs';
+import {UNIT} from './cosmic-dive.mjs?v=10.10.0'; import {v110Flag} from './v106-flags.mjs?v=10.10.0'; import {createPhotoGround} from './photo-ground.mjs?v=10.10.0';
 export const PATCH_RADIUS = .45;       // rad
 const RINGS = 56, SEGMENTS = 64, GROWTH = 1.09;
 export const MAX_CASTERS = 6;
@@ -303,8 +303,8 @@ export async function createGroundRenderer(gl, packGpu) {
     gl.bindTexture(gl.TEXTURE_2D, oldTex); gl.activeTexture(oldUnit);
   }
   const bytes = verts.byteLength + idx.byteLength + 4 + Math.ceil(NOISE_SIZE * NOISE_SIZE * 2 * 4 / 3), count = idx.length;
-  let closed = false;
-  return {error: null, bytes, triangles: count / 3,
+  let closed = false, photo = null; if (v110Flag()){ try { photo = createPhotoGround(gl, packGpu, noise); if (photo.error) throw Error(photo.error.message); } catch (e){ photo = null; console.warn('[PlanèteDot V10.10] sol photo indisponible :', e?.message || e); } }   // V10.10
+  return {error: null, photo, bytes: bytes + (photo?.bytes || 0), triangles: count / 3,
     // g : uniformes préparés par la couche ; planet : planète V10 envoyée (cartes, détail, profil).
     drawGround(g, planet) {
       if (closed) return 0;
@@ -343,7 +343,7 @@ export async function createGroundRenderer(gl, packGpu) {
     },
     dispose() {
       if (closed) return; closed = true;
-      gl.deleteProgram(gp); gl.deleteProgram(sp); gl.deleteVertexArray(vao); gl.deleteVertexArray(skyVao);
+      photo?.dispose(); gl.deleteProgram(gp); gl.deleteProgram(sp); gl.deleteVertexArray(vao); gl.deleteVertexArray(skyVao);
       gl.deleteBuffer(vbo); gl.deleteBuffer(ibo); gl.deleteTexture(neutral); gl.deleteTexture(noise);
     }};
 }

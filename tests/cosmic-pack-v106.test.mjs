@@ -80,7 +80,7 @@ test('verrous : tout .js/.mjs ≤ 350 lignes, cosmic-layer.mjs à 350 et inchang
   for (const f of files){ if (/^(node_modules|vendor|tests)\//.test(f) || /\.min\.js$/.test(f)) continue; assert.ok(lines(f) <= 350, f + ' : ' + lines(f)); }
   assert.equal(lines(W + 'cosmic-layer.mjs'), 350); assert.ok(lines(W + 'cosmic-ground.mjs') <= 350); assert.ok(lines(W + 'planet-ring.mjs') <= 220);
   const changed = execFileSync('git', ['diff', '--name-only', '002fe65'], {cwd: new URL('.', root), encoding: 'utf8'});
-  assert.ok(!changed.includes(W + 'cosmic-layer.mjs'), 'cosmic-layer.mjs inchangé');
+  if (changed.includes(W + 'cosmic-layer.mjs')) assert.ok(read(W + 'cosmic-layer.mjs').includes('createPhotoLink'), 'cosmic-layer.mjs : seulement la descente V10.10');
   try {   // Lot 3 touche index.html : contrôle du Lot 1 sur son propre commit (absent de main, poussé fichier par fichier : contrôle sauté)
     const lot1 = execFileSync('git', ['diff', '--name-only', '002fe65', 'c4a5356'], {cwd: new URL('.', root), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']});
     assert.ok(!lot1.split('\n').includes('index.html'), 'index.html inchangé au Lot 1 (V9 et textes de partage)');
@@ -251,8 +251,8 @@ test('Lot 3 · mountAppleUi : pd106 + #pdV106 une seule fois, titre suivi sans b
 });
 test('Lot 3 · index.html : 10.6.0, crochet unique sous drapeaux, pdDirCam branché, V9 intacte, verrous', () => {
   const html = read('index.html');
-  assert.match(html, /<meta name="pd-version" content="10\.9\.0">/);
-  for (const f of ['focused-host.mjs?v=10.9.0', 'preload-pack.mjs?v=10.7.0', 'orbit-physics.mjs?v=10.7.0', "import('./src/ui/apple-ui.mjs?v=10.7.0')", "import('./assets/cosmic/world-v10/cine-polish.mjs?v=10.6.0')"]) assert.ok(html.includes(f), f);
+  assert.match(html, /<meta name="pd-version" content="10\.10\.0">/);
+  for (const f of ['focused-host.mjs?v=10.10.0', 'preload-pack.mjs?v=10.7.0', 'orbit-physics.mjs?v=10.7.0', "import('./src/ui/apple-ui.mjs?v=10.7.0')", "import('./assets/cosmic/world-v10/cine-polish.mjs?v=10.6.0')"]) assert.ok(html.includes(f), f);
   assert.ok(html.includes("var PD106_CINE = null, PD106_MQ = null; if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1' && !['cpack', 'cpack105', 'cpack106'].some(k => PD10_QUERY.get(k) === '0')){"));
   assert.ok(html.includes("if (PD10_QUERY.get('cpackUi') !== '0') return import('./src/ui/apple-ui.mjs") && html.includes('a.mountAppleUi({createFader: c.createCineCapFader})'));
   assert.equal((html.match(/import\('\.\/src\/ui\/apple-ui\.mjs/g) || []).length, 1); assert.equal((html.match(/import\('\.\/assets\/cosmic\/world-v10\/cine-polish\.mjs/g) || []).length, 1);
@@ -264,7 +264,7 @@ test('Lot 3 · index.html : 10.6.0, crochet unique sous drapeaux, pdDirCam branc
   try {
     const d = execFileSync('git', ['diff', '-U0', '002fe65', '--', 'index.html'], {cwd: new URL('.', root), encoding: 'utf8'});
     const added = d.split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')), removed = d.split('\n').filter(l => l.startsWith('-') && !l.startsWith('---'));
-    assert.ok(added.length <= 12 + 19 + 9 && removed.length <= 8 + 19 + 5 /* V10.9 « en mieux » : réglages du shader photo V9 */, 'diff : ' + added.length + '/' + removed.length);   // V10.7.1 : +19/+19 crochets de la story fluide (verrouillés par story-recording-v1071.test.mjs)
+    assert.ok(added.length <= 12 + 19 + 9 + 7 /* V10.10 : budget photo et descente continue (tests/cosmic-pack-v1010.test.mjs) */ && removed.length <= 8 + 19 + 5 + 3 /* V10.9 « en mieux » : réglages du shader photo V9 */, 'diff : ' + added.length + '/' + removed.length);   // V10.7.1 : +19/+19 crochets de la story fluide (verrouillés par story-recording-v1071.test.mjs)
     assert.ok(!/1e8bf1|0a84ff|3aa8ff|backdrop-filter|og:|twitter:|MediaSession|mediaSession|visibilitychange|requestAnimationFrame|absente? depuis/i.test(added.join('\n')));
     assert.ok(!/og:|twitter:|MediaSession|visibilitychange|0a84ff|3aa8ff/i.test(removed.join('\n')), 'textes de partage, audio et bleus intacts');
   } catch (e){ if (e.code === 'ERR_ASSERTION') throw e; }

@@ -36,8 +36,9 @@ export function createSceneCompositor(gl){
  // orbitale ; halo de limbe analytique (exp, épaisseur = liseré du type) éclairé côté jour, base sans soleil faible (≤ #5B).
  // uEdge=(bord lissé 0/1, liseré en fraction du rayon, force du halo, relief en volume V10.7 0/1). En plongée : ancien comportement.
  // V10.7 : avec le relief en volume, les sommets qui dépassent du cercle (.92) gardent leur couverture rendue (alpha de la cible).
- const fs=compile(gl.FRAGMENT_SHADER,'#version 300 es\nprecision mediump float;in vec2 uv;in vec2 tuv;uniform sampler2D uImage;uniform vec4 uHalo;uniform vec3 uViewLight;uniform vec4 uLocal;uniform vec4 uEdge;out vec4 color;'+
+ const fs=compile(gl.FRAGMENT_SHADER,'#version 300 es\nprecision mediump float;in vec2 uv;in vec2 tuv;uniform sampler2D uImage;uniform vec4 uHalo;uniform vec3 uViewLight;uniform vec4 uLocal;uniform vec4 uEdge;uniform float uFade;out vec4 color;'+
   'void main(){vec4 c=texture(uImage,tuv);vec2 p=mix(uLocal.xy,uLocal.zw,uv);float radius=length(p);'+
+  'if(uFade>=0.){color=vec4(c.rgb,c.a*uFade);if(color.a<.003)discard;return;}'+   // V10.10 : descente continue (fondu sur la planète photo)
   'if(uEdge.x<.5){color=c;if(color.a<.01){if(radius<.915||radius>1.)discard;float h=max(0.,radius-.92);vec3 n=vec3(p/max(radius,.001),0.);float day=smoothstep(-.2,.5,dot(n,normalize(uViewLight)));float a=exp(-h*46.)*(1.-smoothstep(.965,1.,radius))*uHalo.a*(.035+.65*day);if(a<.005)discard;color=vec4(uHalo.rgb,a);}return;}'+
   'float e=clamp((.92-radius)/max(fwidth(radius),1e-5)+.5,0.,1.);if(uEdge.w>.5)e=max(e,c.a*smoothstep(.915,.93,radius));vec3 pc=c.rgb/max(c.a,.001);if(c.a<.01)e=0.;'+
   'float h=max(0.,radius-.92);vec3 n=vec3(p/max(radius,.001),0.);float day=smoothstep(-.2,.5,dot(n,normalize(uViewLight)));'+
@@ -47,7 +48,7 @@ export function createSceneCompositor(gl){
  if(!program||!vao||!texture||!fbo||!depth)throw Error('Composite allocation failed');
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
  }catch(e){dispose();throw e;}finally{for(const s of shaders)gl.deleteShader(s);}
- const rectLoc=gl.getUniformLocation(program,'uRect'),imageLoc=gl.getUniformLocation(program,'uImage'),haloLoc=gl.getUniformLocation(program,'uHalo'),viewLightLoc=gl.getUniformLocation(program,'uViewLight'),uvScaleLoc=gl.getUniformLocation(program,'uUvScale'),localLoc=gl.getUniformLocation(program,'uLocal'),edgeLoc=gl.getUniformLocation(program,'uEdge');
+ const rectLoc=gl.getUniformLocation(program,'uRect'),imageLoc=gl.getUniformLocation(program,'uImage'),haloLoc=gl.getUniformLocation(program,'uHalo'),viewLightLoc=gl.getUniformLocation(program,'uViewLight'),uvScaleLoc=gl.getUniformLocation(program,'uUvScale'),localLoc=gl.getUniformLocation(program,'uLocal'),edgeLoc=gl.getUniformLocation(program,'uEdge'),fadeLoc=gl.getUniformLocation(program,'uFade');
  // Hardware limits are immutable for this context; query once, not per frame.
  const targetLimit=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
  let allocated=0,allocW=0,allocH=0;
@@ -90,7 +91,7 @@ export function createSceneCompositor(gl){
  if(!adapter.draw(frame))return false;
  const M=old.mask;
  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,old.draw);gl.viewport(old.vp[0],old.vp[1],old.vp[2],old.vp[3]);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.colorMask(M[0],M[1],M[2],M[3]);
- gl.useProgram(program);gl.bindVertexArray(vao);gl.activeTexture(gl.TEXTURE0);gl.bindSampler(0,null);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(imageLoc,0);gl.uniform4fv(rectLoc,rect);gl.uniform2fv(uvScaleLoc,uvScale);gl.uniform4fv(localLoc,local);const lk=frame.fp?frame.fp.look:null,cz=frame.cosmic,orbit=!(cz&&cz.active&&cz.dive>.001);const tint=lk?lk.atmoSRGB:valid3(body.at)?body.at:HALO_DEFAULT;gl.uniform4f(haloLoc,tint[0],tint[1],tint[2],lk?Math.min(1,lk.density):Math.max(0,Math.min(1,Number(body.atmo)||0)));gl.uniform4f(edgeLoc,orbit?1:0,lk?lk.rim:.03,lk?lk.halo:.12,frame.fp&&frame.fp.relief107?1:0);gl.uniform3fv(viewLightLoc,frame.viewLight??LIGHT_DEFAULT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return !gl.isContextLost();
+ gl.useProgram(program);gl.bindVertexArray(vao);gl.activeTexture(gl.TEXTURE0);gl.bindSampler(0,null);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(imageLoc,0);gl.uniform4fv(rectLoc,rect);gl.uniform2fv(uvScaleLoc,uvScale);gl.uniform4fv(localLoc,local);gl.uniform1f(fadeLoc,frame.photoFade>0?frame.photoFade:-1);const lk=frame.fp?frame.fp.look:null,cz=frame.cosmic,orbit=!(cz&&cz.active&&cz.dive>.001);const tint=lk?lk.atmoSRGB:valid3(body.at)?body.at:HALO_DEFAULT;gl.uniform4f(haloLoc,tint[0],tint[1],tint[2],lk?Math.min(1,lk.density):Math.max(0,Math.min(1,Number(body.atmo)||0)));gl.uniform4f(edgeLoc,orbit?1:0,lk?lk.rim:.03,lk?lk.halo:.12,frame.fp&&frame.fp.relief107?1:0);gl.uniform3fv(viewLightLoc,frame.viewLight??LIGHT_DEFAULT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return !gl.isContextLost();
  }finally{
  const M=old.mask,b=old.blend,v=old.vp,c=old.cc;
  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,old.draw);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,old.read);gl.bindRenderbuffer(gl.RENDERBUFFER,old.rb);gl.viewport(v[0],v[1],v[2],v[3]);gl.useProgram(old.prog);gl.bindVertexArray(old.vao);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,old.tex);gl.bindSampler(0,old.smp);gl.activeTexture(gl.TEXTURE0+old.unit);

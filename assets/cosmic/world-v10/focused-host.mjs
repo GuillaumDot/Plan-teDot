@@ -1,11 +1,11 @@
 // Host-driven focused-planet integration; no RAF, audio engine or persistence.
 import {createWorldAdapter,eligibleWorld} from './app-adapter.mjs?v=10.5.0';
-import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.2.0';
+import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.10.0';
 import {glState} from './gl-state.mjs';   // sans ?v= : une seule instance avec scene-bridge
 import {PLANET_LOOKS} from './planet-look.mjs';   // rendu V10 : identité de chaque type d'appli (Dot Visuels)
 import {registrySnapshot} from './resource-registry.mjs';   // sans ?v= : aussi importé sans ?v= ailleurs (living-cities, vegetation…) ; une autre adresse = un second registre vide
 import {hostPreload} from './preload-pack.mjs?v=10.5.0';
-import {v106Flag, v109Flag} from './v106-flags.mjs?v=10.9.0';   // V10.6 Lot 1 : ombre des anneaux sur la planète et anneaux sur la musique (?cpack106=0 : V10.5.0)
+import {v106Flag, v109Flag, v110Flag} from './v106-flags.mjs?v=10.10.0';   // V10.6 Lot 1 : ombre des anneaux sur la planète et anneaux sur la musique (?cpack106=0 : V10.5.0)
 import {cacheWorldsForTier,fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,visibleWindow} from './full-potential.mjs';   // sans ?v= : partagé avec renderer.mjs (intact) et scene-bridge
 const NOLIVE=Object.freeze({live:0}),ONE3=Object.freeze([1,1,1]);
 const TYPES=Object.freeze({0:'rock',1:'aquatic',2:'gas',3:'ice',4:'volcanic',6:'spectralMetallic',9:'spectralMetallic',10:'rock',11:'earth'});
@@ -23,6 +23,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
  let focusI=-1,focusT=9,cityDirs=null,cityKey=null;const focusOut={city:-1,level:0};   // objets réutilisés : aucune allocation par image ni au tap
  // Perf V10 : image, arguments, fenêtre et descripteur réutilisés : aucune allocation par image.
  let photoRing=false;   // V10.9 : anneaux V10 à dessiner après drawBody (voir drawPhotoRings)
+ const PH={fr:null,W:0,H:0,k:1,body:{x:0,y:0,r:0,at:null,atmo:0,full:true}},V110=v110Flag(search);let pend=false;   // V10.10 : descente continue
  const V6=v106Flag(search),PHOTO109=v109Flag(search),RING=new Float32Array(6),FR={},FA={},PA={},RA={},WIN={px:[0,0,0,0],local:[0,0,0,0],w:0,h:0,scale:1};let dP=null,dT=-1,dS=NaN,dG=NaN,dD=null,dK=null;
  function descr(planet){if(planet&&planet===dP&&planet.type===dT&&planet.seed===dS&&planet.generatorVersion===dG)return dD;dP=planet;dT=planet?.type;dS=planet?.seed;dG=planet?.generatorVersion;dD=legacyDescriptor(planet);dK=dD?JSON.stringify([dD.type,dD.seed,dD.generatorVersion]):null;return dD;}
  const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
@@ -35,7 +36,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   if(closed||failed||!enabled)return false;
   if(initializing)return initializing;
   initializing=(async()=>{try{
-   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.5.0')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
+   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.10.0')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
    if(cosmicOn&&!atmoL){try{atmoL=(await import('./atmo-layers.mjs?v=10.5.0')).createAtmoLayers(gl,{search});}catch(e){atmoL=null;console.warn('[PlanèteDot V10.4] calques d\u2019atmosphère indisponibles :',e?.message||e);}}
    // V10.5 Lot A : anneaux 3D (planet-ring.mjs ; ?cpack105=0 ou ?cpackRings=0 : retour), programme compilé ici, jamais au rendu.
    if(cosmicOn&&!ringL){try{ringL=(await import('./planet-ring.mjs?v=10.5.0')).createPlanetRing(gl,{search});}catch(e){ringL=null;console.warn('[PlanèteDot V10.5] anneaux indisponibles :',e?.message||e);}}
@@ -71,7 +72,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   preload,
   draw({planet,body,basis,light,width,height,audio=0,time=0,delta=0,tier=2,growth=1,appTier,mobile=true,px,gesture=false,era=5,eraPc=1,playing=false,reducedMotion=false,inApp=false,audioIn=null,reactivity,zoom=1}={}){
    if(closed||failed||!enabled)return false;
-   photoRing=false;
+   photoRing=pend=false;if(V110)body.full=true;
    let targetCap=0;
    if(fx.lod&&appTier!==undefined){
     // Dot Design §0 et §2 : palier V10 0..3, cache par palier, LOD selon la taille à l'écran (V9 sous 64 px).
@@ -114,14 +115,19 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
     // V10.9 (Guillaume : « gardes l’aspect photo réaliste des planètes de la v9 », « Mais en mieux ») : en orbite, la planète visitée
     // reste dessinée par le rendu photo V9 (drawBody, via le repli de index.html).
     // V10.9 suite : la plongée aussi reste dessinée par le rendu photo V9 (drawBody) ; cosmic.prepare ci-dessus a déjà mis à jour la plongée.
-    if(PHOTO109){photoRing=!!ringL;return false;}
+    // V10.10 : la plongée est rendue par le pack sur la même planète photo (cartes de photo-descent.mjs) ; tant que le fondu n'est pas fini,
+    // drawBody dessine la planète photo à l'échelle exacte de la caméra de plongée, et le sol est posé dessus (drawPhotoRings).
+    const fade=V110&&cosmic?cosmic.photoFade:-1;fr.photoFade=fade;
+    if(PHOTO109&&!(fade>0)){photoRing=!!ringL;return false;}
+    if(fade>0&&fade<1){const B=PH.body,k=cosmic.photoMag,pin=cosmic.photoPin;B.x=body.x;B.y=body.y;B.r=body.r;B.at=body.at;B.atmo=body.atmo;PH.fr=fr;PH.W=width;PH.H=height;pend=true;
+     const R=body.r/.92,px=body.x+pin[0]*R,py=body.y-pin[1]*R;body.x=px+(body.x-px)*k;body.y=py+(body.y-py)*k;body.r*=k;return false;}
     const ok=compositor.draw(adapter,body,fr,width,height);if(!ok)fail(Error('V10 composition failed'));
     else if(ringL)ringL.draw(RA);   // V10.5 : anneaux par-dessus la planète composée
     return ok;}
    catch(e){fail(e);return false;}
   },
   // V10.9 : la planète visitée passe par drawBody (photo V9) ; index.html appelle ceci juste après drawBody pour reposer les anneaux V10 par-dessus, comme après la composition V10.8.
-  drawPhotoRings(){if(!photoRing)return false;photoRing=false;try{return !!ringL&&ringL.draw(RA);}catch(_){return false;}},
+  drawPhotoRings(){if(pend){pend=false;try{if(!compositor.draw(adapter,PH.body,PH.fr,PH.W,PH.H))fail(Error('V10 composition failed'));}catch(e){fail(e);}return true;}if(!photoRing)return false;photoRing=false;try{return !!ringL&&ringL.draw(RA);}catch(_){return false;}},
   // Picking sans hit-testing GPU : direction du point touché (rayon/sphère côté hôte), puis ville la plus proche dans les données CPU.
   pickCity(dir,maxAngle=.09){
    if(!fx.act||!adapter?.ready||!Array.isArray(dir)||dir.length!==3)return null;const l=Math.hypot(...dir);if(!(l>0))return null;

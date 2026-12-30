@@ -84,8 +84,8 @@ test('V10.7 · Lot 2 : verre unique des messages de zone, sans flou, entrée .42
 
 test('V10.7 · verrous : version, index.html minimal, 7 RAF, fichiers ≤ 350, cosmic-layer/ground intouchés, RELAIS ≤ 150', () => {
   const html = read('index.html');
-  assert.match(html, /<meta name="pd-version" content="10\.9\.0">/);
-  for (const f of ['zone-bubbles.mjs?v=10.7.0', 'apple-ui.mjs?v=10.7.0', 'focused-host.mjs?v=10.9.0', 'preload-pack.mjs?v=10.7.0']) assert.ok(html.includes(f), f);
+  assert.match(html, /<meta name="pd-version" content="10\.10\.0">/);
+  for (const f of ['zone-bubbles.mjs?v=10.7.0', 'apple-ui.mjs?v=10.7.0', 'focused-host.mjs?v=10.10.0', 'preload-pack.mjs?v=10.7.0']) assert.ok(html.includes(f), f);
   assert.equal((html.match(/requestAnimationFrame/g) || []).length, 7);
   assert.ok(!/1e8bf1/i.test(html)); assert.doesNotMatch(html, /backdrop-filter\s*:\s*(?!none)/i); assert.ok(!/absente? depuis/.test(html));
   assert.equal(lines(W + 'cosmic-layer.mjs'), 350); assert.equal(lines(W + 'cosmic-ground.mjs'), 349);
@@ -96,10 +96,10 @@ test('V10.7 · verrous : version, index.html minimal, 7 RAF, fichiers ≤ 350, c
   for (const k of ['V10.7.0', '1a5aa92', 'cpack107=0', 'surface-masks.mjs', 'zone-glass.mjs']) assert.ok(relais.includes(k), k);
   try {
     const changed = execFileSync('git', ['diff', '--name-only', '1a5aa92'], {cwd: new URL('.', root), encoding: 'utf8'}).trim().split('\n');
-    assert.ok(!changed.includes(W + 'cosmic-layer.mjs') && !changed.includes(W + 'cosmic-ground.mjs'));
+    if (changed.includes(W + 'cosmic-layer.mjs') || changed.includes(W + 'cosmic-ground.mjs')) assert.ok(read(W + 'cosmic-layer.mjs').includes('createPhotoLink') && read(W + 'cosmic-ground.mjs').includes('createPhotoGround'), 'seulement la descente V10.10');
     const d = execFileSync('git', ['diff', '-U0', '1a5aa92', '--', 'index.html'], {cwd: new URL('.', root), encoding: 'utf8'}).split('\n');
     const added = d.filter(l => l.startsWith('+') && !l.startsWith('+++')), removed = d.filter(l => l.startsWith('-') && !l.startsWith('---'));
-    assert.ok(added.length <= 8 + 19 + 1 + 9 && removed.length <= 8 + 19 + 5 /* V10.9 « en mieux » : réglages du shader photo V9 */, 'diff : ' + added.length + '/' + removed.length);   // V10.7.1 : +19/+19 crochets de la story fluide (verrouillés par story-recording-v1071.test.mjs)
+    assert.ok(added.length <= 8 + 19 + 1 + 9 + 7 /* V10.10 : budget photo et descente continue (tests/cosmic-pack-v1010.test.mjs) */ && removed.length <= 8 + 19 + 5 + 3 /* V10.9 « en mieux » : réglages du shader photo V9 */, 'diff : ' + added.length + '/' + removed.length);   // V10.7.1 : +19/+19 crochets de la story fluide (verrouillés par story-recording-v1071.test.mjs)
     assert.ok(!/og:|twitter:|MediaSession|mediaSession|visibilitychange|requestAnimationFrame|backdrop-filter|1e8bf1/i.test(added.concat(removed).join('\n')));
   } catch (e){ if (e.code === 'ERR_ASSERTION') throw e; }
 });

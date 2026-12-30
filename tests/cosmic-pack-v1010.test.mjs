@@ -1,0 +1,51 @@
+// V10.10 : budget photo, garde anti-plantage, descente continue et rendu du village.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {shadedPixels, scaleFor, createLoad, BUDGET} from '../assets/cosmic/world-v10/photo-budget.mjs';
+import {createCrashGuard, KEY, LOG} from '../assets/cosmic/world-v10/crash-guard.mjs';
+import {chooseSite, tangentFrame, MASK, MASK_HALF} from '../assets/cosmic/world-v10/photo-descent.mjs';
+import {createPhotoLink, HOLD_MAX} from '../assets/cosmic/world-v10/photo-link.mjs';
+import {photoGrid} from '../assets/cosmic/world-v10/photo-ground.mjs';
+import {voxelVS, voxelFS} from '../assets/cosmic/world-v10/voxel-look.mjs';
+import {VS, FS} from '../assets/cosmic/world-v10/cosmic-instances-glsl.mjs';
+import {v109Flag, v110Flag} from '../assets/cosmic/world-v10/v106-flags.mjs';
+const root = new URL('../', import.meta.url), W = 'assets/cosmic/world-v10/', read = f => readFileSync(new URL(f, root), 'utf8'), ON = '?world10=1&cosmic=1';
+
+test('V10.10 · drapeau : ?cpack110=0 rend la V10.9', () => {
+  assert.ok(v110Flag(ON)); assert.ok(!v110Flag(ON + '&cpack110=0')); assert.ok(v109Flag(ON + '&cpack110=0')); assert.ok(!v110Flag(ON + '&cpack109=0')); assert.ok(!v110Flag('?world10=0'));
+});
+test('V10.10 · budget : une planète plein écran d\'iPhone ne dépasse jamais le plafond de pixels', () => {
+  const w = 780, h = 1688, a = shadedPixels(w / 2, h / 2, 1600, w, h); assert.ok(a > 1e6);
+  for (const b of BUDGET){ const k = scaleFor(a, b); assert.ok(k < 1 && k >= .3 && (a * k * k <= b * 1.01 || k === .3)); }
+  assert.equal(scaleFor(5e4, BUDGET[0]), 1); assert.equal(shadedPixels(-900, 0, 100, w, h), 0);
+  const g = createLoad(); for (let i = 0; i < 400; i++) g.tick(45); assert.equal(g.f, .35); for (let i = 0; i < 4000; i++) g.tick(16); assert.equal(g.f, 1);
+});
+test('V10.10 · garde : témoin laissé = arrêt compté, sortie normale = rien', () => {
+  const m = new Map(), store = {getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k)}; let t = 1e12; const now = () => t, win = {};
+  const a = createCrashGuard({store, win, now}); assert.equal(a.level, 0); a.touch(); assert.ok(m.has(KEY)); a.clear(); assert.ok(!m.has(KEY)); a.touch();
+  t += 3e4; const b = createCrashGuard({store, win, now}); assert.equal(b.level, 1); b.touch(); t += 3e4; assert.equal(createCrashGuard({store, win, now}).level, 2);
+  t += 9e7; assert.equal(createCrashGuard({store, win, now}).level, 0, 'oublié après 24 h'); assert.ok(m.has(LOG));
+  assert.equal(createCrashGuard({store: {getItem(){ throw 1; }, setItem(){ throw 1; }, removeItem(){ throw 1; }}, win, now}).level, 0);
+});
+test('V10.10 · site : terre ferme la plus proche du point visé, null en pleine mer', () => {
+  const c = [0, 0, 1], f = tangentFrame(c, [0, 1, 0]), m = new Uint8Array(MASK * MASK * 4); assert.equal(chooseSite(m, MASK, MASK_HALF, c, f.e, f.n, c), null);
+  for (let y = 0; y < MASK; y++) for (let x = 30; x < MASK; x++) m[(y * MASK + x) * 4 + 3] = 255;
+  const s = chooseSite(m, MASK, MASK_HALF, c, f.e, f.n, c); assert.ok(s && Math.abs(Math.hypot(...s) - 1) < 1e-6 && Math.abs(s[1]) < .02 && Math.abs(s[0]) > .08 && Math.abs(s[0]) < .16, String(s));
+});
+test('V10.10 · lien : la plongée attend ses cartes, jamais plus de HOLD_MAX', () => {
+  const D = {state: 'bake', land: true, site: [0, 0, 1], ready: false, request(){ return this.ready; }}, P = (r, u, f, x, y, o) => { o[0] = 0; o[1] = 0; o[2] = 1; };
+  const c = {basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], win: [-1, -1, 1, 1], body: {pd9: {id: 'a'}}, planet: {type: 11}, zoom: .15}, L = createPhotoLink({search: ON, pointUnderWindow: P, get: () => D});
+  assert.equal(L.step(true, c, [0, 0, 1], 0, .1), false); let n = 0; while (!L.step(true, c, [0, 0, 1], 0, .1) && n < 999) n++; assert.ok(n * .1 <= HOLD_MAX + .2);
+  D.ready = true; assert.equal(L.step(true, c, [0, 0, 1], 0, .1), true); assert.ok(L.on && L.site([0, 0, 0])); assert.equal(L.fade(0), 0); assert.equal(L.fade(1), 1);
+  const off = createPhotoLink({search: ON + '&cpack110=0', pointUnderWindow: P, get: () => D}); assert.equal(off.step(true, c, [0, 0, 1], 0, .1), true); assert.equal(off.on, false);
+});
+test('V10.10 · grille du sol et shaders du village valides', () => {
+  const {v, idx} = photoGrid(); assert.ok(v.every(Number.isFinite)); assert.ok(v.length / 4 < 65536); let m = 0; for (const i of idx) if (i > m) m = i; assert.equal(m, v.length / 4 - 1);
+  assert.ok(voxelVS(VS).includes('vLoc = aPos')); assert.ok(voxelFS(FS).includes('pdTone(c)'));
+});
+test('V10.10 · verrous : raccord index.html, 7 RAF, ≤ 350 lignes, ni audio ni MediaSession, relais à jour', () => {
+  const html = read('index.html'); assert.ok(/var PD110 ?= ?null/.test(html) && html.includes('PD110.draw(o, vwU, time)')); assert.equal((html.match(/requestAnimationFrame/g) || []).length, 7);
+  for (const f of ['photo-budget', 'photo-descent', 'photo-ground', 'photo-link', 'crash-guard', 'voxel-look']){ const s = read(W + f + '.mjs'); assert.ok(s.split('\n').length <= 351, f); assert.doesNotMatch(s, /AudioContext|mediaSession|requestAnimationFrame|backdrop-filter/, f); }
+  for (const k of ['V10.10.0', 'cpack110=0', '5b2da79']) assert.ok(read('RELAIS.md').includes(k), k);
+});

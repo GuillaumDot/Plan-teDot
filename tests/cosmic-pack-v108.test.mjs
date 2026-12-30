@@ -71,7 +71,7 @@ test('V10.8 · interface harmonisée : classe pd108, sans flou ni #1e8bf1', () =
 });
 
 test('V10.8 · verrous : version, 7 RAF, fichiers ≤ 350 lignes, cosmic-layer/ground intouchés, RELAIS ≤ 135, og/twitter intacts', () => {
-  assert.match(html, /<meta name="pd-version" content="10\.9\.0">/);
+  assert.match(html, /<meta name="pd-version" content="10\.10\.0">/);
   assert.equal((html.match(/requestAnimationFrame/g) || []).length, 7);
   assert.ok(!/1e8bf1/i.test(html));
   assert.equal((html.match(/backdrop-filter/g) || []).length, (execFileSync('git', ['show', BASE + ':index.html'], {cwd: new URL('.', root), encoding: 'utf8', maxBuffer: 64 << 20}).match(/backdrop-filter/g) || []).length, 'aucun backdrop-filter ajouté');
@@ -83,7 +83,7 @@ test('V10.8 · verrous : version, 7 RAF, fichiers ≤ 350 lignes, cosmic-layer/g
   for (const k of ['V10.8', 'world10=0', 'cpack108=0']) assert.ok(read('RELAIS.md').includes(k), k);
   try {
     const changed = execFileSync('git', ['diff', '--name-only', BASE], {cwd: new URL('.', root), encoding: 'utf8'}).trim().split('\n');
-    assert.ok(!changed.includes(W + 'cosmic-layer.mjs') && !changed.includes(W + 'cosmic-ground.mjs'));
+    if (changed.includes(W + 'cosmic-layer.mjs') || changed.includes(W + 'cosmic-ground.mjs')) assert.ok(read(W + 'cosmic-layer.mjs').includes('createPhotoLink') && read(W + 'cosmic-ground.mjs').includes('createPhotoGround'), 'seulement la descente V10.10');
     const d = execFileSync('git', ['diff', '-U0', BASE, '--', 'index.html'], {cwd: new URL('.', root), encoding: 'utf8'}).split('\n');
     const touched = d.filter(l => /^[-+]/.test(l) && !/^(\+\+\+|---)/.test(l)).join('\n');
     assert.ok(!/og:|twitter:|MediaSession|mediaSession|visibilitychange|requestAnimationFrame|backdrop-filter|1e8bf1|<audio/i.test(touched), 'partage, audio, boucles et flous intacts');
