@@ -72,7 +72,7 @@ test('V10.10.2 · témoin de démarrage : un arrêt au chargement est noté, l�
   w = boot(w.location.search); assert.equal(w.PDBoot.level, 2); w.PDBoot.done(); w.later(); assert.equal(mem.pdBoot, undefined);
   clock += day + 1; w = boot(w.location.search); assert.equal(w.PDBoot.level, 0); assert.equal(w.location.search, ''); assert.equal(mem.pdCompte, 'intact');
   w = boot('?bootguard=0'); w.PDBoot.mark('x'); assert.equal(mem.pdBoot, undefined);
-  assert.match(read('index.html'), /<script src="assets\/boot-guard\.js\?v=10\.10\.3"><\/script>/);
+  assert.match(read('index.html'), /<script src="assets\/boot-guard\.js\?v=10\.10\.4"><\/script>/);
 });
 
 test('V10.10.3 · grand rendu découpé : le bon morceau pour chaque astre, constantes posées, un seul préparé à la fois', () => {
@@ -84,4 +84,16 @@ test('V10.10.3 · grand rendu découpé : le bon morceau pour chaque astre, cons
   let links = 0; const gl = {VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, LINK_STATUS: 3, ACTIVE_UNIFORMS: 4, getExtension: () => null, createShader: () => ({}), shaderSource(){}, compileShader(){}, createProgram: () => ({}), attachShader(){}, detachShader(){}, deleteShader(){}, bindAttribLocation(){}, linkProgram(){ links++; }, getProgramParameter: (p, k) => k === 3 ? true : 1, getActiveUniform: () => ({name: 'uT'}), getUniformLocation: () => 'uT', useProgram(){}, getParameter: () => null, uniform1f(){}, uniform1i(){}, isContextLost: () => false};
   const S = P.create(gl, 'vs', fs); assert.equal(links, 1, 'au démarrage : seulement les étoiles et les lueurs'); assert.ok(S.cap.uTkB && S.cap.uP109);
   for (const type of [0, 1, 2]) assert.equal(S.use({kind: 0, type, r: 9}, 9), false); S.poll(); assert.equal(links, 2); S.nextFrame(); S.poll(); assert.equal(links, 2); assert.equal(S.use({kind: 0, type: 2, r: 9}, 9), true); S.poll(); assert.equal(links, 3);
+});
+
+test('V10.10.4 · fluidité : aucun flou d\'arrière-plan, logo de loin allégé, témoin muet sans ?mesure=1', () => {
+  assert.doesNotMatch(read('pd-cinematic.css').replace(/@supports[^{]*\{/g, ''), /backdrop-filter\s*:\s*(?!none)/i);
+  const w = {}; new Function('window', read('assets/logo-lod.js'))(w); const N = 60, d = new Float32Array(N * N * 7), ix = [];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) d.set([x / N, y / N, 0, 0, 0, 1, 0], (y * N + x) * 7);
+  for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++){ const a = y * N + x; ix.push(a, a + 1, a + N, a + 1, a + N + 1, a + N); }
+  const P = w.PDLogoLod.pack(d, Uint16Array.from(ix)); assert.deepEqual([...P.all.slice(0, ix.length)], ix, 'maillage complet intact'); const L = P.lods[0];
+  assert.ok(L.n > 0 && L.n < ix.length / 2 && L.n % 3 === 0 && L.at === ix.length * 2); for (const i of P.all) assert.ok(i < N * N);
+  const off = {location: {search: '?logolod=0'}}; new Function('window', read('assets/logo-lod.js'))(off); assert.equal(off.PDLogoLod.pack(d, Uint16Array.from(ix)).lods.length, 0);
+  const m = {location: {search: ''}}; new Function('window', read('assets/perf-witness.js'))(m); assert.equal(m.PDPerf.tick, null);
+  const c = m.PDPerf.counter(); for (let i = 0; i < 100; i++) c.tick(i === 50 ? .4 : .02, 'galaxie'); assert.match(c.text(), /galaxie : \d+ i\/s, pire 400 ms, gels 1/);
 });

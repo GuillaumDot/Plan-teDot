@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.10.3">
+<meta name="pd-version" content="10.10.4">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -658,7 +658,7 @@ html.pdThumb *,html.pdThumb *::before,html.pdThumb *::after{-webkit-backdrop-fil
 html.pdThumb body.pd93z #top,html.pdThumb body.pd93z #filters,html.pdThumb body.pd93z #rail,html.pdThumb body.pd93z #accountBtn,html.pdThumb body.pd93z #guestExit,html.pdThumb body.pd93z #card,html.pdThumb body.pd93z #gp,html.pdThumb body.pd93z #labels{opacity:0}
 html.pdThumb body.pd93z #dock{opacity:.5}
 </style>
-<link rel="stylesheet" href="pd-cinematic.css?v=85-preview">
+<link rel="stylesheet" href="pd-cinematic.css?v=10.10.4">
 <style id="pdV103">
 /* V10.3 · retours de Dot Design (audit du 05/12/2026), seulement sous le pack cosmique (html.pdThumb = ?world10=1&cosmic=1) : V9 inchangée.
    Une seule courbe, trois durées : 160 ms (appui), 320 ms (apparition), 600 ms (feuille). Aucun backdrop-filter. */
@@ -749,7 +749,7 @@ html.pdThumb .tab:active,html.pdThumb .circ:active,html.pdThumb .chip:active,htm
 <button id="radio" class="glass hide" aria-label="Interception radio"></button>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js" integrity="sha384-2DeuFKyqIlpZfFmj+jl/+IbM3DwDM4vGKsvK0fI32E0ZDt24W33hB6pka4RAdbz2" crossorigin="anonymous"></script>
-<script src="assets/boot-guard.js?v=10.10.3"></script><script src="assets/photo-variants.js?v=10.10.3"></script>
+<script src="assets/boot-guard.js?v=10.10.4"></script><script src="assets/photo-variants.js?v=10.10.3"></script><script src="assets/logo-lod.js?v=10.10.4"></script><script src="assets/perf-witness.js?v=10.10.4"></script>
 <script>
 /* V10.8 (Guillaume, 24/12/2026) : le pack V10 + cosmique devient l'expérience par défaut. « / » sans paramètre = ?world10=1&cosmic=1 ; ?world10=0 ramène l'ancienne V9 ; ?cosmic=0 garde V10 sans le pack cosmique. Les retours ?cpack…=0 restent lus tels quels. */ try { const q = new URLSearchParams(location.search); if (q.get('world10') !== '0'){ let ch = false; if (q.get('world10') !== '1'){ q.set('world10', '1'); ch = true; } if (q.get('cosmic') !== '0' && q.get('cosmic') !== '1'){ q.set('cosmic', '1'); ch = true; } if (ch) history.replaceState(history.state, '', location.pathname + '?' + q.toString() + location.hash); } } catch (e) {}
 {
@@ -4018,9 +4018,9 @@ let L3 = null;
   for (let k = 0; k < nv; k++){ const P = k * 7, l = Math.hypot(d[P + 3], d[P + 4], d[P + 5]) || 1; d[P + 3] /= l; d[P + 4] /= l; d[P + 5] /= l; }
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); const LD = window.PDLogoLod ? PDLogoLod.pack(d, ix) : {all: ix, lods: []}; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, LD.all, gl.STATIC_DRAW);   // V10.10.4 : logo de loin allégé (assets/logo-lod.js)
   [['aP', 3, 0], ['aN', 3, 12], ['aT', 1, 24]].forEach(([nm, sz, of]) => { const l = gl.getAttribLocation(LGM.p, nm); if (l >= 0){ gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sz, gl.FLOAT, false, 28, of); } });
-  gl.bindVertexArray(null); L3 = {vao, n: ni}; } catch(e){ console.warn('Logo 3D indisponible, logo 2,5D conservé', e); L3 = null; } })();
+  gl.bindVertexArray(null); L3 = {vao, n: ni, lods: LD.lods}; } catch(e){ console.warn('Logo 3D indisponible, logo 2,5D conservé', e); L3 = null; } })();
 const SPK = new Float32Array(32);
 function rot3(v, r){ let [x, y, z] = v; let c = Math.cos(r[2]), s = Math.sin(r[2]); [x, y] = [c * x - s * y, s * x + c * y];
   c = Math.cos(r[1]); s = Math.sin(r[1]); [y, z] = [c * y - s * z, s * y + c * z]; c = Math.cos(r[0]); s = Math.sin(r[0]); [x, z] = [c * x + s * z, -s * x + c * z]; return [x, y, z]; }
@@ -4613,7 +4613,7 @@ function drawLogo(cx, cy, S, rot, L, alpha, fx){
   gl.useProgram(LGM.p); gl.bindVertexArray(L3.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(LGM.u.uTex, 0);
   gl.uniform2f(LGM.u.uRes, W, H); gl.uniform2f(LGM.u.uC, cx, cy); gl.uniform1f(LGM.u.uS, S); gl.uniform1f(LGM.u.uT, time); gl.uniform3fv(LGM.u.uRot, rot); gl.uniform4fv(LGM.u.uL, L); gl.uniform3fv(LGM.u.uLC, LOGO_LC);
   gl.uniform1i(LGM.u.uMat, LOGO_MAT); gl.uniform1f(LGM.u.uSweep, ((time * .09) % 1.6) * 1.6 - .5); gl.uniform1f(LGM.u.uA, alpha); if (LGM.u.uTxOn) gl.uniform1f(LGM.u.uTxOn, PDTX.on);
-  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); gl.drawElements(gl.TRIANGLES, L3.n, gl.UNSIGNED_SHORT, 0); gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.disable(gl.DEPTH_TEST);   // the solid
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); const lod = L3.lods.find(l => S <= l.px); gl.drawElements(gl.TRIANGLES, lod ? lod.n : L3.n, gl.UNSIGNED_SHORT, lod ? lod.at : 0); gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.disable(gl.DEPTH_TEST);   // the solid
   const v = fx && fx.vel ? fx.vel : [0, 0], spd = Math.hypot(v[0], v[1]), tr = fx ? clamp((spd / Math.max(S, 1) - 1.2) / 3.5, 0, 1) : 0, boost = clamp((fx && fx.boost || 0) + tr, 0, 1);
   const ng = logoGlints(cx, cy, S, rot, boost);
   if (ng || tr > .01){ const du = [-v[0] * .14 / S / 2, -v[1] * .14 / S / 2], ext = Math.min(3, Math.hypot(du[0], du[1]) * 2); lgU(2, 1.3 + ext * 1.1); gl.uniform1f(LG.u.uZ, .1);
@@ -4895,7 +4895,7 @@ if (zonePack) import('./src/social/zone-bubbles.mjs?v=10.7.0').then(m => {
 const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
 /* Perf V10 : régulateur de netteté (plancher 1,0, pas de 0,15, hystérésis 18 / 12 ms, jamais pendant un geste ; ?dpr=1 pour les essais) ; sans ?world10=1 rien n'est chargé */
 if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.10.1').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
-if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') globalThis.PD110P = import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.10.3').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
+if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') globalThis.PD110P = import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.10.4').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
 // Pack cosmique · LOT 2 : plancher du zoom planète. 0,2 comme avant ; 0,08 seulement si la plongée V10 est prête (?world10=1&cosmic=1, planète earth).
@@ -5429,7 +5429,7 @@ function frame(now, once){
   if (!once){ const iv = 1000 / pdCap(); if (now - lastDraw < iv - 3){ pdQueueFrame(); return; } lastDraw = now - lastDraw < iv * 1.5 ? lastDraw + iv : now; } else lastDraw = now; PD_REC_BODIES.length=0; SHOT_PT = null; ambTick(Math.min(.05, (now - last) / 1000));
   SP.poll?.(); const pdW0 = PD10_GOV ? performance.now() : 0;   // Perf V10 : travail CPU de l'image, pour le régulateur de netteté (?world10=1)
   const rawDt = Math.min(.25, (now - last) / 1000); const dt = Math.min(.05, rawDt); last = now; time = now / 1000 - T0;
-  FDT = rawDt; perf(dt); if (PDDIAG) PDDIAG.tick(rawDt); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
+  FDT = rawDt; perf(dt); if (PDDIAG) PDDIAG.tick(rawDt); if (window.PDPerf && PDPerf.tick) PDPerf.tick(now, cine ? 'cinématique' : {splash: 'entrée', system: 'système', planet: 'planète', galaxy: 'galaxie'}[mode] || mode, 'netteté ' + RS.toFixed(2) + ' · palier ' + TIER + ' · max ' + FCAP + ' · planètes ' + (PD110 ? PD110.stats.load : '-')); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
   if (mode !== 'splash' && !cine) FOV = lerp(FOV, FOV0, 1 - Math.exp(-dt * 2.2));
   POST.flash = Math.max(0, POST.flash - dt * 3); POST.shaft = lerp(POST.shaft, POST.shaftT, 1 - Math.exp(-dt * 5)); POST.shaftT = 0; POST.zb = mode === 'splash' || cine ? 0 : speedFx() * 1.1; POST.zc[0] = POST.zc[1] = .5; POST.mb[0] = POST.mb[1] = 0; POST.ca = POST.ca < .003 ? 0 : lerp(POST.ca, 0, 1 - Math.exp(-dt * 3)); POST.bloom = lerp(POST.bloom, (cine ? .5 + beatLvl * .25 : .38) * (1 + 1.1 * (1 - ECLs)), 1 - Math.exp(-dt * 6)); if (mode !== 'system') ECL = 1; ECLs = lerp(ECLs, ECL, 1 - Math.exp(-dt * 4));
   if (ECL < .45 && !eclOn){ eclOn = true; POST.flash = Math.max(POST.flash, .1); if (actx && SND.bus && SND.amb){ const t = actx.currentTime; tone(58, t, 3.2, .06, 'sine', true, 44); swell(t, 1.6, .02, 900, 200); } }

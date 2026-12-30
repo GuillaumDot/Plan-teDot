@@ -71,7 +71,7 @@ export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.locatio
     const q = o.r * (o.q || 1), asp = o.asp || 1, x0 = Math.max(0, Math.floor(o.x - q * asp)), y0 = Math.max(0, Math.floor(o.y - q)), x1 = Math.min(W, Math.ceil(o.x + q * asp)), y1 = Math.min(H, Math.ceil(o.y + q));
     if (x1 <= x0 || y1 <= y0) return true;
     const L = o.L || LZ, clip = x0 === 0 || y0 === 0 || x1 === W || y1 === H, move = Math.abs(o.x - s.x) + Math.abs(o.y - s.y) + Math.abs(o.r - s.r) * (clip ? 2 : 1);
-    const every = load.f <= .5 || g.level > 0 ? 3 : 2, tv = turn(s, o, vw), busy = tv > 1.6 || move > (clip ? 2 : 24);
+    const every = load.f <= .5 || g.level > 0 ? 3 : 2, tv = turn(s, o, vw), busy = tv > (load.f < 1 ? 3 : 1.6) || move > (clip ? 2 : 24);
     const stale = seq - s.fresh >= every || busy || light(s, L) > .02 || Math.abs((o.alpha ?? 1) - s.al) > .004 || (o.hi || 0) !== s.hi || (o.sel ?? -1) !== s.sel || Math.abs((o.flash || 0) - s.flash) > .05 || s.bad;
     const pu = S.unit; gl.activeTexture(gl.TEXTURE0 + 3); const pt = S.tex2[3];
     if (stale){
