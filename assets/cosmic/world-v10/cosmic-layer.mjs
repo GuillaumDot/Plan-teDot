@@ -14,12 +14,12 @@ import {allocateViews, packInstanceMeta, packPosW, civRules, seedHash, mulberry3
 import {assertWorldHealth, healthText, describeShaderError} from './cosmic-guard.mjs';
 import {createPackBuffer} from './cosmic-pack-gpu.mjs';
 import {createInstanceRenderer, MAX_INSTANCES} from './cosmic-instances.mjs?v=10.10.0';
-import {createGroundRenderer, PATCH_RADIUS, MAX_CASTERS} from './cosmic-ground.mjs?v=10.10.0';
+import {createGroundRenderer, groundNoise, NOISE_SIZE, PATCH_RADIUS, MAX_CASTERS} from './cosmic-ground.mjs?v=10.10.0';
 import {createDiveCamera, pointUnderWindow, diveFromZoom, palierOf, UNIT, DIVE_PZ_MIN, DIVE_PZ_TOP, DIVE_P3} from './cosmic-dive.mjs?v=10.10.0';
 import {findModel} from './mega-vbo-factory.mjs';
 import {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule, slotLooks, isWaterAt,
   stageParam, siteFrame, slotDirection} from './cosmic-village.mjs';
-import {loadWorldAtlas} from './cosmic-world-models.mjs'; import {createPhotoLink} from './photo-link.mjs?v=10.10.0';   // V10.10 : descente sur la planète photo
+import {loadWorldAtlas} from './cosmic-world-models.mjs'; import {createPhotoLink} from './photo-link.mjs?v=10.10.1'; import {leanMode, createLeanRenderer, createLeanGround} from './photo-lean.mjs?v=10.10.6';   // V10.10 : descente sur la planète photo
 import {smooth, createTempo, siteLighting, skyRays, upFacingIsCCW, createStateGuard, createPackFiller, placeLights} from './cosmic-layer-kit.mjs';
 import {createBlitzLink} from './cosmic-blitz.mjs';
 import {createAudioLink} from './cosmic-audio.mjs';
@@ -43,7 +43,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
   const blitz = life ? createBlitzLink(life, views, () => { if (placed) placeLayout(siteKey, 0); }, name => !!audio?.sfx(name)) : null;   // LOT 6 : Blitz 60 s
   const social = life ? createSocialLink({views, life, audio, blitz}) : null;   // LOT 8 : Voyageurs de Piste, astéroïdes, constellation, Code-Planète
   const camera = createDiveCamera({spring: springOn}), clock = createRateClock(), civ = {doctrine: -1, surfaceCiv: false, orbitalCiv: false};
-  let gl = null, packGpu = null, objects = null, ground = null, res = 'idle', world = null, planet = null, planetType = null, planetSeed = null;
+  let lean = false, gl = null, packGpu = null, objects = null, ground = null, res = 'idle', world = null, planet = null, planetType = null, planetSeed = null;
   let dive = 0, palier = 1, frameId = 0, health = 0, drawsLast = 0, placed = 0, hideMaquettes = false, siteKey = -1, closed = false;
   // LOT 3 : table des maquettes du tampon commun, stade affiché et croissance, flotte gazeuse, bâtiments au sol (verrou gazeuse).
   let table = null, fleetReady = false, gasMode = false, stage = 0, stageWanted = 1, growT = STAGE_GROW_SEC, demoT = 0, builtOnGround = 0;
@@ -80,11 +80,11 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
         packGpu = createPackBuffer(gl);
         const o = createInstanceRenderer(gl, packGpu); if (o.error){ fail('objets', o.error); return; }
         objects = o;
-        const g = await createGroundRenderer(gl, packGpu);
+        await globalThis.PDPause?.('village 1'); const g = lean ? createLeanGround(gl, packGpu, groundNoise(), NOISE_SIZE) : await createGroundRenderer(gl, packGpu);
         if (closed || res !== 'loading'){ g.dispose?.(); return; }
         if (g.error){ fail('sol', g.error); return; }
         ground = g;
-        const atlas = await buildMeshes();
+        await globalThis.PDPause?.('village 2'); const atlas = await buildMeshes();
         if (closed || res !== 'loading') return;
         objects.upload(atlas);
         table = atlas.table; life?.measure(atlas); social?.bind(table); social?.attach(gl, objects, packGpu, guard);
@@ -249,10 +249,10 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     if (frame.fp) frame.fp.draws = (frame.fp.draws || 0) + n;
   }
   const layer = {
-    enabled,
+    enabled, get lean() { return lean; },
     // Remplace createPlanetRenderer pour l'adaptateur V10 : même objet planète, dessin du pack dans la même passe.
     async wrap(context, createBase = createPlanetRenderer) {
-      const base = await createBase(context, {pack: atmoFlags(search).atmo});
+      lean = createBase === createPlanetRenderer && await leanMode(search); photo.lean = lean; const base = lean ? createLeanRenderer() : await createBase(context, {pack: atmoFlags(search).atmo});   // V10.10.1 : chargement léger
       gl = context;
       return {
         prewarm: () => base.prewarm?.(),   // V10.4.1 : écran de chargement
@@ -332,7 +332,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     diveable: false,
     warm() { startResources(); return closed ? 'closed' : res; }, get resState() { return closed ? 'closed' : res; },   // V10.4.1 : charge le pack à l'écran de chargement (preload-pack.mjs attend resState)
     get minZoom() { return gasMode ? GAS_PZ_MIN : DIVE_PZ_MIN; },
-    get dive() { return dive; }, get photoFade() { return photo.on && st.active ? photo.fade(st.dive) : -1; }, get photoMag() { return camera.out.mag; }, get photoPin() { return photo.pin(camera.out); },
+    get dive() { return dive; }, get covers() { return photo.on && st.active && res === 'ready' && drawsLast > 0 && Math.min(dive, st.dive) > .6; }, get photoFade() { return photo.on && st.active ? photo.fade(st.dive) : -1; }, get photoMag() { return camera.out.mag; }, get photoPin() { return photo.pin(camera.out); },
     get hidesMaquettes() { return hideMaquettes; },
     get bytes() { return (packGpu?.bytes || 0) + (objects?.bytes || 0) + (ground?.bytes || 0) + (blitz?.bytes || 0); },
     get stats() {

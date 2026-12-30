@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.10.0">
+<meta name="pd-version" content="10.10.6">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -658,7 +658,7 @@ html.pdThumb *,html.pdThumb *::before,html.pdThumb *::after{-webkit-backdrop-fil
 html.pdThumb body.pd93z #top,html.pdThumb body.pd93z #filters,html.pdThumb body.pd93z #rail,html.pdThumb body.pd93z #accountBtn,html.pdThumb body.pd93z #guestExit,html.pdThumb body.pd93z #card,html.pdThumb body.pd93z #gp,html.pdThumb body.pd93z #labels{opacity:0}
 html.pdThumb body.pd93z #dock{opacity:.5}
 </style>
-<link rel="stylesheet" href="pd-cinematic.css?v=85-preview">
+<link rel="stylesheet" href="pd-cinematic.css?v=10.10.4">
 <style id="pdV103">
 /* V10.3 · retours de Dot Design (audit du 05/12/2026), seulement sous le pack cosmique (html.pdThumb = ?world10=1&cosmic=1) : V9 inchangée.
    Une seule courbe, trois durées : 160 ms (appui), 320 ms (apparition), 600 ms (feuille). Aucun backdrop-filter. */
@@ -749,6 +749,7 @@ html.pdThumb .tab:active,html.pdThumb .circ:active,html.pdThumb .chip:active,htm
 <button id="radio" class="glass hide" aria-label="Interception radio"></button>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js" integrity="sha384-2DeuFKyqIlpZfFmj+jl/+IbM3DwDM4vGKsvK0fI32E0ZDt24W33hB6pka4RAdbz2" crossorigin="anonymous"></script>
+<script src="assets/boot-guard.js?v=10.10.6"></script><script src="assets/photo-variants.js?v=10.10.5"></script><script src="assets/logo-lod.js?v=10.10.4"></script><script src="assets/perf-witness.js?v=10.10.6"></script><script src="assets/cadence.js?v=10.10.6"></script>
 <script>
 /* V10.8 (Guillaume, 24/12/2026) : le pack V10 + cosmique devient l'expérience par défaut. « / » sans paramètre = ?world10=1&cosmic=1 ; ?world10=0 ramène l'ancienne V9 ; ?cosmic=0 garde V10 sans le pack cosmique. Les retours ?cpack…=0 restent lus tels quels. */ try { const q = new URLSearchParams(location.search); if (q.get('world10') !== '0'){ let ch = false; if (q.get('world10') !== '1'){ q.set('world10', '1'); ch = true; } if (q.get('cosmic') !== '0' && q.get('cosmic') !== '1'){ q.set('cosmic', '1'); ch = true; } if (ch) history.replaceState(history.state, '', location.pathname + '?' + q.toString() + location.hash); } } catch (e) {}
 {
@@ -1296,6 +1297,8 @@ function detectTier(){
   // V9.7 : ces souvenirs venaient souvent d'un à-coup passager (et gardaient l'appareil un cran plus bas 7 jours) : ceux des versions d'avant sont oubliés, les nouveaux durent 1 jour
   try { if (localStorage.getItem('pd.perf.v') !== '103'){ localStorage.removeItem('pd.perf'); localStorage.setItem('pd.perf.v', '103'); } } catch(e){}
   try { const h = JSON.parse(localStorage.getItem('pd.perf') || 'null'); if (h && h.t < t && Date.now() - h.d < 864e5) t = Math.max(0, h.t); } catch(e){}
+  // V10.10.2 : appli fermée par le téléphone au démarrage précédent (assets/boot-guard.js) : on repart plus léger pendant 24 h
+  const bg = globalThis.PDBoot?.level || 0; if (bg) t = bg >= 3 ? 0 : Math.max(0, Math.min(t - 1, 1));
   return t;
 }
 const TIER = detectTier(); const PANM = TIER >= 1 ? 'HRTF' : 'equalpower';
@@ -1314,7 +1317,7 @@ function resize(){
   RS = Math.min(RS, pdGpuMax / Math.max(2, innerWidth, innerHeight), Math.sqrt(4000000 / Math.max(4, innerWidth * innerHeight)));
   const w = Math.max(2, Math.round(innerWidth * RS)), h = Math.max(2, Math.round(innerHeight * RS));
   if (!pdResizePending && W === w && H === h && cv.width === w && cv.height === h) return;
-  pdResizePending = false; W = w; H = h;
+  pdResizePending = false; W = w; H = h; globalThis.PDPerf?.note?.('netteté changée');
   if (cv.width !== W) cv.width = W;
   if (cv.height !== H) cv.height = H;
   gl.viewport(0, 0, W, H); skyFbo.resize(); if (typeof POST_READY !== 'undefined') POST.resize();
@@ -1331,15 +1334,16 @@ let slowN = 0, fastN = 0, PERF_UP = 0, postBackN = 0;
    - à 30 images/s, le retour aux 60 est retenté juste après un changement de scène ; s'il ne tient pas, retour immédiat aux 30 (essais espacés de 30 s, 1, 2, 4, 8 min). */
 const PRV = {s0: scale, q0: clamp((scale - .4) / .5, .35, 1) * (TIER === 0 ? .6 : 1), qN: 0, qLow: false, sh: null, miss: 0, jank: 0, ok: 0, ceil: 1, ceilT: 0, back: 60000, upAt: -1e9, upFrom: 0, fT: 0, fBack: 30000, fTry: null, v: null, m: '', c: false, scT: 0, postN: 6, lpm: 0, c30: 0};
 function perf(dt){ pdTxTick();
+  if (PDCadence.fresh && PD10_GOV && !STORY){ PDCadence.fresh = false; const g = PD10_GOV; if (!g.forced && g.dpr < Math.min(g.ceil, 1.3)){ g.dpr = Math.min(g.ceil, 1.3); resize(); } }
   if (PD10_GOV){ const g = PD10_GOV, nowG = performance.now(), sc = VIEW !== PD10_GSC.v || mode !== PD10_GSC.m || !!cine !== PD10_GSC.c; if (sc){ PD10_GSC.v = VIEW; PD10_GSC.m = mode; PD10_GSC.c = !!cine; }
-    if (g.tick(dt, PD10_WORK, nowG, dragging || !!pinch, sc) && !(STORY && STORY.cap)) resize();   // V10.7.1 : netteté figée pendant la story (réappliquée à la fin)
+    if (g.tick(dt * PDCadence.k, PD10_WORK, nowG, dragging || !!pinch, sc) && !(STORY && STORY.cap)) resize();   // V10.7.1 : netteté figée pendant la story (réappliquée à la fin)
     scale = SMIN + (1 - SMIN) * (g.dpr - g.floor) / Math.max(.001, g.ceil - g.floor); }   // le régulateur V9 garde ses replis (30 images/s, effets) quand la netteté est au plancher
   perfAcc += dt; perfN++; perfT += dt; if (dt > 1.45 / pdCap()) PRV.miss++; if (dt > .029 && dt < .038) PRV.c30 = (PRV.c30 || 0) + 1; if (perfT < 1.2) return; const avg = perfAcc / perfN, mr = PRV.miss / perfN, r30 = (PRV.c30 || 0) / perfN; perfAcc = perfN = perfT = 0; PRV.miss = 0; PRV.c30 = 0; pdGov(avg); const tgt = 1 / pdCap(), smooth = mr < .02 && avg < tgt * 1.06;
   const nowP = performance.now(); const shN = cine ? cine.shot : null; if (VIEW !== PRV.v || mode !== PRV.m || !!cine !== PRV.c || shN !== PRV.sh){ PRV.v = VIEW; PRV.m = mode; PRV.c = !!cine; PRV.sh = shN; PRV.scT = nowP; }
   PRV.jank = mr > .15 ? PRV.jank + 1 : 0;
   // V10.0.4 · mode économie d'énergie iOS : Safari bride requestAnimationFrame à 30 Hz. Une cadence très régulière autour de 33 ms n'est pas
   // un appareil lent : on passe directement à 30 images/s sans baisser la netteté ni mémoriser un palier plus bas (dot-design.md §A.3).
-  if (FCAP === 60 && !document.hidden && r30 > .85){ if (++PRV.lpm >= 2){ PRV.lpm = 0; FCAP = 30; PRV.fT = Math.max(PRV.fT, nowP + 60000); slowN = fastN = PRV.ok = PRV.jank = 0; PERF_UP = nowP + 4000; return; } } else PRV.lpm = 0;
+  if (FCAP === 60 && !document.hidden && (PDCadence.locked || r30 > .85)){ if (PDCadence.locked || ++PRV.lpm >= 2){ PRV.lpm = 0; FCAP = 30; PRV.fT = Math.max(PRV.fT, nowP + 60000); slowN = fastN = PRV.ok = PRV.jank = 0; PERF_UP = nowP + 4000; return; } } else PRV.lpm = 0;
   if (pdHold() && avg < tgt * (STORY ? 1.3 : 1.8)) return;
   if (PRV.fTry){ if (avg > tgt * 1.22 || PRV.jank >= 2){ FCAP = 30; scale = PRV.fTry.s; resize(); PRV.fT = nowP + PRV.fBack; PRV.fBack = Math.min(PRV.fBack * 2, 480000); PRV.fTry = null; slowN = fastN = PRV.ok = PRV.jank = 0; PERF_UP = nowP + 4000; return; }
     if (nowP - PRV.fTry.at > 4000){ PRV.fTry = null; PRV.fBack = 30000; } }
@@ -1351,7 +1355,7 @@ function perf(dt){ pdTxTick();
   else if (!smooth) PRV.ok = 0;
   if (FCAP === 60){ slowN = avg > .024 && scale <= SMIN + .01 ? slowN + 1 : 0; if (slowN >= 3){ slowN = 0; if (POST.ms){ POST.msaa = false; POST.resize(); } else { FCAP = 30; scale = Math.min(1, scale * 1.3); resize(); PRV.fT = Math.max(PRV.fT, nowP + 20000); } } }
   else { fastN = avg < .02 ? fastN + 1 : 0; if (fastN >= 8){ FCAP = 60; fastN = 0; }
-    else if (!PRV.fTry && smooth && nowP > PRV.fT && nowP - PRV.scT > 1000 && !document.hidden && !STORY && !pdGateUp()){ PRV.fTry = {at: nowP, s: scale}; FCAP = 60; scale = Math.max(SMIN, scale / 1.3); resize(); slowN = PRV.ok = 0; PERF_UP = nowP + 2400; return; } }
+    else if (!PRV.fTry && !PDCadence.locked && smooth && nowP > PRV.fT && nowP - PRV.scT > 1000 && !document.hidden && !STORY && !pdGateUp()){ PRV.fTry = {at: nowP, s: scale}; FCAP = 60; scale = Math.max(SMIN, scale / 1.3); resize(); slowN = PRV.ok = 0; PERF_UP = nowP + 2400; return; } }
   if (avg > Math.max(.03, tgt * 1.2) && scale <= .46 && POST.on){ POST.on = false; POST.allow = false; postBackN = 0; }   // à 30 images/s, 33 ms par image n'est pas un retard
   else if (POST.allow === false && TIER > 0){ postBackN = (avg < tgt * .75 || smooth) ? postBackN + 1 : 0; if (postBackN >= PRV.postN && nowP - PRV.scT > 1000 && !document.hidden){ postBackN = 0; PRV.postN = Math.min(PRV.postN * 2, 48); POST.allow = true; POST.resize(); } }
   // V9.7 : la finesse des détails ne suit plus la netteté de l'écran (les villes ne passent plus de 3D à plat en plein jeu) ; dernier recours seulement
@@ -1408,13 +1412,13 @@ async function pd96Get(file, kb, kt){ const r = await fetch(file + '?v=' + encod
 const PD_RING = '//nnLf/55S//+OQ0//nkOP/55Tz/+ONB//XfTv/z3lz/7tqA//Hc5f/y3u7/8d2+//PesP/04aj/8+Gh//bmqv/36aj/+e21//nuqf/4643/9uiH//Xldv/042T/9+l8//TeRv/03nb/+O////ju///26f//9ejl//fu///16v7/9ur4//Xm+v/36eH/9+3///jw///68f//9+f//+/ctv/05P//+vD///ju///68P//8tz6//Ha8//v18r/9eSy//fq///t0Mj/79Pv/+3N3v/tyPH/89P///PV///76f//67/X//Hb///y4Pz/8NzM//Hbrf/y2dD/9eDq//fqrP/05Ov/9ebj//Xmi//35Lv/9NzK//npkv/253X/9N/Q//jo///454P/9eO8//biof7/8X//++Np//HZv//25LD/+Oi6//np2v/04eL/9uXO//jrrv/45lr/9ePL//ntmf/04KX/9ODS//rtuv/68bv/+vHl//310fH//Qv/7tkt//fs/v/89sv/9OYH/+zZCv/25wz//e0K//XpC//w4wv/9uwK//XmCv7/6gr/8ugK/+XeCf/y6gn/9uEJ/+/cCf/u2Qj/8OMI//LcCP/w3Qj/4c0I/+/iCv7/5Qr//OsL/+3aC//q4gz/8OoM//LdDP/1zQz/78oM//jvD//43Q3/99MO/v/ZDv/12g//+PHF//frhP/78dn/+++5//HgDf/05Av/+eoK//feDf/66pv/+Ov///jq0//35sX/9N3d//fncv/35///9N/r//Te0v/03v3/9eCm//Pd6P/z25z/9uA1//Lb1P/w1qH/89+Z//Tj8P/039j/893i//Pd7f/z3uX/8dr///Lb3f/w2f//8Nj///PZ///pwtn/++r//+zJ///syv//6cTc/+jC6P/owtX/68ip//DW+f/z2cT/8NXl/+/T7f/t0s//8Nn///Xf///x2P//8NP///DTn//qzLv/7dH///Tg///25///9+r///Pcq//79M7/+PP5//bq3v/16LP/9OX1//Tgyv/15uD/9N7//+/Qgf/nxyH/7N0G/+bOBv/n0QX/8tuL//LZiv/x2dP/9d/6//Pc5P/z3dv/79XY/+7Sxv/x2ez/89z///Xg///04eb/9OL///Ph9P/14v//892b//Pd///y3e//79nA//HZ0//x2rj/89/q//Ph6f/x2bb/8NWW/+/Uaf/z3Hf/9OBo//Xia//143L/9eR8//blhv/25IP/9uST//Thif/03pb/8tmW//HWnf/x06r/8Nbf/+/V0P/v1Iz/8txX//XgSP/34kH/+OU6//flNv/45DX/+OUy//jnLv/46Cj/+Osl/+3cBQ==';
 const PD_TXN = ['s0_terrain', 's1_moon', 's2_lava', 's3_ice', 's4_desert', 's5_metal', 's6_crystal', 's7_clouds', 's8_sun', 's9_gas', 's10_forest', 's11_savanna', 's12_prairie',
   's13_mercury', 's14_basalt', 's15_canyon', 's16_metalflow', 's17_sulfur', 's18_lavariver', 's19_obsidian'];   // V8.4 · sols rocheux, métalliques et volcaniques
-function pdCompile2(vs, fs, fb){ try { const r = compile(vs, fs); r.v82 = true; return r; } catch(e){ console.warn('[PlanèteDot] rendu 8.2 refusé par ce téléphone, rendu V8.0 gardé', e); PDTX.shaderErr = String(e && e.message || e); PDTX.bad = 1; return compile(vs, fb); } }
+function pdCompile2(vs, fs, fb){ globalThis.PDBoot?.mark('rendu des planètes'); try { if (globalThis.PDBoot?.level >= 3) throw Error('mode allégé 3'); const pv = globalThis.PDVariants && !/[?&]variants=0/.test(location.search) && PDVariants.create(gl, vs, fs, {vol: !PD_MOBILE || (TIER > 1 && !globalThis.PDBoot?.level)}); if (pv) return pv; const r = compile(vs, fs); r.v82 = true; return r; } catch(e){ console.warn('[PlanèteDot] rendu 8.2 refusé par ce téléphone, rendu V8.0 gardé', e); PDTX.shaderErr = String(e && e.message || e); PDTX.bad = 1; return compile(vs, fb); } }
 function pdTxMk(unit, tg, ws, wt, mip){ const G = gl, t = G.createTexture(), au = G.getParameter(G.ACTIVE_TEXTURE); G.activeTexture(G.TEXTURE0 + unit); G.bindTexture(tg, t);
   G.texParameteri(tg, G.TEXTURE_MIN_FILTER, mip ? G.LINEAR_MIPMAP_LINEAR : G.LINEAR); G.texParameteri(tg, G.TEXTURE_MAG_FILTER, G.LINEAR);
   G.texParameteri(tg, G.TEXTURE_WRAP_S, ws); G.texParameteri(tg, G.TEXTURE_WRAP_T, wt);
   if (mip){ const an = G.getExtension('EXT_texture_filter_anisotropic'); if (an) G.texParameterf(tg, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, G.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   G.activeTexture(au); return t; }
-function pdTxUp(unit, fn){ const G = gl, au = G.getParameter(G.ACTIVE_TEXTURE), fy = G.getParameter(G.UNPACK_FLIP_Y_WEBGL), pm = G.getParameter(G.UNPACK_PREMULTIPLY_ALPHA_WEBGL), al = G.getParameter(G.UNPACK_ALIGNMENT), cs = G.getParameter(G.UNPACK_COLORSPACE_CONVERSION_WEBGL);
+function pdTxUp(unit, fn){ globalThis.PDPerf?.note?.('texture ' + unit); const G = gl, au = G.getParameter(G.ACTIVE_TEXTURE), fy = G.getParameter(G.UNPACK_FLIP_Y_WEBGL), pm = G.getParameter(G.UNPACK_PREMULTIPLY_ALPHA_WEBGL), al = G.getParameter(G.UNPACK_ALIGNMENT), cs = G.getParameter(G.UNPACK_COLORSPACE_CONVERSION_WEBGL);
   G.pixelStorei(G.UNPACK_FLIP_Y_WEBGL, false); G.pixelStorei(G.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); G.pixelStorei(G.UNPACK_ALIGNMENT, 4); G.pixelStorei(G.UNPACK_COLORSPACE_CONVERSION_WEBGL, G.NONE); G.activeTexture(G.TEXTURE0 + unit);
   try { fn(); } finally { G.pixelStorei(G.UNPACK_FLIP_Y_WEBGL, fy); G.pixelStorei(G.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pm); G.pixelStorei(G.UNPACK_ALIGNMENT, al); G.pixelStorei(G.UNPACK_COLORSPACE_CONVERSION_WEBGL, cs); G.activeTexture(au); } }
 // at start-up: only tiny placeholders (the ring profile is 1 pixel high and built in); nothing is downloaded yet
@@ -1455,7 +1459,7 @@ const PD_GZN = ['gz_0', 'gz_1', 'gz_2', 'gz_3'];   // V8.3 · géantes gazeuses 
 const PD_TXALL = PD_TXN.concat(['gal_a', 'gal_b', 'sky_mw', 'sky_neb'], PD_GZN);
 async function pdTxFetch(){ try { await Promise.race([Promise.resolve(SESSP).catch(() => {}), new Promise(r => setTimeout(r, 15000)), PDL6.goP]); } catch(e){}   // the account first, the textures after (V9.6 : au toucher du logo, tout part tout de suite)
   const why = pdTxWhy(); if (why){ console.info('[PlanèteDot] textures 8.2 non chargées (' + why + ') : rendu V8.0'); return; }
-  const t0 = performance.now(), hd = PDTX.sz >= 1024;
+  globalThis.PDBoot?.mark('textures'); const t0 = performance.now(), hd = PDTX.sz >= 1024;
   try { let items;
     if (PD_TXSRC === 'dir'){ const d = hd ? 'tx-hd/' : 'tx-mobile/'; items = PD_TXALL.map(n => ({n, u: d + n + '.jpg'})); }
     else { const {buf,H,base}=await pdAtlasLoad(pdAtlasCandidates(TIER,PD_MOBILE,hd,pdInApp()),PD_TXALL), u8=new Uint8Array(buf);
@@ -1485,9 +1489,11 @@ function pdTxPut(x){ const G = gl, e = x.e, im = x.im, sz = PDTX.sz, gs = (T => 
   } catch(err){ console.warn('[PlanèteDot] texture ' + e.n, err); pdAtlasFail(err); }
   try { if (im.close) im.close(); else if (im instanceof HTMLImageElement) im.src = ''; } catch(_){}   // V10.0.4 : libère aussi l'image décodée (chemin HTMLImageElement des mobiles)
   if (PDTX.n && PDTX.got === PDTX.n){ if (INTRO.on && INTRO.ph === 'seq' && !INTRO.flashed){ PDTX.mipWait = 1; return; } pdTxFin(); } }   // V9.6 : pendant l'ouverture, la fin (mipmaps) se fait sous le flash d'arrivée
-function pdTxFin(){ const G = gl, T = PDTX.t; PDTX.mipWait = 0; if (!T || !T.arr2 || !T.gal2) return;
-  { try { pdTxUp(8, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.arr2); G.generateMipmap(G.TEXTURE_2D_ARRAY); }); pdTxUp(10, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.gal2); G.generateMipmap(G.TEXTURE_2D_ARRAY); });
-      if (T.gz2){ pdTxUp(13, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.gz2); G.generateMipmap(G.TEXTURE_2D_ARRAY); }); }
+function pdTxFin(){ const G = gl, T = PDTX.t; if (!T || !T.arr2 || !T.gal2){ PDTX.mipWait = PDTX.fs = 0; return; }
+  const fs = PDTX.fs = (PDTX.fs || 0) + 1; PDTX.mipWait = fs < 4 ? 1 : 0; if (fs === 4) PDTX.fs = 0;   // V10.10.5 : une étape par image, plus tout d'un coup à l'arrivée
+  { try { if (fs === 1) pdTxUp(8, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.arr2); G.generateMipmap(G.TEXTURE_2D_ARRAY); }); if (fs === 2) pdTxUp(10, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.gal2); G.generateMipmap(G.TEXTURE_2D_ARRAY); });
+      if (fs === 3 && T.gz2) pdTxUp(13, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, T.gz2); G.generateMipmap(G.TEXTURE_2D_ARRAY); });
+      if (fs < 4) return;
       const error=G.getError();if(error!==G.NO_ERROR)throw Error('WebGL mipmaps : '+error);
       G.deleteTexture(T.arr); G.deleteTexture(T.gal); T.arr = T.arr2; T.gal = T.gal2;
       if(T.gz2){G.deleteTexture(T.gz);T.gz=T.gz2;} PDTX.ready = 1; } catch(err){ console.warn('[PlanèteDot] textures', err); pdAtlasFail(err); } } }
@@ -1515,7 +1521,7 @@ async function pd9BrFetch(){ PDBR9.st = 1; const file = PDTX.sz >= 1024 ? 'textu
       if (!im) im = await new Promise((ok, ko) => { const u = URL.createObjectURL(b), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = () => { URL.revokeObjectURL(u); ko(new Error('souffle ' + e.n)); }; i.src = u; });
       PDBR9.q.push({l: e.n === 'br_b' ? 1 : 0, im, sz: H.sz}); }
   } catch(err){ console.info('[PlanèteDot] souffles Figma non chargés (' + (err && err.message || err) + ') : souffles procéduraux gardés'); PDBR9.q = []; PDBR9.st = 3; } }
-const pd96BrOk = () => !PDTX.off && TIER > 0 && !!SP.u.uBr && !!PDTX.t && !PDTX.bad && !pdTxWhy();
+const pd96BrOk = () => !PDTX.off && TIER > 0 && !!SP.cap.uBr && !!PDTX.t && !PDTX.bad && !pdTxWhy();
 function pd9BrTick(){ if (PDBR9.st === 0){ if (((PDTX.on && PDTX.ready) || PDL6.go) && pd96BrOk()) pd9BrFetch(); return; }
   if (!PDBR9.q.length || PDTX.off || !pd96Up()) return; const x = PDBR9.q.shift(), G = gl, lv = n => Math.floor(Math.log2(n)) + 1;
   try { if (!PDBR9.t){ PDBR9.t = pdTxMk(14, G.TEXTURE_2D_ARRAY, G.REPEAT, G.REPEAT, true); pdTxUp(14, () => { G.bindTexture(G.TEXTURE_2D_ARRAY, PDBR9.t); G.texStorage3D(G.TEXTURE_2D_ARRAY, lv(x.sz), G.RGBA8, x.sz, x.sz, 2); }); }
@@ -2255,7 +2261,11 @@ float city98(vec2 uv,vec3 t1,vec3 t2,vec3 n0,mat3 RM,float g,float ph,float zw,v
   float tp=L97/pxr;   // pixels par lot
   vec2 c0=floor(G0), B0=floor(c0/vec2(3.,7.)); vec4 K0; vec4 I0=blk98(B0,K0);
   int si; float Dx=dv98(G0,si), Rs=gS98[si].z, rr=1.-Dx/max(Rs,.5), ty0=I0.y;
-  float kb=smoothstep(1.4,2.6,tp), k2=smoothstep(3.,4.5,tp)*step(.4,uQual), k3=smoothstep(4.5,6.,tp)*step(.55,uQual)*smoothstep(.1,.2,n0.z);   // îlots, lots vus de dessus, volumes
+  float kb=smoothstep(1.4,2.6,tp), k2=smoothstep(3.,4.5,tp)*step(.4,uQual), k3=smoothstep(4.5,6.,tp)*step(.55,uQual)*smoothstep(.1,.2,n0.z);
+  #if PDCITY<2
+  k3=0.;   // rayon de 360 px au plus : tp <= 4,5, donc k3 vaut déjà 0
+  #endif
+   // îlots, lots vus de dessus, volumes
   vec4 ba0=vec4(0.), bb0=vec4(0.); float ha0=0., hb0=0., lh0=0., lt0=-1.; bool rd0=false; if(kb>.01){ rd0=rd98(c0,B0,I0,K0); if(!rd0) lt0=lot98(c0,B0,I0,K0,ba0,ha0,bb0,hb0,lh0); }
   // part couverte : de loin, la tache de la ville ; de plus près, lot par lot (un lot que la ville n'a pas encore atteint reste nature, les routes la traversent)
   float urb=mix(smoothstep(-.7,.5,Dx),rd0||(lt0>.5&&lt0!=6.&&lt0!=16.)?1.:0.,kb), frm=mix(smoothstep(-gFb98-.8,-gFb98+.8,Dx)*step(.1,gFb98),!rd0&&(lt0==6.||lt0==16.)?1.:0.,kb)*(1.-urb);
@@ -2283,29 +2293,34 @@ float city98(vec2 uv,vec3 t1,vec3 t2,vec3 n0,mat3 RM,float g,float ph,float zw,v
     vec3 eb=lc*(lt0==1.?.22:lt0==7.?.32:lt0==2.?.45:lt0==3.?.65:lt0==5.?.3:lt0>=12.&&lt0<14.5?.35:lt0==8.?.5:lt0==10.?.35:.0)*spk*(1.-rdc)+vec3(1.,.66,.3)*rdc*(tw?.16+.42*smoothstep(-.1,.9,1.-rr):.06)*(.6+.8*fv);
     C=mix(C,cb,kb); E=mix(E,eb,kb); }
   vec2 lsv=vec2(dot(Lo,t1),dot(Lo,t2))-Lz*uv; float ll=max(length(lsv),1e-3); vec2 sg=gM98*(lsv/ll); float tE=Lz/ll;   // le soleil dans la grille
-  if(k2>.01&&k3<.99){   // vue du dessus : toits et sol, chaque lot à sa couleur
-    vec3 c2, em; float sp;
-    vec2 ia=step(ba0.xy,G0)*step(G0,ba0.zw), ib=step(bb0.xy,G0)*step(G0,bb0.zw); bool A=ha0>.001&&ia.x*ia.y>.5, Bq=hb0>.001&&ib.x*ib.y>.5;
-    if(A||Bq){ bool ua=A&&(!Bq||ha0>=hb0); c2=roof98(lt0,ua?0.:1.,lh0,ua?ba0:bb0,G0,ua?ha0:hb0,tp,sg,sp)*(.95+.1*fract(lh0*31.)); em=lc*step(.45,fract(lh0*17.))*.35*min(ua?ha0:hb0,2.)*step(1.5,lt0)*step(lt0,3.5); }
-    else c2=gnd98(G0,c0,B0,I0,K0,lt0,ba0,ha0,bb0,hb0,lh0,tp,bio,gr,fl,em,sp);
-    C=mix(C,c2,k2); E=mix(E,em,k2); sp0=mix(sp0,sp,k2); }
-  float hit=0.;
+  /* V10.10.3 : le sol et l'ombre de la ville ne sont plus écrits qu'une fois (même image, programme bien plus léger à préparer) */
+  float hit=0., gs2=0., hh=0., hH=0., hl=0., ht=0., hs=0.; vec3 g2=vec3(0.), gE=vec3(0.); vec2 gh=G0, hB=B0, st=vec2(1.); vec4 hbx=vec4(0.), hI=I0, hK=K0;
+  vec2 ia=step(ba0.xy,G0)*step(G0,ba0.zw), ib=step(bb0.xy,G0)*step(G0,bb0.zw); bool A=ha0>.001&&ia.x*ia.y>.5, Bq=hb0>.001&&ib.x*ib.y>.5;
+  #if PDCITY>1
   if(k3>.01){   // de près : les volumes (le rayon de la caméra traverse la grille des lots)
     vec3 Vo=RM*vec3(0.,0.,1.); float vz=max(n0.z,.12); vec2 k=gM98*((vec2(dot(Vo,t1),dot(Vo,t2))-n0.z*uv)/vz);
     float Hs=min(gHx98,2.5); vec2 kG=(gp98(q0+k*Hs)-G0)/Hs;   // le rayon dans la grille (les rues ondulent)
     float H0=min(gHx98+.02,(uQual>.85?15.5:10.5)/max(abs(kG.x)+abs(kG.y),.05)); int N=uQual>.85?18:13;
-    vec2 gs=G0+kG*H0, d=-kG*H0; vec2 c=floor(gs), st=sign(d); st=mix(vec2(1.),st,abs(st)); vec2 id=st/max(abs(d),vec2(1e-5));
+    vec2 gs=G0+kG*H0, d=-kG*H0; vec2 c=floor(gs); st=sign(d); st=mix(vec2(1.),st,abs(st)); vec2 id=st/max(abs(d),vec2(1e-5));
     vec2 tM=(c+max(st,0.)-gs)*id, tD=abs(id); vec2 cB=vec2(-1e6); vec4 I=vec4(0.), K=vec4(0.);
-    float hh=0., hH=0., hl=0., ht=0., hs=0.; vec2 gh=G0, hB=B0; vec4 hbx=vec4(0.), hI=I0, hK=K0; float u=0.;
+    float u=0.;
     for(int i=0;i<18;i++){ if(i>=N||u>1.) break; float uo=min(min(tM.x,tM.y),1.);
       vec2 B=floor(c/vec2(3.,7.)); if(B!=cB){ cB=B; I=blk98(B,K); }
       if(I.w>H0*(1.-uo)&&!rd98(c,B,I,K)){ vec4 ba,bb; float ha,hb,lh; float lt=lot98(c,B,I,K,ba,ha,bb,hb,lh);
         float fa, fb; float ua=box98(gs,id,H0,ba,ha,fa), ub=box98(gs,id,H0,bb,hb,fb);
         if(min(ua,ub)<1.5){ bool A=ua<=ub; float uh=A?ua:ub; hit=A?fa:fb; hbx=A?ba:bb; hH=A?ha:hb; hh=hit>1.5?H0*(1.-uh):hH; gh=gs+d*uh; hl=lh; ht=lt; hs=A?0.:1.; hI=I; hK=K; hB=B; break; } }
-      if(tM.x<tM.y){ u=tM.x; tM.x+=tD.x; c.x+=st.x; } else { u=tM.y; tM.y+=tD.y; c.y+=st.y; } }
-    vec3 c3, e3=vec3(0.); float s3=0., sh=0.; vec3 nv=n0;
-    if(hit<.5){ c3=gnd98(G0,c0,B0,I0,K0,lt0,ba0,ha0,bb0,hb0,lh0,tp,bio,gr,fl,e3,s3); sh=shd98(G0,0.,sg,tE,B0,I0,K0); }
-    else if(hit<1.5){ c3=roof98(ht,hs,hl,hbx,gh,hh,tp,sg,s3)*(.95+.1*fract(hl*31.)); sh=shd98(gh,hh,sg,tE,hB,hI,hK);
+      if(tM.x<tM.y){ u=tM.x; tM.x+=tD.x; c.x+=st.x; } else { u=tM.y; tM.y+=tD.y; c.y+=st.y; } } }
+  #endif
+  if((k3>.01&&hit<.5)||(k2>.01&&k3<.99&&!(A||Bq))) g2=gnd98(G0,c0,B0,I0,K0,lt0,ba0,ha0,bb0,hb0,lh0,tp,bio,gr,fl,gE,gs2);
+  if(k2>.01&&k3<.99){   // vue du dessus : toits et sol, chaque lot à sa couleur
+    vec3 c2=g2, em=gE; float sp=gs2;
+    if(A||Bq){ bool ua=A&&(!Bq||ha0>=hb0); c2=roof98(lt0,ua?0.:1.,lh0,ua?ba0:bb0,G0,ua?ha0:hb0,tp,sg,sp)*(.95+.1*fract(lh0*31.)); em=lc*step(.45,fract(lh0*17.))*.35*min(ua?ha0:hb0,2.)*step(1.5,lt0)*step(lt0,3.5); }
+    C=mix(C,c2,k2); E=mix(E,em,k2); sp0=mix(sp0,sp,k2); }
+  #if PDCITY>1
+  if(k3>.01){
+    vec3 c3, e3=vec3(0.); float s3=0., sh=0., qh=0.; vec3 nv=n0; vec2 qs=G0, qB=B0; vec4 qI=I0, qK=K0;
+    if(hit<.5){ c3=g2; e3=gE; s3=gs2; }
+    else if(hit<1.5){ c3=roof98(ht,hs,hl,hbx,gh,hh,tp,sg,s3)*(.95+.1*fract(hl*31.)); qs=gh; qh=hh; qB=hB; qI=hI; qK=hK;
       e3=lc*step(.6,fract(hl*17.))*.2*step(.6,hh)*step(1.5,ht)*step(ht,3.5);
       if(ht==3.&&hh>2.) e3+=vec3(1.,.1,.05)*step(.5,fract(uT*.6+hl*9.))*(1.-smoothstep(.0,.12,length(gh-(hbx.xy+hbx.zw)*.5)))*1.5;   // feu d'obstacle en haut des tours
       if(ht==8.){ vec2 e=abs(gh-(hbx.xy+hbx.zw)*.5)-((hbx.zw-hbx.xy)*.5-vec2(.7,.8)); e3+=vec3(.85,.9,1.)*.55*step(max(e.x,e.y),0.); } }   // le stade éclairé le soir
@@ -2322,9 +2337,11 @@ float city98(vec2 uv,vec3 t1,vec3 t2,vec3 n0,mat3 RM,float g,float ph,float zw,v
       s3=gl*.9+.05; float lw2=step(.45,h93(floor(vec2(cl,fl2))+hl*50.))*win;
       e3=mix(vec3(1.,.78,.48),vec3(.85,.9,1.),step(.7,fract(hl*5.)))*mix(.3,lw2*1.3,vk)*step(.15,hh)*(1.-nw);
       vec2 fnu=fn*gM98; vec3 fo=t1*fnu.x+t2*fnu.y; nv=normalize(fo*RM+n0*.25);
-      sh=shd98(gh+fn*.02,hh,sg,tE,hB,hI,hK); }
+      qs=gh+fn*.02; qh=hh; qB=hB; qI=hI; qK=hK; }
+    sh=shd98(qs,qh,sg,tE,qB,qI,qK);
     C=mix(C,c3,k3); E=mix(E,e3,k3); sp0=mix(sp0,s3,k3); gN97=normalize(mix(n0,nv,k3)); gSh97=sh*k3*lit;
     if(hit>.5) urb=max(urb,k3); }
+  #endif
   float cov=(urb+frm)*km*lw;
   col=mix(col,C,cov); emi+=E*nn*(1.+Bl*uBeat*.6)*cov+C*vec3(.1,.12,.15)*lit*cov*(1.-nn)*urb; spec=mix(spec,sp0,cov);   // la lumière du ciel éclaire aussi les façades à l'ombre
   return (urb+frm*.75)*km*lw; }   // les champs gardent un peu du relief du sol
@@ -2403,6 +2420,9 @@ const SP = pdCompile2(`#version 300 es
 in vec2 a; uniform vec2 uRes,uC; uniform float uR,uQ,uAsp; out vec2 vP;
 void main(){vec2 px=uC+a*uR*uQ*vec2(uAsp,1.); vec2 ndc=px/uRes*2.-1.; gl_Position=vec4(ndc.x,-ndc.y,0.,1.); vP=vec2(a.x*uAsp,-a.y)*uQ;}`,
 `#version 300 es
+#ifndef PDCITY
+#define PDCITY 2
+#endif
 precision highp float;
 uniform sampler2D uPDNormal;
 uniform vec2 uPDMaterial; // strength, baked roughness
@@ -3727,14 +3747,15 @@ void main(){
   acc=over(ringF,acc);
   o=acc*uAlpha*smoothstep(uQ,uQ*.82,r);
 }`);
-if (SP.u.uTx){ gl.useProgram(SP.p); gl.uniform1i(SP.u.uTx, 8); gl.uniform1i(SP.u.uRingT, 9); gl.uniform1i(SP.u.uGal, 10); if (SP.u.uGz) gl.uniform1i(SP.u.uGz, 13); if (SP.u.uBr) gl.uniform1i(SP.u.uBr, 14); }
+if (!SP.cap){ SP.cap = SP.u; SP.set = (n, v, i) => { if (!SP.u[n]) return; const c = gl.getParameter(gl.CURRENT_PROGRAM); gl.useProgram(SP.p); if (i) gl.uniform1i(SP.u[n], v); else gl.uniform1f(SP.u[n], v); if (c) gl.useProgram(c); }; }   // V10.10.3 : programme unique (secours) ou découpé (assets/photo-variants.js), même usage
+if (SP.cap.uTx) for (const [n, k] of [['uTx', 8], ['uRingT', 9], ['uGal', 10], ['uGz', 13], ['uBr', 14]]) SP.set(n, k, 1);
 pdTxInit();
 
 // V9 Blender: optional detail maps; Figma color and audio untouched.
 const PD9PBR={maps:new Map(),neutral:null,active:false,epoch:0,cur:null};
 cv.addEventListener('webglcontextlost',()=>{PD9PBR.epoch++;PD9PBR.active=false;PD9PBR.maps.clear();PD9PBR.neutral=null;PD9PBR.cur=null;});
 function pd9PbrInit(){
-  if(!SP.u.uPDNormal || !SP.u.uPDMaterial) return;
+  if(!SP.cap.uPDNormal || !SP.cap.uPDMaterial) return;
   const G=gl;
   function upload(img){
     const old=G.getParameter(G.ACTIVE_TEXTURE);
@@ -3759,7 +3780,7 @@ function pd9PbrInit(){
   }
   PD9PBR.neutral=upload(null);
   if(!PD9PBR.neutral)return;
-  G.useProgram(SP.p);G.uniform1i(SP.u.uPDNormal,4);
+  SP.set('uPDNormal',4,1);
   PD9PBR.active=true;
   // Explicit candidate opt-in until actual UV orientation is validated.
   if(new URLSearchParams(location.search).get('pbr')!=='1')return;
@@ -3802,16 +3823,16 @@ function pd9PbrDraw(o){
   gl.uniform2f(SP.u.uPDMaterial,t?.35:0,entry?entry[1]:.5);
 }
 pd9PbrInit();
-/* V10.9 (Guillaume : « gardes l’aspect photo réaliste des planètes de la v9 », « Mais en mieux ») : même matière photo V9, réglée une fois au chargement (aucune allocation par image). */ try { const q9 = new URLSearchParams(location.search); if (SP.u.uP109 && q9.get('world10') === '1' && q9.get('cosmic') === '1' && !['cpack','cpack105','cpack106','cpack107','cpack108','cpack109'].some(k => q9.get(k) === '0')){ gl.useProgram(SP.p); gl.uniform1f(SP.u.uP109, 1); } } catch (e) {}
+/* V10.9 (Guillaume : « gardes l’aspect photo réaliste des planètes de la v9 », « Mais en mieux ») : même matière photo V9, réglée une fois au chargement (aucune allocation par image). */ try { const q9 = new URLSearchParams(location.search); if (SP.cap.uP109 && q9.get('world10') === '1' && q9.get('cosmic') === '1' && !['cpack','cpack105','cpack106','cpack107','cpack108','cpack109'].some(k => q9.get(k) === '0')){ SP.set('uP109', 1); } } catch (e) {}
 // V9.4 · relief cuit dans Blender (essai sur le volcan principal) : chargé après l'ouverture, sans rien bloquer.
 // S'il manque ou si le téléphone refuse, le volcan V9.3 reste tel quel. ?relief=0 pour comparer.
 const PDRV = {on: 0, tx:null};
 function pdRvInit(){
-  if (!SP.u.uVS0 || !SP.u.uVS1 || !SP.u.uVSOn) return;
+  if (!SP.cap.uVS0 || !SP.cap.uVS1 || !SP.cap.uVSOn) return;
   const G = gl, one = new Uint8Array([128, 128, 0, 255]);
   const tx = [pdTxMk(5, G.TEXTURE_2D, G.CLAMP_TO_EDGE, G.CLAMP_TO_EDGE, true), pdTxMk(6, G.TEXTURE_2D, G.CLAMP_TO_EDGE, G.CLAMP_TO_EDGE, true)];
   tx.forEach((t, i) => pdTxUp(5 + i, () => { G.bindTexture(G.TEXTURE_2D, t); G.texImage2D(G.TEXTURE_2D, 0, G.RGBA, 1, 1, 0, G.RGBA, G.UNSIGNED_BYTE, one); }));
-  PDRV.tx=tx; const pp = G.getParameter(G.CURRENT_PROGRAM); G.useProgram(SP.p); G.uniform1i(SP.u.uVS0, 5); G.uniform1i(SP.u.uVS1, 6); G.uniform1f(SP.u.uVSOn, 0); G.useProgram(pp);
+  PDRV.tx=tx; SP.set('uVS0', 5, 1); SP.set('uVS1', 6, 1); SP.set('uVSOn', 0);
   if (new URLSearchParams(location.search).get('relief') === '0') return;
   const sz = TIER === 0 ? '-512' : '', base = new URL('assets/blender/relief/', document.baseURI);
   const load = f => new Promise(res => { const im = new Image(); im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im)); im.onerror = () => res(null); im.src = new URL(f, base).href + '?v=' + encodeURIComponent((document.querySelector('meta[name="pd-version"]') || {}).content || ''); });   // V9.4 : nouvelle image à chaque version
@@ -3819,7 +3840,7 @@ function pdRvInit(){
       const a = await load('volcan-hn' + sz + '.png'), b = a && await load('volcan-ao' + sz + '.png');
       if (!a || !b || G.isContextLost()) return; while (!pd96Calm()) await new Promise(r => setTimeout(r, 120));   // V9.6 : jamais pendant le tour du logo
       [a, b].forEach((im, i) => pdTxUp(5 + i, () => { G.bindTexture(G.TEXTURE_2D, tx[i]); G.pixelStorei(G.UNPACK_FLIP_Y_WEBGL, true); G.texImage2D(G.TEXTURE_2D, 0, G.RGBA, G.RGBA, G.UNSIGNED_BYTE, im); G.generateMipmap(G.TEXTURE_2D); }));
-      const p2 = G.getParameter(G.CURRENT_PROGRAM); G.useProgram(SP.p); G.uniform1f(SP.u.uVSOn, 1); G.useProgram(p2); PDRV.on = 1;
+      SP.set('uVSOn', 1); PDRV.on = 1;
     } catch(e){ console.warn('[PlanèteDot] relief Blender indisponible, volcan V9.3 gardé', e); } }, 2500);
 }
 pdRvInit();
@@ -4000,9 +4021,9 @@ let L3 = null;
   for (let k = 0; k < nv; k++){ const P = k * 7, l = Math.hypot(d[P + 3], d[P + 4], d[P + 5]) || 1; d[P + 3] /= l; d[P + 4] /= l; d[P + 5] /= l; }
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); const LD = window.PDLogoLod ? PDLogoLod.pack(d, ix) : {all: ix, lods: []}; gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, LD.all, gl.STATIC_DRAW);   // V10.10.4 : logo de loin allégé (assets/logo-lod.js)
   [['aP', 3, 0], ['aN', 3, 12], ['aT', 1, 24]].forEach(([nm, sz, of]) => { const l = gl.getAttribLocation(LGM.p, nm); if (l >= 0){ gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sz, gl.FLOAT, false, 28, of); } });
-  gl.bindVertexArray(null); L3 = {vao, n: ni}; } catch(e){ console.warn('Logo 3D indisponible, logo 2,5D conservé', e); L3 = null; } })();
+  gl.bindVertexArray(null); L3 = {vao, n: ni, lods: LD.lods}; } catch(e){ console.warn('Logo 3D indisponible, logo 2,5D conservé', e); L3 = null; } })();
 const SPK = new Float32Array(32);
 function rot3(v, r){ let [x, y, z] = v; let c = Math.cos(r[2]), s = Math.sin(r[2]); [x, y] = [c * x - s * y, s * x + c * y];
   c = Math.cos(r[1]); s = Math.sin(r[1]); [y, z] = [c * y - s * z, s * y + c * z]; c = Math.cos(r[0]); s = Math.sin(r[0]); [x, z] = [c * x + s * z, -s * x + c * z]; return [x, y, z]; }
@@ -4290,15 +4311,24 @@ function pdRepairSamplers(){
  for(let k=0;k<8;k++){
   const name=PD_FIX_NAMES[k],unit=PD_FIX_UNITS[k],target=PD_FIX_ARR[k]?g.TEXTURE_2D_ARRAY:g.TEXTURE_2D;
   const tex=k===0?PD9PBR.neutral:k===1?PDRV.tx?.[0]:k===2?PDRV.tx?.[1]:k===3?t.arr:k===4?t.ring:k===5?t.gal:k===6?t.gz:t.br;
-  if(!SP.u[name])continue;
+  if(!SP.cap[name])continue;
   g.activeTexture(g.TEXTURE0+unit);
   let b=tex;
   if(!b){b=PD_FIX_TEXTURES.get(unit);if(!b){b=g.createTexture();PD_FIX_TEXTURES.set(unit,b);g.bindTexture(target,b);g.texParameteri(target,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(target,g.TEXTURE_MAG_FILTER,g.LINEAR);g.texParameteri(target,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(target,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);const px=new Uint8Array([128,128,128,255]);if(target===g.TEXTURE_2D_ARRAY)g.texImage3D(target,0,g.RGBA8,1,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);else g.texImage2D(target,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,px);}}
-  g.bindTexture(target,b);g.uniform1i(SP.u[name],unit);
+  g.bindTexture(target,b);if(!SP.use)g.uniform1i(SP.u[name],unit);
  }
  PD9PBR.cur=null;g.activeTexture(old);
 }
-function useSP(){ gl.useProgram(SP.p); gl.bindVertexArray(quad); pdRepairSamplers(); gl.uniform2f(SP.u.uRes, W, H); gl.uniform1f(SP.u.uT, time); gl.uniform1f(SP.u.uTxOn, PDTX.on); gl.uniform1f(SP.u.uTxS, PDTX.sz); }
+function pdSPFrame(u){ gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uT, time); gl.uniform1f(u.uTxOn, PDTX.on); gl.uniform1f(u.uTxS, PDTX.sz); }
+if (SP.use) SP.onFrame = pdSPFrame;
+/* V10.10.5 · premier dessin d'un morceau du rendu : la carte finit de le préparer à ce moment-là (gel de 2,6 s mesuré à l'arrivée dans un système).
+   On dessine donc un seul pixel, un morceau à la fois, pendant que l'accueil attend le toucher ; tracé direct, puis image réduite des grandes planètes. */
+let PDPRF = null;
+if (SP.use) SP.prime = () => { gl.bindVertexArray(quad); pdRepairSamplers(); if (!PDPRF){ PDPRF = {t: gl.createTexture(), f: gl.createFramebuffer()}; const pt = gl.getParameter(gl.TEXTURE_BINDING_2D); gl.bindTexture(gl.TEXTURE_2D, PDPRF.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindTexture(gl.TEXTURE_2D, pt); gl.bindFramebuffer(gl.FRAMEBUFFER, PDPRF.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, PDPRF.t, 0); }
+  const u = SP.u; gl.uniform2f(u.uRes, 1, 1); gl.uniform2f(u.uC, .5, .5); gl.uniform1f(u.uR, 1); gl.uniform1f(u.uQ, 1); gl.uniform1f(u.uAsp, 1); gl.uniform1f(u.uAlpha, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, PDPRF.f); gl.viewport(0, 0, 1, 1); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, POST.target()); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.viewport(0, 0, W, H); gl.uniform2f(u.uRes, W, H); gl.flush(); };
+function useSP(){ gl.useProgram(SP.p); gl.bindVertexArray(quad); pdRepairSamplers(); if (SP.use) SP.nextFrame(); else pdSPFrame(SP.u); }
 const TER0 = new Float32Array(48), OCC12 = new Float32Array(12);
 /* V8.4 · repère de vue propre à chaque astre (de la caméra vers son centre) : sa surface ne tourne plus avec la caméra */
 const PDB_VW = new Float32Array(9), PDB_F = new Float32Array(9), PDB_L = new Float32Array(3), PDB_O = new Float32Array(12);
@@ -4394,6 +4424,7 @@ function drawBody(o){
 }
 var PD110 = null;
 function pdAdvancedBody(o){
+  if (SP.use && !(o.kind === 2 && GB.on) && !SP.use(o, PD110 && o.kind === 0 ? PD110.radius(o) : o.r)) return;   // V10.10.3 : morceau du rendu propre à cet astre
   const u = SP.u;
   if (o.kind === 2){ if (!(o.alpha > .004) || !(o.r > .3)) return; if (GB.on){ glowAdd(o); return; } gl.uniform1i(u.uKind, 2); gl.uniform2f(u.uC, o.x, o.y); gl.uniform1f(u.uR, o.r); gl.uniform1f(u.uQ, o.q); gl.uniform1f(u.uAsp, 1); gl.uniform1f(u.uIrr, 0);
     gl.uniform3fv(u.uC1, o.c1); gl.uniform1f(u.uAtmo, o.atmo ?? 1); gl.uniform1f(u.uAlpha, o.alpha ?? 1); gl.uniform1f(u.uHi, o.hi || 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return; }
@@ -4592,7 +4623,7 @@ function drawLogo(cx, cy, S, rot, L, alpha, fx){
   gl.useProgram(LGM.p); gl.bindVertexArray(L3.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(LGM.u.uTex, 0);
   gl.uniform2f(LGM.u.uRes, W, H); gl.uniform2f(LGM.u.uC, cx, cy); gl.uniform1f(LGM.u.uS, S); gl.uniform1f(LGM.u.uT, time); gl.uniform3fv(LGM.u.uRot, rot); gl.uniform4fv(LGM.u.uL, L); gl.uniform3fv(LGM.u.uLC, LOGO_LC);
   gl.uniform1i(LGM.u.uMat, LOGO_MAT); gl.uniform1f(LGM.u.uSweep, ((time * .09) % 1.6) * 1.6 - .5); gl.uniform1f(LGM.u.uA, alpha); if (LGM.u.uTxOn) gl.uniform1f(LGM.u.uTxOn, PDTX.on);
-  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); gl.drawElements(gl.TRIANGLES, L3.n, gl.UNSIGNED_SHORT, 0); gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.disable(gl.DEPTH_TEST);   // the solid
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.CULL_FACE); gl.frontFace(gl.CW); gl.cullFace(gl.BACK); const lod = L3.lods.find(l => S <= l.px); gl.drawElements(gl.TRIANGLES, lod ? lod.n : L3.n, gl.UNSIGNED_SHORT, lod ? lod.at : 0); gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); gl.disable(gl.DEPTH_TEST);   // the solid
   const v = fx && fx.vel ? fx.vel : [0, 0], spd = Math.hypot(v[0], v[1]), tr = fx ? clamp((spd / Math.max(S, 1) - 1.2) / 3.5, 0, 1) : 0, boost = clamp((fx && fx.boost || 0) + tr, 0, 1);
   const ng = logoGlints(cx, cy, S, rot, boost);
   if (ng || tr > .01){ const du = [-v[0] * .14 / S / 2, -v[1] * .14 / S / 2], ext = Math.min(3, Math.hypot(du[0], du[1]) * 2); lgU(2, 1.3 + ext * 1.1); gl.uniform1f(LG.u.uZ, .1);
@@ -4873,8 +4904,8 @@ if (zonePack) import('./src/social/zone-bubbles.mjs?v=10.7.0').then(m => {
 }).catch(e => console.warn('[PlanèteDot] Bulles cosmiques indisponibles', e));
 const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
 /* Perf V10 : régulateur de netteté (plancher 1,0, pas de 0,15, hystérésis 18 / 12 ms, jamais pendant un geste ; ?dpr=1 pour les essais) ; sans ?world10=1 rien n'est chargé */
-if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.2.0').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
-if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.10.0').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
+if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.10.6').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
+if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') globalThis.PD110P = import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.10.6').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
 // Pack cosmique · LOT 2 : plancher du zoom planète. 0,2 comme avant ; 0,08 seulement si la plongée V10 est prête (?world10=1&cosmic=1, planète earth).
@@ -4901,7 +4932,7 @@ function pd10ViewInto(p,ax,o){ let c=Math.cos(-(p._ang||0)),s=Math.sin(-(p._ang|
 let PD10P = null;
 function pd10Create(){
   if(PD10P)return PD10P;PD10Loading=true;
-  drawBody=(db9=>o=>{db9(o);if(o&&o.pd9)PD10Host?.drawPhotoRings?.();})(drawBody); return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.10.0').then(m=>{   // V10.9 : anneaux V10 reposés juste après drawBody pour la planète visitée dessinée par le rendu photo V9
+  drawBody=(db9=>o=>{db9(o);if(o&&o.pd9)PD10Host?.drawPhotoRings?.();})(drawBody); globalThis.PDBoot?.mark('moteur V10'); return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.10.6').then(m=>{   // V10.9 : anneaux V10 reposés juste après drawBody pour la planète visitée dessinée par le rendu photo V9
     if(PD10Closed||PD10Failed)return null;
     return PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
   }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);return null;});
@@ -4925,7 +4956,7 @@ var PD106_CINE = null, PD106_MQ = null; if (PD10_ENABLED && PD10_QUERY.get('cosm
 if(PD10_ENABLED&&PD10_QUERY.get('cosmic')==='1'&&PD10_QUERY.get('preload')!=='0'&&!PD_REC_ACTIVE){
   PDPRE.on=true;PDPRE.done=false;PDPRE.p=0;
   const start=()=>setTimeout(()=>{
-    import('./assets/cosmic/world-v10/preload-pack.mjs?v=10.7.0').then(m=>m.runPreload(PDPRE,{getHost:pd10Create,wanted:pd10Wanted,appTier:TIER,mobile:PD_MOBILE})).catch(e=>{PDPRE.done=true;PDPRE.p=1;console.warn('[PlanèteDot V10.4.1] préchargement indisponible',e&&e.message);});
+    import('./assets/cosmic/world-v10/preload-pack.mjs?v=10.10.6').then(m=>m.runPreload(PDPRE,{getHost:pd10Create,wanted:pd10Wanted,appTier:TIER,mobile:PD_MOBILE})).catch(e=>{PDPRE.done=true;PDPRE.p=1;console.warn('[PlanèteDot V10.4.1] préchargement indisponible',e&&e.message);});
   },300);
   if(document.readyState==='complete')start();else addEventListener('load',start,{once:true});
 }
@@ -4966,8 +4997,8 @@ function renderPlanet(dt){ PASS.clear();
   else if (!dragging) p._ang = (p._ang || 0) + dt * .03;
   if (PD105P && !dragging && PIV.p === p){ const da = PD105P.spinStep(PIV, Math.min(dt, .05)); if (da) pdPivot(p, PIV.ax, da); }   // V10.5 Lot B : inertie à ressort + retour doux
   else if (!dragging && PIV.w > .015 && PIV.p === p){ pdPivot(p, PIV.ax, PIV.w * Math.min(dt, .05)); PIV.w *= Math.exp(-Math.min(dt, .05) * (PIV.ext ? 2.4 : 3)); } else if (!dragging) PIV.w = 0;   // V9 : élan du doigt (Phase 5, pack : frottement 2,4 /s)
-  skyFromCam();
-  drawBG(cam.yaw * .06, cam.pitch * .06, speedFx(), null, null, 1.35);
+  if (PD10Host && !PD10Failed && PD10Host.covers){ gl.bindFramebuffer(gl.FRAMEBUFFER, POST.target()); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }   // V10.10.6 : au village, le fond étoilé est entièrement caché
+  else { skyFromCam(); drawBG(cam.yaw * .06, cam.pitch * .06, speedFx(), null, null, 1.35); }
   const pos = planetPos(p, i, time), pr = project(pos); picks = []; labsBegin();
   const bodies = [], dv = pdDive(), lf = dv > 0 ? 1 - clamp(dv / .08, 0, 1) : 1;   // pack cosmique : étiquettes et satellites s'effacent dès que la plongée commence
   if (pr){
@@ -5405,10 +5436,11 @@ window.PD93 = {own(v){ PD93Z.ext = PIV.ext = !!v; if (!v) PIV.dio = false; }, di
 function fade(dt){ const f = $('#flash'); const fo = parseFloat(f.style.opacity || 0); if (fo > 0) f.style.opacity = Math.max(0, fo - dt * 1.6); }
 function frame(now, once){
   if (!running && !once) return;
+  PDCadence.raw(now, mode === 'splash' || mode === 'galaxy' || !!(PD110 && PD110.stats.load <= .5));   // V10.10.5 : écran limité à 30 images/s (économie d'énergie) ≠ appareil lent
   if (!once){ const iv = 1000 / pdCap(); if (now - lastDraw < iv - 3){ pdQueueFrame(); return; } lastDraw = now - lastDraw < iv * 1.5 ? lastDraw + iv : now; } else lastDraw = now; PD_REC_BODIES.length=0; SHOT_PT = null; ambTick(Math.min(.05, (now - last) / 1000));
-  const pdW0 = PD10_GOV ? performance.now() : 0;   // Perf V10 : travail CPU de l'image, pour le régulateur de netteté (?world10=1)
+  if (SP.poll){ SP.hold = mode !== 'splash' || (INTRO.on && INTRO.ph !== 'img'); SP.poll(); } const pdW0 = PD10_GOV ? performance.now() : 0;   // Perf V10 : travail CPU de l'image, pour le régulateur de netteté (?world10=1)
   const rawDt = Math.min(.25, (now - last) / 1000); const dt = Math.min(.05, rawDt); last = now; time = now / 1000 - T0;
-  FDT = rawDt; perf(dt); if (PDDIAG) PDDIAG.tick(rawDt); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
+  FDT = rawDt; perf(dt); if (PDDIAG) PDDIAG.tick(rawDt); if (window.PDPerf && PDPerf.tick) PDPerf.tick(now, cine ? 'cinématique' : {splash: 'entrée', system: 'système', planet: 'planète', galaxy: 'galaxie'}[mode] || mode, 'netteté ' + RS.toFixed(2) + ' · palier ' + TIER + ' · max ' + FCAP + ' · planètes ' + (PD110 ? PD110.stats.load : '-') + (PDCadence.locked ? ' · éco' : '')); readAudio(dt); scLevels(); pdMsTick(); pdPhTick(dt); listenTick(dt); ambUpdate(dt); radioSpatial(dt); POST.begin();
   if (mode !== 'splash' && !cine) FOV = lerp(FOV, FOV0, 1 - Math.exp(-dt * 2.2));
   POST.flash = Math.max(0, POST.flash - dt * 3); POST.shaft = lerp(POST.shaft, POST.shaftT, 1 - Math.exp(-dt * 5)); POST.shaftT = 0; POST.zb = mode === 'splash' || cine ? 0 : speedFx() * 1.1; POST.zc[0] = POST.zc[1] = .5; POST.mb[0] = POST.mb[1] = 0; POST.ca = POST.ca < .003 ? 0 : lerp(POST.ca, 0, 1 - Math.exp(-dt * 3)); POST.bloom = lerp(POST.bloom, (cine ? .5 + beatLvl * .25 : .38) * (1 + 1.1 * (1 - ECLs)), 1 - Math.exp(-dt * 6)); if (mode !== 'system') ECL = 1; ECLs = lerp(ECLs, ECL, 1 - Math.exp(-dt * 4));
   if (ECL < .45 && !eclOn){ eclOn = true; POST.flash = Math.max(POST.flash, .1); if (actx && SND.bus && SND.amb){ const t = actx.currentTime; tone(58, t, 3.2, .06, 'sine', true, 44); swell(t, 1.6, .02, 900, 200); } }
@@ -5446,7 +5478,7 @@ function pdQueueFrame(){ if (!running || document.hidden || pdContextLost || pdF
 function pdStopFrame(){ running = false; if (pdFrameRequest !== null){ cancelAnimationFrame(pdFrameRequest); pdFrameRequest = null; } }
 function frameSafe(t){ try { frame(t); FERR = 0; } catch(e){ FERR++; GB.n = 0; GB.busy = false; console.error('[PlanèteDot] image ignorée', e); if (FERR < 30) pdQueueFrame(); else { pdFailure('Rendu 3D interrompu', e); pdLite('render', e); } } }
 document.addEventListener('visibilitychange', () => { if (SND.ab && actx) SND.ab.gain.setTargetAtTime(document.hidden ? 0 : 1, actx.currentTime, .1); if (document.hidden) pdStopFrame(); else if (!running && !pdContextLost){ running = true; last = performance.now(); lastDraw = 0; perfAcc = perfN = perfT = 0; if (pdResizePending) resize(); pdQueueFrame(); } });
-function arrive(){ setTimeout(() => document.body.classList.remove('pdT'), 380);
+function arrive(){ globalThis.PDBoot?.done(); setTimeout(() => document.body.classList.remove('pdT'), 380);
   warpT = -1; const isNew = !SYS.name || !SYS.user; if (isNew){ starIgnite = 0; sndInit(); } if (hudEl) hudEl.style.opacity = 0;
   enterSystem(SYS, false); $('#hint').classList.add('hide');
   if (isNew) setTimeout(() => onboard(1), 1400);
@@ -7063,7 +7095,7 @@ pdBootStatus.id='pdBootStatus';
 pdBootStatus.style.cssText='position:fixed;left:10px;bottom:10px;z-index:999999;padding:6px 9px;border-radius:8px;background:rgba(4,8,20,.85);color:#b9d8ff;font:11px system-ui;pointer-events:none';
 pdBootStatus.textContent='PlanèteDot · initialisation';
 document.body.appendChild(pdBootStatus);
-function pdStatus(msg){pdBootStatus.textContent='PlanèteDot · '+msg;console.info('[PlanèteDot]',msg);}
+function pdStatus(msg){globalThis.PDBoot?.mark(msg);pdBootStatus.textContent='PlanèteDot · '+msg;console.info('[PlanèteDot]',msg);}
 function pdFailure(msg,e){
   console.error('[PlanèteDot]',msg,e); if (msg !== 'Rendu 3D interrompu') pdLiteIfDead(e);
   pdStatus('Erreur : '+msg);
@@ -7242,7 +7274,7 @@ function introBoot(){ const el = document.getElementById('pdIntro'), gate = docu
   try { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, 128, 128); const d = cx.getImageData(0, 0, 128, 128).data, L = new Float32Array(128 * 128); for (let i = 0; i < L.length; i++) L[i] = Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) / 255; I.lum = L; }; im.src = LOGO; } catch(e){}
   el.addEventListener('pointerdown', e => e.preventDefault());
   el.addEventListener('pointerup', e => { if (I.ph !== 'img') return; try { unlockAudio(); sndInit(); } catch(err){} I.tap = [e.clientX, e.clientY, time]; introGo(); }); }   // pointerup: iOS lets sound start on it
-function introGo(){ const I = INTRO; if (I.ph !== 'img') return; I.ph = 'seq'; pdIntroGuard(); pdTxSoon(0); I.hint.classList.remove('on'); I.hint.classList.add('off');
+function introGo(){ const I = INTRO; if (I.ph !== 'img') return; I.ph = 'seq'; globalThis.PDBoot?.mark('entrée'); pdIntroGuard(); pdTxSoon(0); I.hint.classList.remove('on'); I.hint.classList.add('off');
   const per = 1.35, vt = introVClock(); let lead = per - (vt % per); while (lead < .7 || time + lead < I.tIn + 1.65 || (!logoReady && lead < 5)) lead += per;
   I.K = time + lead; I.short = !!LS.get('pd.intro'); I.SP = I.short ? 1.2 : 1.65; I.DV = I.short ? .8 : 1; I.F = I.K + I.SP + I.DV; LS.set('pd.intro', 1);
   { const D0 = I.F; I.cap = time + (PDPRE.done ? 5 : 9); I.Fmin = Math.max(D0 + .35, Math.min(D0 + .9, I.cap - .28)); I.Fcap = Math.max(I.cap - .28, I.Fmin); I.Fgo = 0; I.z = 0; I.gph = -1; pd96Go(); }   // V9.6 : tunnel puis arrivée, 5 s au plus après (9 s tant que le préchargement V10.4.1 n'est pas fini) le toucher
@@ -7266,9 +7298,11 @@ function introDraw(dt){ const I = INTRO; if (!I.gl || !I.K || time < I.K - .62) 
    Le téléphone prépare alors le gros programme des planètes (traduction et compilation) à ce moment calme, et non à l'arrivée dans le système.
    Les textures partent aussi plus tôt si la vidéo d'intro est déjà prête (moins de travail pendant l'animation du logo). */
 const PDWARM = {done: false};
-function pdWarm(){ if (PDWARM.done || !SP || !SP.p) return; PDWARM.done = true; const t0 = performance.now();
-  try { useSP(); drawBody({kind: 0, type: 11, x: 1, y: 1, r: 1.5, q: 1.2, asp: 1, c1: [.3, .55, .35], c2: [.25, .4, .55], at: [.45, .65, 1], atmo: .7, seed: 3.3, ang: 0, tilt: 0, vw: [1, 0, 0, 0, 1, 0, 0, 0, 1],
-    L: [.75, .35, .56], audio: 0, alpha: .002, clouds: .5, stage: 1, lc: [1, .72, .38], path: [-1, -1, -1], arch: 0, irr: 0, sun: [1, 1, 1], sunI: 1, wx: 0, play: 0, beat: 0, lv: 0, bs: 0, spb: [0, 0, 0, 0], bt: 9}); gl.flush(); }
+// V10.10.3 : les morceaux utiles à ton système (et à l'album) se préparent un par un pendant l'accueil
+function pdWarmList(){ const L = [{kind: 0, type: 10, r: 9}]; for (const y of [SYS, GD]) for (const p of (y && y.planets) || []) { let cq = null; try { cq = conquest(p); } catch(_){} L.push({kind: 0, type: p.type, r: 9, gd: p.gd ? 1 : 0, cq}); } for (const o of L) SP.warm(o); }
+function pdWarm(){ if (PDWARM.done || !SP || !SP.p) return; PDWARM.done = true; globalThis.PDBoot?.mark('chauffe du rendu'); const t0 = performance.now();
+  try { if (SP.use) pdWarmList(); else { useSP(); drawBody({kind: 0, type: 11, x: 1, y: 1, r: 1.5, q: 1.2, asp: 1, c1: [.3, .55, .35], c2: [.25, .4, .55], at: [.45, .65, 1], atmo: .7, seed: 3.3, ang: 0, tilt: 0, vw: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    L: [.75, .35, .56], audio: 0, alpha: .002, clouds: .5, stage: 1, lc: [1, .72, .38], path: [-1, -1, -1], arch: 0, irr: 0, sun: [1, 1, 1], sunI: 1, wx: 0, play: 0, beat: 0, lv: 0, bs: 0, spb: [0, 0, 0, 0], bt: 9}); gl.flush(); } }
   catch(e){ console.warn('[PlanèteDot] préparation du rendu', e); }
   try { if (pd96TunProg()){ gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); pd96Tunnel(0, 0, 1, 1, 0); gl.disable(gl.SCISSOR_TEST); gl.flush(); } } catch(e){ gl.disable(gl.SCISSOR_TEST); }   // V9.6 : le tunnel est prêt avant le toucher
   PDWARM.ms = Math.round(performance.now() - t0); }
@@ -8246,7 +8280,7 @@ setTimeout(pdCheckUpdate, 4000); document.addEventListener('visibilitychange', (
   const relaunch = () => { if (au.paused && !STORY){ go(); return; }
     if (!told){ told = true; try { toast('L’univers se relance à la prochaine pause', 5000); } catch(e){} }
     if (armed) return; armed = true; au.addEventListener('pause', function f(){ au.removeEventListener('pause', f); armed = false; setTimeout(relaunch, 1200); }); };
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; pdContextLost = true; pdStopFrame(); console.warn('[PlanèteDot] contexte graphique perdu'); }, false);
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; pdContextLost = true; globalThis.PDBoot?.gpuLost(); pdStopFrame(); console.warn('[PlanèteDot] contexte graphique perdu'); }, false);
   cv.addEventListener('webglcontextrestored', () => { if (lost && !document.hidden) relaunch(); }, false);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && (lost || (gl.isContextLost && gl.isContextLost()))) relaunch(); });
 })();

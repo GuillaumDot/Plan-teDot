@@ -6,7 +6,7 @@ export const WARM_ZOOM = .3, HOLD_MAX = 10, FADE_END = .07, PACE_FREE = .62, PAC
 export function createPhotoLink({search = '', pointUnderWindow, get = () => globalThis.PD110?.descent || null}){
   const enabled = v110Flag(search), R = [0, 0, 0], U = [0, 0, 0], F = [0, 0, 0], P = [0, 0, 1], PIN = [0, 0]; let D = null, on = false, held = 0;
   return {
-    get on(){ return on; }, get maps(){ return D; },
+    lean: false, get on(){ return on; }, get maps(){ return D; },
     // Rend faux tant que la plongée doit attendre ses cartes.
     step(ok, c, light, dive, dt){
       if (!enabled || !ok){ if (!(dive > 0)) on = false; return true; }
@@ -17,7 +17,7 @@ export function createPhotoLink({search = '', pointUnderWindow, get = () => glob
       pointUnderWindow(R, U, F, (w[0] + w[2]) / 2, (w[1] + w[3]) / 2, P);
       const urgent = diveFromZoom(c.zoom) > 0, ready = d.request(body.pd9.id, c.planet?.type, b, P, light, urgent);
       D = d; on = ready; if (ready || !urgent){ held = 0; return ready; }
-      held += dt; return held > HOLD_MAX;             // garde : jamais de zoom bloqué
+      held += dt; return !this.lean && held > HOLD_MAX;             // garde : jamais de zoom bloqué
     },
     site(out){ if (!on || !D.land) return false; out[0] = D.site[0]; out[1] = D.site[1]; out[2] = D.site[2]; return true; },
     fade(d){ const t = Math.max(0, Math.min(1, d / FADE_END)); return t * t * (3 - 2 * t); },

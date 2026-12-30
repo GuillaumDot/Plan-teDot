@@ -22,7 +22,7 @@ export function chooseSite(mask, size, half, c, e, n, light, cells = LAND_CELLS)
   return best;
 }
 export function createPhotoDescent(gl, SP, S, {tier = 1, load = null} = {}){
-  const u = SP.u; if (!u.uBk || !u.uVW) return null;
+  const cap = SP.cap || SP.u; if (!cap.uBk || !cap.uVW) return null;
   const N = tier >= 2 ? 1024 : 768, per = N / TILE, NT = LAYERS * per * per;
   const X = new Float32Array(LAYERS * 3), Y = new Float32Array(LAYERS * 3), Z = new Float32Array(LAYERS * 3), O = new Float32Array(LAYERS * 3), M = new Float32Array(9);   // O = décalage x, y et demi-largeur
   const D = {state: 'idle', key: '', ready: false, land: false, size: N, texture: null, X, Y, Z, O, dayK: 1, site: [0, 0, 1], bakes: 0, tint: [.4, .6, 1], atmo: .5};
@@ -59,7 +59,7 @@ export function createPhotoDescent(gl, SP, S, {tier = 1, load = null} = {}){
     J.l2 = e > .35 ? J.l : unit([J.l[0] * .5 + s[0] * .9, J.l[1] * .5 + s[1] * .9, J.l[2] * .5 + s[2] * .9]); const t = Math.max(0, Math.min(1, (e + .12) / .47)); D.dayK = e > .35 ? 1 : .1 + .9 * t * t * (3 - 2 * t);
     D.state = 'bake'; tile = 0;
   }
-  function view(x, y, z, l, size, half, ox, oy, mode){
+  function view(x, y, z, l, size, half, ox, oy, mode){ const u = SP.u;
     M.set(x, 0); M.set(y, 3); M.set(z, 6); gl.uniformMatrix3fv(u.uVW, false, M); gl.uniform3f(u.uL, dot(l, x), dot(l, y), dot(l, z)); const r = size / 2 / half;
     gl.uniform2f(u.uRes, size, size); gl.uniform1f(u.uR, r); gl.uniform2f(u.uC, size / 2 - ox * r, size / 2 + oy * r); gl.uniform1f(u.uBk, mode); }
   // Avance la cuisson ; SP est actif, ses uniformes viennent d'être écrits pour cette planète. Rend vrai si des uniformes ont été changés.
@@ -71,7 +71,7 @@ export function createPhotoDescent(gl, SP, S, {tier = 1, load = null} = {}){
       const f = tangentFrame(J.P, J.U), s = J.wide ? chooseSite(mBuf, MASK, MASK_WIDE, J.P, f.e, f.n, J.l, 1.5) : chooseSite(mBuf, MASK, MASK_HALF, J.P, f.e, f.n, J.l) || chooseSite(mBuf, MASK, MASK_HALF, J.P, f.e, f.n, J.l, 1.5);
       if (!s && !J.wide){ J.wide = true; D.state = 'mask'; return false; }   // pleine mer : on cherche une côte plus loin
       D.land = !!s; D.site = s || J.P; layers(); return false; }
-    const old = S.draw, W = gl.canvas.width, H = gl.canvas.height;
+    const u = SP.u, old = S.draw, W = gl.canvas.width, H = gl.canvas.height;
     gl.disable(gl.BLEND); gl.uniform1f(u.uAng, 0); gl.uniform1f(u.uTilt, 0); gl.uniform1f(u.uQ, 2); gl.uniform1f(u.uAlpha, 1); gl.uniform2f(u.uRingK, 0, 0); gl.uniform1i(u.uOccN, 0);
     for (const k of ['uAudio', 'uHi', 'uMap', 'uPlay', 'uBeat', 'uLv', 'uBs', 'uFlash', 'uEvo', 'uTkHi']) if (u[k]) gl.uniform1f(u[k], 0);
     if (D.state === 'mask'){

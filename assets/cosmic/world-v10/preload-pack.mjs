@@ -75,7 +75,7 @@ export async function runPreload(state,{getHost,wanted=()=>[],appTier,mobile=tru
   end(!!state.result&&state.result.ok);
  }catch(e){state.error=String(e?.message||e);end(false);}
  finally{clearT(timer);}
- if(backgroundEnabled(search))state.bg=scheduleBackgroundPreload({search,...background});   // V10.6 Lot 2 : suite au repos, hors écran de chargement
+ if(backgroundEnabled(search)&&!state.result?.lean)state.bg=scheduleBackgroundPreload({search,...background});   // V10.6 Lot 2 : suite au repos, hors écran de chargement
  return state;
 }
 // V10.6 Lot 2 (fluidité) : après runPreload, les 11 repères world-v11 (CITY_MODEL_PATHS_V105), les terrains rares (volcanique, alien,

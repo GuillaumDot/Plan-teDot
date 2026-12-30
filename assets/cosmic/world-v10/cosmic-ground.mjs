@@ -7,7 +7,7 @@
 import {isWebGL2, shaderSource} from './gl-compat.mjs';
 import {compileGuarded} from './cosmic-guard.mjs';
 import {COSMIC_PACK_UBO_GLSL, COSMIC_AUDIO_GLSL, mulberry32} from './cosmic-contracts.mjs';
-import {UNIT} from './cosmic-dive.mjs?v=10.10.0'; import {v110Flag} from './v106-flags.mjs?v=10.10.0'; import {createPhotoGround} from './photo-ground.mjs?v=10.10.0';
+import {UNIT} from './cosmic-dive.mjs?v=10.10.0'; import {v110Flag} from './v106-flags.mjs?v=10.10.0'; import {createPhotoGround} from './photo-ground.mjs?v=10.10.6';
 export const PATCH_RADIUS = .45;       // rad
 const RINGS = 56, SEGMENTS = 64, GROWTH = 1.09;
 export const MAX_CASTERS = 6;
