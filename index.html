@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.10.6">
+<meta name="pd-version" content="10.11.0">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -749,7 +749,7 @@ html.pdThumb .tab:active,html.pdThumb .circ:active,html.pdThumb .chip:active,htm
 <button id="radio" class="glass hide" aria-label="Interception radio"></button>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js" integrity="sha384-2DeuFKyqIlpZfFmj+jl/+IbM3DwDM4vGKsvK0fI32E0ZDt24W33hB6pka4RAdbz2" crossorigin="anonymous"></script>
-<script src="assets/boot-guard.js?v=10.10.6"></script><script src="assets/photo-variants.js?v=10.10.5"></script><script src="assets/logo-lod.js?v=10.10.4"></script><script src="assets/perf-witness.js?v=10.10.6"></script><script src="assets/cadence.js?v=10.10.6"></script>
+<script src="assets/boot-guard.js?v=10.10.6"></script><script src="assets/photo-variants.js?v=10.10.5"></script><script src="assets/logo-lod.js?v=10.10.4"></script><script src="assets/perf-witness.js?v=10.11.0"></script><script src="assets/cadence.js?v=10.10.6"></script>
 <script>
 /* V10.8 (Guillaume, 24/12/2026) : le pack V10 + cosmique devient l'expérience par défaut. « / » sans paramètre = ?world10=1&cosmic=1 ; ?world10=0 ramène l'ancienne V9 ; ?cosmic=0 garde V10 sans le pack cosmique. Les retours ?cpack…=0 restent lus tels quels. */ try { const q = new URLSearchParams(location.search); if (q.get('world10') !== '0'){ let ch = false; if (q.get('world10') !== '1'){ q.set('world10', '1'); ch = true; } if (q.get('cosmic') !== '0' && q.get('cosmic') !== '1'){ q.set('cosmic', '1'); ch = true; } if (ch) history.replaceState(history.state, '', location.pathname + '?' + q.toString() + location.hash); } } catch (e) {}
 {
@@ -2443,7 +2443,9 @@ uniform int uKind,uType,uTerN,uSel; uniform vec3 uC1,uC2,uAt,uRingC,uL; uniform 
 uniform float uAtmo,uSeed,uT,uAng,uTilt,uRoll,uRingS,uAudio,uAlpha,uClouds,uR,uMap,uHi,uStage,uPlay,uBeat,uSunI,uIrr,uLv,uBt,uBs; uniform vec3 uLC,uPath,uSun;
 uniform vec4 uTer[12]; uniform vec4 uTerB[12]; uniform float uQ;
 uniform float uQual,uEvo,uArch; uniform vec3 uEvoD;
-uniform float uP109,uBk; float gLand=1.;   /* V10.10 : uBk = -1 : budget photo actif ; 1 et 2 : cuisson des cartes de descente (telle quelle, sans nuages), alpha = terre ferme */
+uniform float uP109,uBk,uP111,uRk; float gLand=1.;
+#define uR (uR*(1.+uRk))
+   /* V10.10 : uBk = -1 : budget photo actif ; 1 et 2 : cuisson des cartes de descente (telle quelle, sans nuages), alpha = terre ferme */
 uniform mat3 uVW; uniform vec4 uOcc[3]; uniform int uOccN; uniform float uWx,uFlash;
 uniform vec4 uTk[16]; uniform vec4 uTkB[16]; uniform vec4 uTkG[8]; uniform int uTkN,uTkSel; uniform float uTkHi;
 int gOct=8;
@@ -3041,7 +3043,7 @@ vec4 surface(vec3 n,vec3 s,vec3 L,mat3 RM){ gFs=max(n.z,.12);
     float ng=pow(clamp(1.-dif*1.6,0.,1.),2.); emi+=mix(vec3(1.,.78,.45),vec3(.6,.8,1.),n3(sp*14.))*(ub*smoothstep(.45,.8,n3(sp*60.))*1.1+av*.8)*ng; archLt=1.5; }
   // city lights grow with listening
   float night=pow(clamp(1.-dif*1.6,0.,1.),2.);
-  if(uStage>=4.5&&uType!=8&&uType!=2){ float lr=1.-smoothstep(0.,.012+1./max(uR,1.),abs(fbm3(sp*1.6+5.)-.5)); emi+=uLC*lr*(.05+.5*night)*.4*((uType==1||uType==11)?land:1.); }
+  if(uStage>=4.5&&uType!=8&&uType!=2){ float lr=1.-smoothstep(0.,.012+1./max(uR,1.),abs(fbm3(sp*1.6+5.)-.5)); emi+=uLC*lr*(.05+.5*night)*(uP111>.5?.14:.4)*((uType==1||uType==11)?land:1.); }
   float civ=clamp((uStage-.8)/4.2,0.,1.);
   if(civ>0.&&uType!=8&&uGD<.5){   // V9.7 : sur la PlanèteDot, les villes des zones s’en chargent (city98 depuis la V9.8)
     float mask=uPath.y==1.?smoothstep(.55,.7,fbm3(sp*1.4+5.)):smoothstep(.42,.6,fbm3(sp*2.6));
@@ -3074,6 +3076,10 @@ vec4 surface(vec3 n,vec3 s,vec3 L,mat3 RM){ gFs=max(n.z,.12);
   float aur=(uPath.z==2.?1.:0.)+((uType==3||uType==6)?clamp(uStage-1.,0.,1.)*.6:0.);
   if(aur>0.){ float ab=(abs(s.y)-.8)*9.; float band=exp(-ab*ab); float wav=.5+.5*sin(atan(s.z,s.x)*7.+uT*.6+fbm3(sp*2.)*4.);
     emi+=mix(vec3(.2,1.,.6),uLC,.3)*band*wav*aur*(.35+uAudio*2.5); }
+  if(uP111>.5&&uGD>.5) emi*=1.+.7*night;   // V10.11 : les villes brillent la nuit
+  if(uP111>.5&&uBk<.5&&uAtmo>.2&&(uType==11||uType==1||uType==3||uType==0)){ float la=abs(s.y);   // V10.11 : aurores lentes sur les pôles, côté nuit seulement
+    if(la>.6&&night>.01){ float ag=atan(s.z,s.x); vec2 ad=vec2(cos(ag),sin(ag)); float aw=la-.8-.055*sin(ag*3.+uT*.05)-.03*sin(ag*7.-uT*.08), ar=.35+.65*n3(vec3(ad*15.,uT*.1));
+      emi+=(vec3(.12,.95,.5)*exp(-aw*aw*900.)+vec3(.45,.3,1.)*exp(-(aw-.035)*(aw-.035)*700.)*.6)*ar*(.55+.45*n3(vec3(ad*3.,uT*.05+4.)))*night*.55*(1.+uAudio*.5); } }
   if(bA>0.){ col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,1.04); col*=.92+.16*(gh-.5)*2.; }
   if(bA>0.&&(uType==0||uType==1||uType==11)) col=mix(col,col*vec3(1.08,.95,.82),smoothstep(.55,.8,gh)*.5*land);
   if((uType==10||uType==9||uType==0)&&!sT) col*=1.+det*det*(n3(sp*300.)-.5)*.14*pxK(300.);
@@ -3127,11 +3133,12 @@ vec4 surface(vec3 n,vec3 s,vec3 L,mat3 RM){ gFs=max(n.z,.12);
   }
   vec3 base=col*(amb+dif*sun); lit=base+(lit-base)/(1.+max(lit-base,vec3(0.))*.9);
   float Lu=dot(lit,vec3(.3,.59,.11)); lit*=1./(1.+max(Lu-.55,0.)*1.4);
+  if(uP111>.5&&uType!=8&&uBk<1.5){ float l1=dot(lit,vec3(.3,.59,.11)); lit=max(mix(vec3(l1),lit,uGD>.5?.94:1.12)*1.2,0.); lit+=uAt*pow(1.-max(n0.z,0.),2.4)*uAtmo*.2*smoothstep(-.12,.5,dot(n0,L)); lit/=1.+max(dot(lit,vec3(.3,.59,.11))-.7,0.)*.6; }   // V10.11 : lumière plus franche, voile d'air vers le bord
   gLand=(uType==1||uType==11)?land:uType==4?1.-smoothstep(.12,.4,max(emi.r,emi.g)):1.;
   return vec4(lit*a,a);
 }
 void main(){
-  vec2 p=vP; float r=length(p); float aa=1.5/max(uR,1.); gOct=uR<14.?2:uR<36.?3:uR<80.?4:uR<170.?5:6; if(uQual<.85) gOct=min(gOct,5); if(uQual<.6) gOct=min(gOct,4);
+  vec2 p=vP; float r=length(p); float aa=1.5*(1.+uRk)/max(uR,1.); gOct=uR<14.?2:uR<36.?3:uR<80.?4:uR<170.?5:6; if(uQual<.85) gOct=min(gOct,5); if(uQual<.6) gOct=min(gOct,4);
   if(uKind==1){
     vec4 acc=vec4(0.); float pulse=1.+uAudio*.5+.035*sin(uT*.7)+.02*sin(uT*1.9); vec3 hot=mix(uC1,vec3(1.,.95,.86),.38);
     if(r<1.){ int gS=gOct; gOct=min(gOct,4); vec3 n0=vec3(p,sqrt(1.-r*r)); float mu=n0.z; vec3 n=rotY(uT*.02)*uVW*n0;
@@ -3200,7 +3207,9 @@ void main(){
   vec4 pl=vec4(0.);
   float rad=1.; mat3 RM=rotY(uAng)*rotZ(uTilt)*uVW;
   if(uIrr>0.){ vec3 d3=RM*vec3(p/max(r,1e-4),0.); rad=1.+uIrr*(fbm3(d3*1.7+uSeed)-.5)*1.7; }
-  if(uP109>.5&&uKind==0&&uIrr<=0.&&uType!=2&&uType!=8&&uR>60.&&r>1.-aa&&r<1.12){ vec3 lb=RM*vec3(p/max(r,1e-4),0.); float hL=uTxOn>.5&&(uType==10||uType==9||uType==4)?relief84(lb):relief(lb,0.); rad=1.+(uType==10||uType==4||uType==9?.085:.068)*pow(smoothstep(uType==11||uType==1?.5:.36,.98,hL),1.55); }   // V10.9 : sommets du limbe en orbite (1 seul appel a surface)
+  bool nw=uP111>.5;
+  if(nw&&uKind==0&&uIrr<=0.&&uType!=2&&uType!=8&&uR>60.&&r>.93&&r<1.05){ vec3 lb=RM*vec3(p/max(r,1e-4),0.); bool te=uType==11||uType==1; float hL=uTxOn>.5&&(uType==10||uType==9||uType==4)?relief84(lb):relief(lb,0.); rad=1.+(te?.006:.034)*smoothstep(te?.5:.36,.98,hL)*smoothstep(.93,1.,r); }   // V10.11 : le relief du bord part en douceur (plus de pointes ni de traits)
+  if(!nw&&uP109>.5&&uKind==0&&uIrr<=0.&&uType!=2&&uType!=8&&uR>60.&&r>1.-aa&&r<1.12){ vec3 lb=RM*vec3(p/max(r,1e-4),0.); float hL=uTxOn>.5&&(uType==10||uType==9||uType==4)?relief84(lb):relief(lb,0.); rad=1.+(uType==10||uType==4||uType==9?.085:.068)*pow(smoothstep(uType==11||uType==1?.5:.36,.98,hL),1.55); }   // V10.9 : sommets du limbe en orbite (1 seul appel a surface)
   float rs=r/rad;
   if(rs<1.){ vec3 n=vec3(p/rad,sqrt(max(0.,1.-rs*rs))); vec3 s=RM*n; pl=surface(n,s,L,RM)*smoothstep(1.,1.-aa,rs); }
   float d=max(rs-1.,0.);
@@ -3215,7 +3224,10 @@ void main(){
     if(uType==8){ float ry=n3(vec3(ang*6.,d*2.-uT*.3,uSeed)); extra+=uC1*(exp(-d*3.)*.3+ry*exp(-d*2.2)*.35)*(1.+uAudio); } }
   vec4 acc=over(pl,ringB);
   vec3 atC=uAt; if(uType!=8&&uType!=2){ float tl=dot(normalize(p+1e-4),normalize(L.xy+1e-4))*length(L.xy); atC=mix(uAt,vec3(1.,.56,.32)*(.55+.45*length(uAt)),exp(-tl*tl*14.)*.45*(1.-bkh)); }   /* V9.5 : l'atmosphère rougit au bord, là où le jour se lève et se couche */
-  acc+=vec4(atC*halo*.32,0.);
+  if(nw&&uType!=8){ float br=1.+.1*sin(uT*.628), at=clamp(uAtmo,0.,1.2), on=smoothstep(1.-aa*2.,1.,rs);   // V10.11 : air en trois couches (liseré, bleu dense, voile large) ; il respire toutes les dix secondes
+    acc+=vec4((atC*(exp(-d*95.)*.55+exp(-d*(16./max(at,.2)))*.34)+mix(atC,uAt,.6)*exp(-d*5.5)*.075*br)*at*side*on,0.);
+    acc+=vec4(vec3(.22,.75,.46)*exp(-pow((d-.013)*120.,2.))*.13*at*(1.-smoothstep(.25,.62,side))*on,0.); }   // lueur verte de la nuit, comme vue depuis la station spatiale
+  else acc+=vec4(atC*halo*.32,0.);
   acc=over(ringF,acc);
   o=acc*uAlpha*smoothstep(uQ,uQ*.82,r); if(uBk>.5) o=vec4(pl.rgb,r<1.?gLand:0.);
 }`,
@@ -3823,7 +3835,7 @@ function pd9PbrDraw(o){
   gl.uniform2f(SP.u.uPDMaterial,t?.35:0,entry?entry[1]:.5);
 }
 pd9PbrInit();
-/* V10.9 (Guillaume : « gardes l’aspect photo réaliste des planètes de la v9 », « Mais en mieux ») : même matière photo V9, réglée une fois au chargement (aucune allocation par image). */ try { const q9 = new URLSearchParams(location.search); if (SP.cap.uP109 && q9.get('world10') === '1' && q9.get('cosmic') === '1' && !['cpack','cpack105','cpack106','cpack107','cpack108','cpack109'].some(k => q9.get(k) === '0')){ SP.set('uP109', 1); } } catch (e) {}
+/* V10.9 (Guillaume : « gardes l’aspect photo réaliste des planètes de la v9 », « Mais en mieux ») : même matière photo V9, réglée une fois au chargement (aucune allocation par image). */ try { const q9 = new URLSearchParams(location.search); if (SP.cap.uP109 && q9.get('world10') === '1' && q9.get('cosmic') === '1' && !['cpack','cpack105','cpack106','cpack107','cpack108','cpack109'].some(k => q9.get(k) === '0')){ SP.set('uP109', 1); if (SP.cap.uP111 && q9.get('cpack110') !== '0' && q9.get('cpack111') !== '0') SP.set('uP111', 1); } } catch (e) {}
 // V9.4 · relief cuit dans Blender (essai sur le volcan principal) : chargé après l'ouverture, sans rien bloquer.
 // S'il manque ou si le téléphone refuse, le volcan V9.3 reste tel quel. ?relief=0 pour comparer.
 const PDRV = {on: 0, tx:null};
@@ -4095,6 +4107,7 @@ void main(){ vec2 d=vUv-.5; float r2=dot(d,d);
   c+=vec3(.86,.93,1.)*uFlash;
   o=vec4(clamp(c,0.,1.),1.); }`);
 var POST_READY = true;
+let PD111F = null;
 const POST = {on: false, s: null, b: [], bloom: .85, ca: 0, flash: 0, ms: null, msaa: TIER > (/[?&]world10=1(&|#|$)/.test(location.search) ? 1 : 0),   /* Perf V10 (Dot Design §4) : sous ?world10=1, pas de MSAA au palier 1 */ zb: 0, zc: [.5, .5], mb: [0, 0], sun: [.5, .5], sunR: .01, sunRs: .01, shaft: 0, shaftT: 0,
   mk(w, h){ const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -4114,7 +4127,7 @@ const POST = {on: false, s: null, b: [], bloom: .85, ca: 0, flash: 0, ms: null, 
   target(){ return this.on ? (this.ms ? this.ms.f : this.s.f) : null; },
   begin(){ gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW); for (let i = 0; i < 4; i++){ gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.bindFramebuffer(gl.FRAMEBUFFER, this.target()); gl.viewport(0, 0, W, H); },
   pass(prog, out, setup){ gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null); gl.viewport(0, 0, out ? out.w : W, out ? out.h : H); gl.useProgram(prog.p); setup(prog.u); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
-  end(){ if (!this.on) return; gl.disable(gl.BLEND); gl.bindVertexArray(quad); const [a4, b4, a8, b8] = this.b, sc = this.s;
+  end(){ if (!this.on){ if (PD111F) PD111F.off(); return; } gl.disable(gl.BLEND); gl.bindVertexArray(quad); const [a4, b4, a8, b8] = this.b, sc = this.s;
     if (gl.invalidateFramebuffer){ gl.bindFramebuffer(gl.FRAMEBUFFER, this.target()); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); }   // V9 · fluidité : la profondeur ne sert plus, elle n'est pas recopiée
     if (this.ms){ gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, sc.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       if (gl.invalidateFramebuffer) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); }
@@ -4128,6 +4141,7 @@ const POST = {on: false, s: null, b: [], bloom: .85, ca: 0, flash: 0, ms: null, 
     if (shOn) this.pass(PSH, b4, u => { tx(u, 'uS', sc, 0); gl.uniform2f(u.uSun, this.sun[0], this.sun[1]); gl.uniform1f(u.uAsp, W / H); gl.uniform1f(u.uR, this.sunR); gl.uniform1f(u.uRs, this.sunRs); gl.uniform1f(u.uT, time); });
     this.pass(PF, null, u => { tx(u, 'uS', sc, 0); tx(u, 'uB1', a4, 1); tx(u, 'uB2', b8, 2); gl.uniform1f(u.uBloom, this.bloom); gl.uniform1f(u.uCA, this.ca); gl.uniform1f(u.uT, time);
       gl.uniform1f(u.uVig, .26 + (1 - ECLs) * .45); gl.uniform1f(u.uGrain, Math.min(.8, (1 - ECLs) * .32 + BDARK)); gl.uniform1f(u.uFlash, this.flash); gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uSharp, clamp(.4 + (1 - scale) * 1.2, 0, 1)); gl.uniform1f(u.uZB, Math.min(1.2, this.zb)); gl.uniform2f(u.uZC, this.zc[0], this.zc[1]); gl.uniform2f(u.uMB, this.mb[0], this.mb[1]); if (u.uShk){ gl.uniform4fv(u.uShk, PDSHK.u0); gl.uniform4fv(u.uShk2, PDSHK.u1); } tx(u, 'uB3', b4, 3); gl.uniform1f(u.uShaft, shOn ? this.shaft : 0); });
+    if (PD111F) PD111F.draw(sc, W, H, time);   // V10.11 : verre dépoli des panneaux (src/ui/frost-glass.mjs)
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
 };
 gl.disable(gl.DEPTH_TEST);
@@ -4905,7 +4919,8 @@ if (zonePack) import('./src/social/zone-bubbles.mjs?v=10.7.0').then(m => {
 const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
 /* Perf V10 : régulateur de netteté (plancher 1,0, pas de 0,15, hystérésis 18 / 12 ms, jamais pendant un geste ; ?dpr=1 pour les essais) ; sans ?world10=1 rien n'est chargé */
 if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.10.6').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
-if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') globalThis.PD110P = import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.10.6').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
+if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') import('./src/ui/frost-glass.mjs?v=10.11.0').then(m => { PD111F = m.createFrostGlass(gl, {skip: () => !!STORY || PDART.busy}); }).catch(e => console.warn('[PlanèteDot V10.11] verre non chargé', e && e.message));
+if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') globalThis.PD110P = import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.11.0').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
 // Pack cosmique · LOT 2 : plancher du zoom planète. 0,2 comme avant ; 0,08 seulement si la plongée V10 est prête (?world10=1&cosmic=1, planète earth).

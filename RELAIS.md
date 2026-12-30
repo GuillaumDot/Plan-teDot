@@ -6,6 +6,12 @@ Historique précédent — mis à jour le 06/12/2026 par Dot : **V10.3.0 EN LIGN
 
 **Règle automatique** : chaque mise en ligne ou étape importante met à jour ce fichier dans le même commit (Claude comme ChatGPT), pour que l'autre puisse toujours reprendre à jour.
 
+## V10.11.0 · planètes nettes, vrai verre dépoli, détails relaxants (Claude, 31/12/2026 ; branche `claude/v1011-verre-planetes`, essai iPhone attendu)
+Demande de Guillaume : interfaces transparentes, planètes belles de loin et de près, fluidité, détails relaxants. Retour V10.10.6 : `?cpack111=0`.
+- `planet-resolve.mjs` : la petite image du rendu photo est décalée d'une fraction de pixel puis accumulée à la taille de l'écran (reprojection exacte sur la sphère) ; plafond de pixels baissé de 16 %. `uRk` donne au shader le niveau de détail final.
+- `src/ui/frost-glass.mjs` : flou unique au 1/8 de l'écran, verre peint sous chaque panneau visible à la fin de `POST.end` ; classe `pd111` seulement quand il est dessiné. Ne jamais remettre `backdrop-filter`.
+- Shader (`uP111`) : air en trois couches, lueur de nuit, aurores, villes de nuit, bord sans pointes. Tests : `tests/cosmic-pack-v1011.test.mjs`.
+
 ## V10.10.1 · chargement léger et affichage stable (Claude, 30/12/2026)
 - Cause trouvée : depuis V10.9 les planètes sont dessinées par le shader photo, mais l'écran de chargement compilait encore 8 programmes de planète V10 et lisait 80 fichiers de plus. `photo-lean.mjs` (`leanMode`) les saute ; le moteur V10 complet revient seul si le rendu photo manque.
 - Netteté : paliers fixes (`photo-budget.mjs`), départ à 1,3 et descente rapide (`dpr-governor.mjs`), finitions V10.9 coupées si la carte peine.
@@ -80,17 +86,6 @@ Partie de main `1ae86ed` (V10.3.0 en ligne). Rien poussé sur main, pas de PR. L
 - Calques d'atmosphère du pack, jauge de plongée, réactions à la musique (lecture seule). Repli : `?cpack=0` (rendu V10.3), `?cpackAtmo=0`, `?cpackFx=0`, `?cpackUi=0`. Plongée : s1 et aurores coupés dès `DIVE_CUT ≥ 1`. Programme spécialisé (`PD_PACK`, `PD_FAMILY`) : hors pack, coût V10.3.
 - Version : pd-version 10.4.0 ; `?v=10.4.0` sur program.mjs (GLSL dont planet-fragment.glsl), renderer.mjs, app-adapter.mjs, cosmic-layer.mjs, focused-host.mjs et atmo-layers.mjs.
 - Essais (06/12, Paris) : Node 140/140 + render-audio 25/25, world-v10/test.mjs OK. V9 identique au pixel (`v9cmp/shot3.mjs`, 30 sources GLSL, 0 pixel différent). 0 erreur en v9, `?world10=1`, orbite et plongée (`tests/perf-v10-browser.mjs`, SwiftShader, pas un iPhone). Détail : `docs/equipe/v10-4-inventaire-pack.md`.
-
-## V10.3.0 en ligne · audit (Dot, 05/12–06/12/2026, branche audit/v10-3, fusionnée)
-
-Partie de main 8e86a26 (10.2.2) ; validée par Guillaume sur iPhone (06/12). Refusés par Guillaume (t179u) : le passage des remplissages bleus #0a84ff / #3aa8ff en contour (non touchés) et les textes de partage de Dot Son & Com (retirés : og:image:alt, twitter:title/description/image:alt ; libellé du canevas d'origine). Lien de test : https://raw.githack.com/GuillaumDot/Plan-teDot/audit/v10-3/index.html?world10=1&cosmic=1
-- Sécurité : supabase-js épinglé sur `dist/umd/supabase.js` avec SRI sha384 + crossorigin ; CSP méta `object-src 'none'; base-uri 'self'; form-action 'self'` ; `referrer` strict-origin-when-cross-origin. Audit innerHTML : données distantes passées par `sanitize()`/`esc()`, liens distants filtrés `^https?://` ; rien d'exploitable trouvé.
-- Allocations : `updateCam` (ressort sans tableau [x,v]) et `pdRepairSamplers` (tables fixes) ; mêmes calculs, V9 identique au pixel.
-- Dot Visuels (§1 galaxies sans points, §2 tramage ±0,5/255) sous drapeaux via `PD_GLSL` ; §3 et §4 déjà en place. Dot Design : bloc `<style id="pdV103">` sous `html.pdThumb`. Dot Son & Com : canonical, `og:image:type`, `role="img"`, manifest `id`/`categories` (aucun texte rédigé). Détail : docs/equipe/v10-3-*.md.
-- Vérifs : V9 sans drapeau identique au pixel (capture déterministe) et 30 sources GLSL identiques à l'octet (planète et galaxie) ; Node 159/159 ; 0 erreur de page ni de shader.
-- Version : pd-version 10.3.0 ; `?v=10.3.0` sur program.mjs (GLSL dont planet-fragment.glsl), renderer.mjs, app-adapter.mjs, cosmic-layer.mjs, focused-host.mjs (cover-art, dpr-governor, diagnostics, scene-bridge et zone-bubbles inchangés gardent leur ?v=).
-- Tests de tas (LOT 6, LOT 7, Phase 5 iOS) : échec/instabilité sous Node 24 (V8 13 : Maglev/Turbolev mettent en boîte des flottants, Ocular 43 Ko au lieu de 9 Ko ; mesure dépendante de la charge). Code audio inchangé depuis le 03/12. Les essais demandent TurboFan et une recompilation synchrone (V8 ≥ 13), attendent le régime établi, et Ocular se mesure dans un processus neuf avec 4 essais au plus. Seuils inchangés ; une allocation volontaire ajoutée à `heroic` échoue aux 4 essais. Suite Node 159/159 (25 passages sur 25).
-- Restes : allocations de l'audio (`update` ~44 Ko/image en plongée, verrou audio), de `updateCam` (matrices recréées), ciel : étoiles ≈ 15 ms sur 33 ms en rendu logiciel (piste : champ fixe en texture).
 
 ## En ligne
 - **V10.2.2 = main (05/12/2026 vers 2 h 50 Paris, choix de Guillaume « Activer pour tout le monde »)** : les bulles cosmiques de zone deviennent le rendu par défaut, aussi sur le rendu V9 (projection PD9.scr) ; `?bulles=0` = anciennes bulles V9 (atlas pd9Pops). pd-version 10.2.2. Retour arrière : V10.2.1 = 365f40d. Essais : suite Node 134/134, world-v10 OK, Chromium mobile sans drapeaux : cartes, regroupement, détail, 0 erreur, allocations nulles en régime.
