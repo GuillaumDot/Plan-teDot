@@ -4,7 +4,7 @@ import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.10.0';
 import {glState} from './gl-state.mjs';   // sans ?v= : une seule instance avec scene-bridge
 import {PLANET_LOOKS} from './planet-look.mjs';   // rendu V10 : identité de chaque type d'appli (Dot Visuels)
 import {registrySnapshot} from './resource-registry.mjs';   // sans ?v= : aussi importé sans ?v= ailleurs (living-cities, vegetation…) ; une autre adresse = un second registre vide
-import {hostPreload} from './preload-pack.mjs?v=10.5.0';
+import {hostPreload} from './preload-pack.mjs?v=10.10.1'; import {leanMode} from './photo-lean.mjs?v=10.10.1';
 import {v106Flag, v109Flag, v110Flag} from './v106-flags.mjs?v=10.10.0';   // V10.6 Lot 1 : ombre des anneaux sur la planète et anneaux sur la musique (?cpack106=0 : V10.5.0)
 import {cacheWorldsForTier,fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,visibleWindow} from './full-potential.mjs';   // sans ?v= : partagé avec renderer.mjs (intact) et scene-bridge
 const NOLIVE=Object.freeze({live:0}),ONE3=Object.freeze([1,1,1]);
@@ -36,8 +36,8 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   if(closed||failed||!enabled)return false;
   if(initializing)return initializing;
   initializing=(async()=>{try{
-   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.10.0')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
-   if(cosmicOn&&!atmoL){try{atmoL=(await import('./atmo-layers.mjs?v=10.5.0')).createAtmoLayers(gl,{search});}catch(e){atmoL=null;console.warn('[PlanèteDot V10.4] calques d\u2019atmosphère indisponibles :',e?.message||e);}}
+   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.10.1')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
+   if(cosmicOn&&!atmoL&&!await leanMode(search)){try{atmoL=(await import('./atmo-layers.mjs?v=10.5.0')).createAtmoLayers(gl,{search});}catch(e){atmoL=null;console.warn('[PlanèteDot V10.4] calques d\u2019atmosphère indisponibles :',e?.message||e);}}
    // V10.5 Lot A : anneaux 3D (planet-ring.mjs ; ?cpack105=0 ou ?cpackRings=0 : retour), programme compilé ici, jamais au rendu.
    if(cosmicOn&&!ringL){try{ringL=(await import('./planet-ring.mjs?v=10.5.0')).createPlanetRing(gl,{search});}catch(e){ringL=null;console.warn('[PlanèteDot V10.5] anneaux indisponibles :',e?.message||e);}}
    if(closed||failed)return false;
@@ -58,6 +58,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   const tier=fx.lod&&appTier!==undefined?v10Tier(appTier,mobile):-1;
   if(tier>=0&&tier!==lastTier){lastTier=tier;adapter.setTier?.(tier,{smooth:fx.smooth,flow:fx.flow});}
   let list=[];try{list=wanted()||[];}catch(_){}
+  if(cosmic?.lean){onProgress?.(1);return {ok:true,lean:true,errors:[]};}   // V10.10.1 : rien d'autre à préparer, le reste vient au premier gros plan
   const descriptors=list.map(legacyDescriptor).filter(Boolean);
   return hostPreload({adapter,cosmic,atmoL,ringL,descriptors,wanted:list,tier:tier>=0?tier:2,limit:tier>=0?cacheWorldsForTier(tier):2},f=>onProgress?.(.15+.85*f));
  }

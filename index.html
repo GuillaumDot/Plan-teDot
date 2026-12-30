@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <title>planèteDot · ton univers musical</title>
-<meta name="pd-version" content="10.10.0">
+<meta name="pd-version" content="10.10.1">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="PlanèteDot · l’album de GuillaumDot et ton univers musical en 3D : chaque planète est un morceau.">
@@ -1296,6 +1296,8 @@ function detectTier(){
   // V9.7 : ces souvenirs venaient souvent d'un à-coup passager (et gardaient l'appareil un cran plus bas 7 jours) : ceux des versions d'avant sont oubliés, les nouveaux durent 1 jour
   try { if (localStorage.getItem('pd.perf.v') !== '103'){ localStorage.removeItem('pd.perf'); localStorage.setItem('pd.perf.v', '103'); } } catch(e){}
   try { const h = JSON.parse(localStorage.getItem('pd.perf') || 'null'); if (h && h.t < t && Date.now() - h.d < 864e5) t = Math.max(0, h.t); } catch(e){}
+  // V10.10.1 : page tuée pendant le chargement précédent (témoin encore là) : on repart un cran plus léger pendant 1 jour
+  try { const L = localStorage, b = +L.getItem('pdBoot'); if (b > 0 && Date.now() - b < 6e5 && t > 0){ t--; L.setItem('pd.perf', JSON.stringify({t, d: Date.now()})); } L.setItem('pdBoot', String(Date.now())); const ok = () => { try { L.removeItem('pdBoot'); } catch(_){} }; setTimeout(ok, 25000); addEventListener('pagehide', ok); addEventListener('blur', ok); } catch(e){}
   return t;
 }
 const TIER = detectTier(); const PANM = TIER >= 1 ? 'HRTF' : 'equalpower';
@@ -4873,8 +4875,8 @@ if (zonePack) import('./src/social/zone-bubbles.mjs?v=10.7.0').then(m => {
 }).catch(e => console.warn('[PlanèteDot] Bulles cosmiques indisponibles', e));
 const PD10_PREVIEW = PD10_ENABLED && PD10_QUERY.get('world10preview') === '1';
 /* Perf V10 : régulateur de netteté (plancher 1,0, pas de 0,15, hystérésis 18 / 12 ms, jamais pendant un geste ; ?dpr=1 pour les essais) ; sans ?world10=1 rien n'est chargé */
-if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.2.0').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
-if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.10.0').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
+if (PD10_QUERY.get('world10') === '1') import('./assets/cosmic/world-v10/dpr-governor.mjs?v=10.10.1').then(m => { PD10_GOV = m.createDprGovernor({tier: TIER, device: window.devicePixelRatio || 1, forced: m.dprFlag(location.search)}); resize(); }).catch(e => console.warn('[PlanèteDot V10] netteté adaptative indisponible', e && e.message));
+if (PD10_ENABLED && PD10_QUERY.get('cosmic') === '1') globalThis.PD110P = import('./assets/cosmic/world-v10/photo-budget.mjs?v=10.10.1').then(m => { PD110 = globalThis.PD110 = m.createPhotoBudget(gl, {SP, tier: TIER, search: location.search}); }).catch(e => console.warn('[PlanèteDot V10.10] budget photo indisponible', e && e.message));   // V10.10 : les visites et plans cinématiques ne saturent plus la carte
 let PD10Host = null, PD10Loading = false, PD10Failed = false, PD10Closed = false;
 function pd10Status(){return PD10Failed?'fallback':PD10Host?PD10Host.state:PD10Loading?'loading':PD10_ENABLED?'idle':'disabled';}
 // Pack cosmique · LOT 2 : plancher du zoom planète. 0,2 comme avant ; 0,08 seulement si la plongée V10 est prête (?world10=1&cosmic=1, planète earth).
@@ -4901,7 +4903,7 @@ function pd10ViewInto(p,ax,o){ let c=Math.cos(-(p._ang||0)),s=Math.sin(-(p._ang|
 let PD10P = null;
 function pd10Create(){
   if(PD10P)return PD10P;PD10Loading=true;
-  drawBody=(db9=>o=>{db9(o);if(o&&o.pd9)PD10Host?.drawPhotoRings?.();})(drawBody); return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.10.0').then(m=>{   // V10.9 : anneaux V10 reposés juste après drawBody pour la planète visitée dessinée par le rendu photo V9
+  drawBody=(db9=>o=>{db9(o);if(o&&o.pd9)PD10Host?.drawPhotoRings?.();})(drawBody); return PD10P=import('./assets/cosmic/world-v10/focused-host.mjs?v=10.10.1').then(m=>{   // V10.9 : anneaux V10 reposés juste après drawBody pour la planète visitée dessinée par le rendu photo V9
     if(PD10Closed||PD10Failed)return null;
     return PD10Host=m.createFocusedHost(gl,{enabled:true,search:location.search,onFallback:e=>{PD10Failed=true;console.warn('[PlanèteDot V10] repli historique',e.message);}});
   }).catch(e=>{PD10Failed=true;console.warn('[PlanèteDot V10] chargement indisponible',e.message);return null;});
@@ -4925,7 +4927,7 @@ var PD106_CINE = null, PD106_MQ = null; if (PD10_ENABLED && PD10_QUERY.get('cosm
 if(PD10_ENABLED&&PD10_QUERY.get('cosmic')==='1'&&PD10_QUERY.get('preload')!=='0'&&!PD_REC_ACTIVE){
   PDPRE.on=true;PDPRE.done=false;PDPRE.p=0;
   const start=()=>setTimeout(()=>{
-    import('./assets/cosmic/world-v10/preload-pack.mjs?v=10.7.0').then(m=>m.runPreload(PDPRE,{getHost:pd10Create,wanted:pd10Wanted,appTier:TIER,mobile:PD_MOBILE})).catch(e=>{PDPRE.done=true;PDPRE.p=1;console.warn('[PlanèteDot V10.4.1] préchargement indisponible',e&&e.message);});
+    import('./assets/cosmic/world-v10/preload-pack.mjs?v=10.10.1').then(m=>m.runPreload(PDPRE,{getHost:pd10Create,wanted:pd10Wanted,appTier:TIER,mobile:PD_MOBILE})).catch(e=>{PDPRE.done=true;PDPRE.p=1;console.warn('[PlanèteDot V10.4.1] préchargement indisponible',e&&e.message);});
   },300);
   if(document.readyState==='complete')start();else addEventListener('load',start,{once:true});
 }

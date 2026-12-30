@@ -1,10 +1,14 @@
 # RELAIS PlanèteDot : à lire en premier quand Claude est indisponible
 
-**État — 30/12/2026 : V10.10.0 EN LIGNE sur `main` (fusion de la PR #11), essayée et validée sur iPhone par Guillaume (« C’est validé pour moi »). Retour arrière : V10.9.0 = `5b2da79` par nouveau commit, ou `?cpack110=0`. `/` sans paramètre charge V10 + pack cosmique ; `?cosmic=0` garde V10 sans pack ; `?world10=0` = V9 ; V10.8.0 : `?cpack109=0`.**
+**État — 30/12/2026 : V10.10.0 EN LIGNE sur `main` (`d8ef150`) ; Guillaume signale plantages et saccades, y compris au chargement en V10.8 (`?cpack109=0`). V10.10.1 (chargement léger) sur `claude/v10101-chargement`, à essayer sur iPhone avant mise en ligne. Retour : `?lean=0`, `?cpack110=0`, V10.9.0 = `5b2da79`, V9 = `?world10=0`. `?cosmic=0` garde V10 sans pack.**
 
 Historique précédent — mis à jour le 06/12/2026 par Dot : **V10.3.0 EN LIGNE sur main** (audit Dot : branche audit/v10-3, testée sur iPhone par Guillaume qui a validé le test et la mise en ligne, t179u ; PR #9 fusionnée par Claude le 06/12 vers 10 h 15 Paris, commit de fusion normal, sans force push). **Main en ligne : de31799** (fusion de la PR #9, code de 4837dd2 ; la tête de main peut être ce commit RELAIS qui suit, voir `git log`). Vérifié par Claude : Node 159/159 (134 + render-audio 25), world-v10/test.mjs OK, Pages déployé (de31799), pd-version 10.3.0, SRI supabase-js identique au fichier npm 2.119.1, 0 erreur console sans drapeau et avec ?world10=1&cosmic=1 (Chromium mobile, pas un iPhone). Échec connu, préexistant sur 8e86a26 : CI « V10 WebGL » (world-v10/browser-test.mjs, preview-3d.html, attente « Planète chargée » expirée). **Retour arrière : 8e86a26 = V10.2.2** (avant : 36e8f10/50816da = V10.2.0). Historique : 05/12/2026 à 2 h 40 (Paris) par Claude : V10.2.0 (Perf V10 de Dot) ; 03/12/2026 : V10.1.0 (Phase 5) ; 04/12 : V10.1.1. Ce haut de fichier fait foi ; les sections « Relais » plus bas sont l'historique.
 
 **Règle automatique** : chaque mise en ligne ou étape importante met à jour ce fichier dans le même commit (Claude comme ChatGPT), pour que l'autre puisse toujours reprendre à jour.
+
+## V10.10.1 · chargement léger et affichage stable (Claude, 30/12/2026)
+- Cause trouvée : depuis V10.9 les planètes sont dessinées par le shader photo, mais l'écran de chargement compilait encore 8 programmes de planète V10 et lisait 80 fichiers de plus. `photo-lean.mjs` (`leanMode`) les saute ; le moteur V10 complet revient seul si le rendu photo manque.
+- Netteté : paliers fixes (`photo-budget.mjs`), départ à 1,3 et descente rapide (`dpr-governor.mjs`), finitions V10.9 coupées si la carte peine. Témoin `pdBoot` : page tuée au chargement = un cran plus léger pendant 1 jour.
 
 ## V10.10.0 · arrêt pendant les visites et cinématiques, descente continue, village (Claude, 30/12/2026)
 Demande de Guillaume : « l'application crash à chaque fois que les plans cinématique se lance ou qu'on visite une planète. Améliore le rendu et la transition entre la vue hors planète et sur la planète ». Cause probable (non reproduite hors iPhone) : depuis V10.9 le shader photo V9 est recalculé sur tout l'écran à chaque image.

@@ -19,7 +19,7 @@ test('V10.10 · budget : une planète plein écran d\'iPhone ne dépasse jamais 
   const w = 780, h = 1688, a = shadedPixels(w / 2, h / 2, 1600, w, h); assert.ok(a > 1e6);
   for (const b of BUDGET){ const k = scaleFor(a, b); assert.ok(k < 1 && k >= .3 && (a * k * k <= b * 1.01 || k === .3)); }
   assert.equal(scaleFor(5e4, BUDGET[0]), 1); assert.equal(shadedPixels(-900, 0, 100, w, h), 0);
-  const g = createLoad(); for (let i = 0; i < 400; i++) g.tick(45); assert.equal(g.f, .35); for (let i = 0; i < 4000; i++) g.tick(16); assert.equal(g.f, 1);
+  const g = createLoad(); for (let i = 0; i < 400; i++) g.tick(45); assert.equal(g.f, .5); for (let i = 0; i < 4000; i++) g.tick(16); assert.equal(g.f, 1);
 });
 test('V10.10 · garde : témoin laissé = arrêt compté, sortie normale = rien', () => {
   const m = new Map(), store = {getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k)}; let t = 1e12; const now = () => t, win = {};
@@ -48,4 +48,15 @@ test('V10.10 · verrous : raccord index.html, 7 RAF, ≤ 350 lignes, ni audio ni
   const html = read('index.html'); assert.ok(/var PD110 ?= ?null/.test(html) && html.includes('PD110.draw(o, vwU, time)')); assert.equal((html.match(/requestAnimationFrame/g) || []).length, 7);
   for (const f of ['photo-budget', 'photo-descent', 'photo-ground', 'photo-link', 'crash-guard', 'voxel-look']){ const s = read(W + f + '.mjs'); assert.ok(s.split('\n').length <= 351, f); assert.doesNotMatch(s, /AudioContext|mediaSession|requestAnimationFrame|backdrop-filter/, f); }
   for (const k of ['V10.10.0', 'cpack110=0', '5b2da79']) assert.ok(read('RELAIS.md').includes(k), k);
+});
+test('V10.10.1 · chargement léger : ni programme ni fichier de planète V10 quand le rendu photo est là', async () => {
+  const {leanMode, leanWanted, createLeanRenderer} = await import('../assets/cosmic/world-v10/photo-lean.mjs');
+  assert.ok(leanWanted(ON) && !leanWanted(ON + '&lean=0') && !leanWanted(ON + '&cpack110=0'));
+  assert.equal(await leanMode(ON, null), false, 'sans rendu photo : moteur V10 complet'); globalThis.PD110 = {descent: {state: 'idle'}};
+  try { assert.equal(await leanMode(ON), true); globalThis.PD110.descent.state = 'off'; assert.equal(await leanMode(ON), false); } finally { delete globalThis.PD110; }
+  const p = createLeanRenderer().upload({type: 'earth', size: 128, natural: {cities: [{dir: [0, 0, 1]}]}}); assert.equal(p.cities.length, 1); assert.equal(await p.loadDetail(), false);
+});
+test('V10.10.1 · netteté : départ mesuré, descente rapide si la carte peine', async () => {
+  const {createDprGovernor} = await import('../assets/cosmic/world-v10/dpr-governor.mjs'), g = createDprGovernor({tier: 2, device: 3}); assert.equal(g.dpr, 1.3); let now = 5000;
+  for (let i = 0; i < 40; i++) g.tick(.04, 5, now += 40, false, false); assert.equal(g.dpr, 1); assert.match(read('index.html'), /pdBoot/);
 });
