@@ -15,5 +15,5 @@
   // Appelée par la boucle de l'appli ; l'écart réel est repris ici (l'appli borne le sien).
   w.PDPerf.tick = function (now, scene, extra) { if (w.document.hidden) { prev = 0; return; } var d = prev ? (now - prev) / 1000 : 0; prev = now; if (d < 6) C.tick(d, scene); if (d > .15 && d < 6) { gels.push([Math.round(d * 1000), scene, w.performance.now() - saidT < d * 1000 + 900 ? said : '?']); gels.sort(function (a, b) { return b[0] - a[0]; }); gels.length = Math.min(4, gels.length); } if (now < next) return; next = now + 2000;
     if (!el) { el = w.document.createElement('div'); el.id = 'pdPerf'; el.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 52px);z-index:99999;pointer-events:none;white-space:pre-wrap;max-width:88vw;font:11px/1.35 ui-monospace,monospace;color:#cfe6ff;background:rgba(4,8,18,.72);padding:6px 8px;border-radius:8px'; w.document.body.appendChild(el); }
-    el.textContent = 'Fluidité 10.10.6\n' + C.text(extra) + gels.map(function (g) { return '\n' + g[0] + ' ms ' + g[1] + ' : ' + g[2]; }).join(''); };
+    el.textContent = 'Fluidité 10.11.0\n' + C.text(extra) + gels.map(function (g) { return '\n' + g[0] + ' ms ' + g[1] + ' : ' + g[2]; }).join(''); };
 })(typeof window !== 'undefined' ? window : globalThis);

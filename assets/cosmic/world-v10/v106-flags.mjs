@@ -34,3 +34,7 @@ export function v110Flag(search = globalThis.location?.search){
   try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V110_KEYS.some(k => q.get(k) === '0'); }
   catch (_){ return false; }
 }
+// V10.11 : verre dépoli calculé par la 3D, planètes plus nettes et plus belles ; retour V10.10 : ?cpack111=0 (ou ?cpack110=0 …).
+export function v111Flag(search = globalThis.location?.search){
+  if (!v110Flag(search)) return false; try { return new URLSearchParams(search || '').get('cpack111') !== '0'; } catch (_){ return false; }
+}
