@@ -72,7 +72,7 @@ test('V10.10.2 · témoin de démarrage : un arrêt au chargement est noté, l�
   w = boot(w.location.search); assert.equal(w.PDBoot.level, 2); w.PDBoot.done(); w.later(); assert.equal(mem.pdBoot, undefined);
   clock += day + 1; w = boot(w.location.search); assert.equal(w.PDBoot.level, 0); assert.equal(w.location.search, ''); assert.equal(mem.pdCompte, 'intact');
   w = boot('?bootguard=0'); w.PDBoot.mark('x'); assert.equal(mem.pdBoot, undefined);
-  assert.match(read('index.html'), /<script src="assets\/boot-guard\.js\?v=10\.10\.5"><\/script>/);
+  assert.match(read('index.html'), /<script src="assets\/boot-guard\.js\?v=10\.10\.6"><\/script>/);
 });
 
 test('V10.10.3 · grand rendu découpé : le bon morceau pour chaque astre, constantes posées, un seul préparé à la fois', () => {
@@ -104,4 +104,11 @@ test('V10.10.5 · économie d\'énergie reconnue, qualité gardée, premiers des
   const g = createLoad(); for (let i = 0; i < 300; i++) g.tick(33.3 * .5); assert.equal(g.f, 1, 'cadence de 30 : planètes nettes');
   const {createDprGovernor} = await import('../assets/cosmic/world-v10/dpr-governor.mjs'), d = createDprGovernor({tier: 1, device: 3}); let now = 5000; for (let i = 0; i < 300; i++) d.tick(.0333 * .5, 5, now += 33, false, false); assert.equal(d.dpr, 1.3);
   const src = read('assets/photo-variants.js'); assert.match(src, /S\.prime && !S\.hold/); assert.match(src, /now\(\) - hotT < 100/); assert.match(read('index.html'), /SP\.hold = mode !== 'splash'/);
+});
+
+test('V10.10.6 · un à-coup isolé ne baisse pas la qualité, le mode 30 images/s ne se perd pas, sol du village allégé', async () => {
+  const g = createLoad(); for (let i = 0; i < 900; i++) g.tick(i % 90 === 0 ? 210 : 16.7); assert.equal(g.f, 1); for (let i = 0; i < 200; i++) g.tick(45); assert.equal(g.f, .5);
+  const w = {}; new Function('window', read('assets/cadence.js'))(w); const C = w.PDCadence; let t = 0; for (let i = 0; i < 130; i++) C.raw(t += 33.3, true); assert.equal(C.locked, true);
+  for (let i = 0; i < 240; i++) C.raw(t += [50, 16.7, 33.3][i % 3], true); assert.equal(C.locked, true, 'images rattrapées : toujours limité à 30');
+  const s = read(W + 'photo-ground.mjs'); assert.match(s, /if\(a2\.z\*uPh\.x<\.999\)/); assert.match(s, /r>uCastR/); assert.match(read('index.html'), /PD10Host\.covers/);
 });

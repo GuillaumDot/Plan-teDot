@@ -21,7 +21,7 @@ export function createDprGovernor({tier = 2, device = 1, forced = null} = {}){
   g.tick = function(dt, work, now, gesture, sceneChanged){
     if (g.forced) return false;
     if (sceneChanged) g.sceneT = now;
-    g.acc += dt * 1000; g.work += work; g.n++; g.t += dt;
+    g.acc += Math.min(dt * 1000, 40); g.work += work; g.n++; g.t += dt;
     if (g.t < 1){ return g.pending && !gesture && now - g.sceneT > SCENE_HOLD_MS ? apply(now) : false; }
     const avg = g.acc / g.n, wk = g.work / g.n; g.acc = g.work = g.n = g.t = 0;
     if (avg > DOWN_MS){ g.okS = 0; if (g.dpr > g.floor + 1e-6) g.pending = avg > HEAVY_MS ? -3 : -1; }

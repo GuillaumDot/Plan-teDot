@@ -6,8 +6,11 @@
   function create() { var prev = 0, n = 0, sum = 0, short = 0, S = {locked: false, fresh: false, k: 1};
     // now en ms à chaque appel de l'écran ; light : scène légère (accueil du logo, galaxie) ou qualité déjà au plancher
     S.raw = function (now, light) { var d = now - prev; prev = now; if (!(d > 4) || d > 120) return; n++; sum += d; if (d < 25) short++;
-      if (n < 60) return; if (short >= n * .3) S.locked = false; else if (short <= n * .05 && sum / n < 41 && light && !S.locked) S.locked = S.fresh = true;
+      if (n < 60) return; if (short >= n * .3 && sum / n < 25) S.locked = false;   // V10.10.6 : quelques images courtes après un retard ne suffisent plus
+       else if (short <= n * .05 && sum / n < 41 && light && !S.locked) S.locked = S.fresh = true;
       S.k = S.locked ? .5 : 1; n = sum = short = 0; };
     return S; }
+  // Laisse passer deux images entre deux préparations lourdes, pour ne pas les additionner dans un seul gel.
+  w.PDPause = function (t) { if (w.PDPerf && w.PDPerf.note) w.PDPerf.note(t); return new Promise(function (r) { w.setTimeout(r, 70); }); };
   w.PDCadence = create(); w.PDCadence.create = create;
 })(typeof window !== 'undefined' ? window : globalThis);

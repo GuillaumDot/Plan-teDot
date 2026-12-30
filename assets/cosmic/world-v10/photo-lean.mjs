@@ -4,7 +4,7 @@
 // (monde pour la vie du village, maquettes, anneaux). Repli complet si le rendu photo est indisponible ; retour : ?lean=0 (ou ?cpack110=0).
 import {v110Flag} from './v106-flags.mjs?v=10.10.0';
 import {planetProfile} from './archetypes.mjs';
-import {createPhotoGround} from './photo-ground.mjs?v=10.10.0';
+import {createPhotoGround} from './photo-ground.mjs?v=10.10.6';
 export function leanWanted(search = globalThis.location?.search){ try { return v110Flag(search) && new URLSearchParams(search || '').get('lean') !== '0'; } catch (_){ return false; } }
 export const photoReady = () => !!globalThis.PD110?.descent && globalThis.PD110.descent.state !== 'off';
 // Attend (2 s au plus) que le budget photo soit branché ; vrai = rien du rendu de planète V10 ne sera nécessaire.

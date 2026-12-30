@@ -225,8 +225,8 @@ test('Lot C · index.html : #pdLive, #sheet sans aria-live, un seul contour de f
   assert.ok(!html.includes('rgba(167,212,255,.8)'), 'doublon de focus retiré');
   assert.equal((html.match(/:focus-visible\{outline:2px solid/g) || []).length, 1);
   assert.ok(!/<button class="x" id="mpX">/.test(html), 'mpX nommé');
-  assert.match(html, /name="pd-version" content="10\.10\.5"/);   // V10.7.0 (relève V10.6.0 Lot 3) : version et hôte relevés, modules V10.5 inchangés
-  assert.ok(html.includes("focused-host.mjs?v=10.10.1") && html.includes("preload-pack.mjs?v=10.10.1") && html.includes("tap-ripple.mjs?v=10.5.0") && html.includes("constellation-dots.mjs?v=10.5.0"));
+  assert.match(html, /name="pd-version" content="10\.10\.6"/);   // V10.7.0 (relève V10.6.0 Lot 3) : version et hôte relevés, modules V10.5 inchangés
+  assert.ok(html.includes("focused-host.mjs?v=10.10.6") && html.includes("preload-pack.mjs?v=10.10.6") && html.includes("tap-ripple.mjs?v=10.5.0") && html.includes("constellation-dots.mjs?v=10.5.0"));
   assert.ok(html.includes("!['cpack', 'cpack105', 'cpackUi'].some(k => PD10_QUERY.get(k) === '0')) Promise.all([import('./src/ui/tap-ripple.mjs"), 'V9 : jamais chargé sans drapeaux');
   assert.ok(html.includes("get spin(){ return dragging || PIV.w > .05; }"));
   assert.ok(!/absente? depuis/.test(html)); assert.doesNotMatch(html, /backdrop-filter\s*:\s*(?!none)/i, 'seulement des remises à none');

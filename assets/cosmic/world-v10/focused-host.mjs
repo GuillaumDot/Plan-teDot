@@ -4,7 +4,7 @@ import {createSceneCompositor,sceneFrame} from './scene-bridge.mjs?v=10.10.0';
 import {glState} from './gl-state.mjs';   // sans ?v= : une seule instance avec scene-bridge
 import {PLANET_LOOKS} from './planet-look.mjs';   // rendu V10 : identité de chaque type d'appli (Dot Visuels)
 import {registrySnapshot} from './resource-registry.mjs';   // sans ?v= : aussi importé sans ?v= ailleurs (living-cities, vegetation…) ; une autre adresse = un second registre vide
-import {hostPreload} from './preload-pack.mjs?v=10.10.1'; import {leanMode} from './photo-lean.mjs?v=10.10.1';
+import {hostPreload} from './preload-pack.mjs?v=10.10.6'; import {leanMode} from './photo-lean.mjs?v=10.10.6';
 import {v106Flag, v109Flag, v110Flag} from './v106-flags.mjs?v=10.10.0';   // V10.6 Lot 1 : ombre des anneaux sur la planète et anneaux sur la musique (?cpack106=0 : V10.5.0)
 import {cacheWorldsForTier,fpFlags,v10Tier,lodLevel,targetCapForTier,targetPixelsForTier,audioPacket,cityGrowth,cityLightGain,fadeStep,defaultReactivity,shouldWarmHost,CITY_FADE_SEC,visibleWindow} from './full-potential.mjs';   // sans ?v= : partagé avec renderer.mjs (intact) et scene-bridge
 const NOLIVE=Object.freeze({live:0}),ONE3=Object.freeze([1,1,1]);
@@ -36,7 +36,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   if(closed||failed||!enabled)return false;
   if(initializing)return initializing;
   initializing=(async()=>{try{
-   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.10.1')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
+   if(cosmicOn&&!cosmic){try{cosmic=(await import('./cosmic-layer.mjs?v=10.10.6')).createCosmicLayer({search});}catch(e){cosmic=null;console.warn('[PlanèteDot cosmique] couche indisponible, V10 continue sans le pack :',e?.message||e);}}
    if(cosmicOn&&!atmoL&&!await leanMode(search)){try{atmoL=(await import('./atmo-layers.mjs?v=10.5.0')).createAtmoLayers(gl,{search});}catch(e){atmoL=null;console.warn('[PlanèteDot V10.4] calques d\u2019atmosphère indisponibles :',e?.message||e);}}
    // V10.5 Lot A : anneaux 3D (planet-ring.mjs ; ?cpack105=0 ou ?cpackRings=0 : retour), programme compilé ici, jamais au rendu.
    if(cosmicOn&&!ringL){try{ringL=(await import('./planet-ring.mjs?v=10.5.0')).createPlanetRing(gl,{search});}catch(e){ringL=null;console.warn('[PlanèteDot V10.5] anneaux indisponibles :',e?.message||e);}}
@@ -144,6 +144,7 @@ export function createFocusedHost(gl,{enabled=false,makeAdapter=createWorldAdapt
   get stats(){return {bake:adapter?.bake??null,target:compositor?.size??null,targetBytes:compositor?.bytes??0,lod,tier:lastTier,flags:fx,growth:grow,draws:fp.draws,trafficDraws:fp.trafficDraws,focus:{city:focusI,level:fp.focus},audio:{bass:aud.sb,mid:aud.sm,high:aud.sh,level:aud.sl,kick:aud.kick,wave:aud.wave,storm:aud.storm,burstAge:aud.burstAge,cap:aud.cap},gpuBytes:(adapter?.gpuBytes??0)+(cosmic?.bytes||0)+(atmoL?.bytes||0)+(ringL?.bytes||0),cacheBytes:adapter?.cacheBytes??0,registry:registrySnapshot(),cosmic:cosmic?cosmic.stats:null,atmo:atmoL?{on:atmoL.on,ready:atmoL.state.ready,mode:atmoL.state.M[0],bytes:atmoL.bytes}:null,rings:ringL?{ready:ringL.ready,draws:ringL.draws}:null};},
   // Pack cosmique : la plongée sous le gros plan n'est permise que si la couche est prête (planète earth, palier ≥ 1).
   get diveable(){return !!cosmic&&cosmic.diveable===true&&!failed&&!closed&&enabled;},
+  get covers(){return !!cosmic&&cosmic.covers===true&&!failed&&!closed;},   // V10.10.6 : sol et ciel du village recouvrent tout l'écran
   get diveMinZoom(){return cosmic?cosmic.minZoom:.2;},
   get dive(){return cosmic&&!failed&&!closed?cosmic.dive:0;},
   get state(){return closed?'closed':failed?'fallback':!enabled?'disabled':readyKey?'ready':requested?'loading':'idle';}

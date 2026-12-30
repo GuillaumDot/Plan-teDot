@@ -139,7 +139,7 @@ test('V10.7.1 · pdDirCam : visée et cible caméra écrites dans des tableaux r
 });
 
 test('V10.7.1 · index.html : crochets seulement, verrous et version', () => {
-  assert.match(html, /<meta name="pd-version" content="10\.10\.5">/);
+  assert.match(html, /<meta name="pd-version" content="10\.10\.6">/);
   for (const k of ['V10.7.1', 'recOpt=0', 'story-capture.mjs', '7ebd152']) assert.ok(read('RELAIS.md').includes(k), k);
   try {
     const d = execFileSync('git', ['diff', '-U0', '7ebd152', '--', 'index.html'], {cwd: new URL('.', root), encoding: 'utf8'}).split('\n');

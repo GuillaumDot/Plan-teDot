@@ -84,8 +84,8 @@ test('V10.7 · Lot 2 : verre unique des messages de zone, sans flou, entrée .42
 
 test('V10.7 · verrous : version, index.html minimal, 7 RAF, fichiers ≤ 350, cosmic-layer/ground intouchés, RELAIS ≤ 150', () => {
   const html = read('index.html');
-  assert.match(html, /<meta name="pd-version" content="10\.10\.5">/);
-  for (const f of ['zone-bubbles.mjs?v=10.7.0', 'apple-ui.mjs?v=10.7.0', 'focused-host.mjs?v=10.10.1', 'preload-pack.mjs?v=10.10.1']) assert.ok(html.includes(f), f);
+  assert.match(html, /<meta name="pd-version" content="10\.10\.6">/);
+  for (const f of ['zone-bubbles.mjs?v=10.7.0', 'apple-ui.mjs?v=10.7.0', 'focused-host.mjs?v=10.10.6', 'preload-pack.mjs?v=10.10.6']) assert.ok(html.includes(f), f);
   assert.equal((html.match(/requestAnimationFrame/g) || []).length, 7);
   assert.ok(!/1e8bf1/i.test(html)); assert.doesNotMatch(html, /backdrop-filter\s*:\s*(?!none)/i); assert.ok(!/absente? depuis/.test(html));
   assert.equal(lines(W + 'cosmic-layer.mjs'), 350); assert.equal(lines(W + 'cosmic-ground.mjs'), 349);

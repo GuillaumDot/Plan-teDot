@@ -25,7 +25,8 @@ export function scaleFor(area, budget){ return !(area > 0) || area <= budget ? 1
 // Régulateur pur : dt en ms. V10.10.1 : paliers fixes (la netteté ne respire plus) ; un cran de moins après 0,5 s de peine, un de plus après 4 s de calme,
 // et jamais sous la moitié (mode économie d'énergie : 30 images/s imposées par iOS, baisser encore n'apporte rien).
 export const LEVELS = Object.freeze([1, .8, .65, .5]);
-export function createLoad(){ const g = {f: 1, ema: 16.7, t: 0, i: 0, calm: 0, up: 1e9, wait: 4000}; g.tick = dt => { if (!(dt > 0) || dt > 400) return g.f; g.ema += (dt - g.ema) * .08; g.t += dt; g.up += dt;
+export function createLoad(){ const g = {f: 1, ema: 16.7, t: 0, i: 0, calm: 0, up: 1e9, wait: 4000}; g.tick = dt => { if (!(dt > 0) || dt > 400) return g.f; g.ema += (Math.min(dt, 36) - g.ema) * .08; g.t += dt;   // V10.10.6 : un à-coup isolé ne baisse plus la qualité
+  g.up += dt;
   if (g.t < 500) return g.f; g.calm = g.ema < FAST_MS ? g.calm + g.t : 0; g.t = 0; if (g.ema > SLOW_MS && g.i < LEVELS.length - 1){ if (g.up < 8000) g.wait = Math.min(g.wait * 2, 64000); g.up = 1e9; g.i++; } else if (g.calm >= g.wait && g.i > 0){ g.i--; g.calm = g.up = 0; } g.f = LEVELS[g.i]; return g.f; }; return g; }
 export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.location?.search ?? '', guard = null, now = () => performance.now()} = {}){
   if (!v110Flag(search) || !gl || !SP || !SP.u || !SP.u.uC || !SP.u.uRes) return null;
@@ -63,8 +64,8 @@ export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.locatio
   function draw(o, vw, time){
     if (gl.isContextLost() || !(o.r > 0)) return false;
     const W = gl.canvas.width, H = gl.canvas.height, area = shadedPixels(o.x, o.y, o.r, W, H);
-    if (time !== frame){ const t = now(); if (last) load.tick((t - last) * (CAD ? CAD.k : 1)); last = t; frame = time; seq++; share = Math.max(1, big); big = 0; stats.pixels = used; used = 0; stats.load = load.f; }
-    if (descent && baked !== seq){ baked = seq; if (descent.step(o)){ g.touch(); return 2; } }   // une étape par image
+    if (time !== frame){ const t = now(); if (last && !(descent && (descent.state === 'bake' || descent.state === 'mask'))) load.tick((t - last) * (CAD ? CAD.k : 1)); last = t; frame = time; seq++; share = Math.max(1, big); big = 0; stats.pixels = used; used = 0; stats.load = load.f; }
+    if (descent && baked !== seq){ baked = seq; if (descent.step(o)){ globalThis.PDPerf?.note?.('descente ' + descent.state); g.touch(); return 2; } }   // une étape par image
     const fin = g.level > 1 || load.f < .7 ? 0 : 1; if (fin !== fine && cap.uP109){ fine = fin; set('uP109', fin); }   // V10.10.1 : finitions V10.9 coupées d'abord quand la carte peine
     if (area < DIRECT){ used += area; stats.direct++; return false; }
     g.touch();

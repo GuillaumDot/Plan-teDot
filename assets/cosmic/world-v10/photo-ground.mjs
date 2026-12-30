@@ -39,14 +39,15 @@ ${COSMIC_AUDIO_GLSL}
 ${SAMPLE}
 ${TONE}
 uniform vec3 uLight,uSunRad,uEyeU,uEast,uNorth,uSky,uBounce,uFar;uniform float uTime,uNight;uniform vec4 uView,uLamp,uFog;
-uniform vec4 uCasters[${CASTERS}];uniform int uCasterCount;uniform vec3 uShadow;
+uniform vec4 uCasters[${CASTERS}];uniform int uCasterCount;uniform float uCastR;uniform vec3 uShadow;
 float grain(vec2 q){vec2 r=vec2(q.x*.8-q.y*.6,q.x*.6+q.y*.8);return texture(uNoise,q/23.).r*.45+texture(uNoise,r/5.9+.31).g*.33+texture(uNoise,q*.77+.57).r*.22;}
 float turf(vec2 q){vec2 r=vec2(q.x*.6+q.y*.8,q.y*.6-q.x*.8);return texture(uNoise,q/3.1).g*.6+texture(uNoise,r/17.+.29).r*.4;}
 void main(){
  vec3 n=normalize(vDir),l=normalize(uLight);float close=uView.x,r=length(vLocal);
  vec3 a0=pUV(0,n),a1=pUV(1,n),a2=pUV(2,n),a3=pUV(3,n);
- vec4 t0=texture(uMap,vec3(a0.xy,0.)),t1=texture(uMap,vec3(a1.xy,1.)),t2=texture(uMap,vec3(a2.xy,2.)),t3=texture(uMap,vec3(a3.xy,3.));
- vec4 c=mix(vec4(uFar,1.),t0,a0.z>0.||dot(n,uMZ[0])>.12?1.:0.);c=mix(c,t1,a1.z);
+ // V10.10.6 : même image, calculs sautés là où leur poids est nul (cartes d'orbite sous le village, collines à plat, herbe au loin, ombres hors du village).
+ vec4 t2=texture(uMap,vec3(a2.xy,2.)),t3=texture(uMap,vec3(a3.xy,3.)),c=vec4(uFar,1.);
+ if(a2.z*uPh.x<.999){vec4 t0=texture(uMap,vec3(a0.xy,0.)),t1=texture(uMap,vec3(a1.xy,1.));c=mix(c,t0,a0.z>0.||dot(n,uMZ[0])>.12?1.:0.);c=mix(c,t1,a1.z);}
  vec4 s=mix(t2,t3,a3.z);s.rgb*=uPh.y;c=mix(c,s,a2.z*uPh.x);
  vec3 far=c.rgb;
  if(close<.002){outColor=vec4(far,uView.z);return;}
@@ -62,13 +63,13 @@ void main(){
  float g=grain(vLocal),dry=texture(uNoise,vLocal/61.+.13).g;alb*=mix(vec3(1.),(.62+.76*g)*mix(vec3(1.08,1.,.86),vec3(.94,1.03,.96),smoothstep(.35,.65,dry)),(1.-gas)*(.35+.65*nearK));
  // Terre battue : autour des maisons et sur la place, bords mangés par l'herbe.
  float soil=(1.-smoothstep(3.5,9.5,r+6.*(g-.5)))*.75,contact=1.,vis=1.;vec2 sd=uShadow.xy;
- for(int i=0;i<${CASTERS};i++){if(i>=uCasterCount)break;vec4 k=uCasters[i];vec2 d=vLocal-k.xy;float q=length(d),len=k.w*uShadow.z,al=dot(d,sd)-.5*len,ac=dot(d,vec2(-sd.y,sd.x)),a=.5*len+k.z,qq=al*al/(a*a)+ac*ac/(k.z*k.z);
+ for(int i=0;i<${CASTERS};i++){if(i>=uCasterCount||r>uCastR)break;vec4 k=uCasters[i];vec2 d=vLocal-k.xy;float q=length(d),len=k.w*uShadow.z,al=dot(d,sd)-.5*len,ac=dot(d,vec2(-sd.y,sd.x)),a=.5*len+k.z,qq=al*al/(a*a)+ac*ac/(k.z*k.z);
   vis*=1.-.74*(1.-smoothstep(.5,1.05,qq));contact*=1.-.4*(1.-smoothstep(k.z*.7,k.z+1.1,q));soil=max(soil,(1.-smoothstep(k.z+.2,k.z+2.6,q+2.*(g-.5)))*.85);}
  float stones=smoothstep(.4,.8,texture(uNoise,vLocal*.93).g)*.6;
  alb=mix(alb,mix(vec3(.23,.165,.105),vec3(.27,.215,.155),stones)*(.7+.6*g),soil*land*(1.-gas)*(1.-smoothstep(.5,.9,lum)));
  vec3 N=n;
- if(uPh.z>.001&&land>.01){float e=mix(1.5,8.,1.-nearK);vec2 h=vec2(hillAt(vLocal+vec2(e,0.),land)-hillAt(vLocal-vec2(e,0.),land),hillAt(vLocal+vec2(0.,e),land)-hillAt(vLocal-vec2(0.,e),land))*(${HILL.toFixed(1)}*uPh.z/(2.*e))*step(.0005,vH);N=normalize(N-uEast*h.x-uNorth*h.y);alb*=mix(1.,.82+.3*texture(uNoise,vLocal/9.).r,smoothstep(.05,.3,vH));}
- {float d=.07,h0=turf(vLocal);vec2 h=vec2(turf(vLocal+vec2(d,0.))-h0,turf(vLocal+vec2(0.,d))-h0);N=normalize(N-(uEast*clamp(h.x,-.2,.2)+uNorth*clamp(h.y,-.2,.2))*2.2*nearK*land*(1.-gas));}
+ if(uPh.z>.001&&land>.01&&vH>=.0005){float e=mix(1.5,8.,1.-nearK);vec2 h=vec2(hillAt(vLocal+vec2(e,0.),land)-hillAt(vLocal-vec2(e,0.),land),hillAt(vLocal+vec2(0.,e),land)-hillAt(vLocal-vec2(0.,e),land))*(${HILL.toFixed(1)}*uPh.z/(2.*e));N=normalize(N-uEast*h.x-uNorth*h.y);alb*=mix(1.,.82+.3*texture(uNoise,vLocal/9.).r,smoothstep(.05,.3,vH));}
+ if(nearK>.012&&land>.01&&gas<.99){float d=.07,h0=turf(vLocal);vec2 h=vec2(turf(vLocal+vec2(d,0.))-h0,turf(vLocal+vec2(0.,d))-h0);N=normalize(N-(uEast*clamp(h.x,-.2,.2)+uNorth*clamp(h.y,-.2,.2))*2.2*nearK*land*(1.-gas));}
  float nl=max(dot(N,l),0.);
  vec3 lit=alb*(uSunRad*smoothstep(-.06,.12,dot(n,l))*nl*vis*2.1+uSky*(2.1*(.6+.4*dot(N,n)))*contact+uBounce*.4*contact);
  // Eau : houle, reflet du ciel et du soleil, frange d'écume le long de la côte photo.
@@ -101,7 +102,7 @@ void main(){vec3 d=normalize(uRayR*vNdc.x+uRayU*vNdc.y+uRayF),l=normalize(uLight
 export function createPhotoGround(gl, packGpu, noise){
   const g = compileGuarded(gl, VS, FS, 'photo-sol'); if (g.error) return {error: g.error}; const k = compileGuarded(gl, SVS, SFS, 'photo-ciel'); if (k.error){ gl.deleteProgram(g.program); return {error: k.error}; }
   packGpu.attach(g.program, 'photo-sol'); const G = {}, S = {};
-  for (const n of ['uMap', 'uNoise', 'uMX', 'uMY', 'uMZ', 'uMO', 'uPh', 'uMVP', 'uSite', 'uEast', 'uNorth', 'uUnit', 'uLight', 'uSunRad', 'uEyeU', 'uSky', 'uBounce', 'uFar', 'uTime', 'uNight', 'uView', 'uLamp', 'uFog', 'uCasters', 'uCasterCount', 'uShadow']) G[n] = gl.getUniformLocation(g.program, n);
+  for (const n of ['uMap', 'uNoise', 'uMX', 'uMY', 'uMZ', 'uMO', 'uPh', 'uMVP', 'uSite', 'uEast', 'uNorth', 'uUnit', 'uLight', 'uSunRad', 'uEyeU', 'uSky', 'uBounce', 'uFar', 'uTime', 'uNight', 'uView', 'uLamp', 'uFog', 'uCasters', 'uCasterCount', 'uCastR', 'uShadow']) G[n] = gl.getUniformLocation(g.program, n);
   for (const n of ['uNoise', 'uRayR', 'uRayU', 'uRayF', 'uUp', 'uLight', 'uZenith', 'uHorizon', 'uSunCol', 'uEye', 'uTint', 'uK', 'uNight', 'uTime']) S[n] = gl.getUniformLocation(k.program, n);
   const {v, idx} = photoGrid(), vao = gl.createVertexArray(), sv = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(), ov = gl.getParameter(gl.VERTEX_ARRAY_BINDING), oa = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
@@ -113,7 +114,7 @@ export function createPhotoGround(gl, packGpu, noise){
       gl.uniform3fv(G.uMX, D.X); gl.uniform3fv(G.uMY, D.Y); gl.uniform3fv(G.uMZ, D.Z); gl.uniform3fv(G.uMO, D.O); gl.uniform4f(G.uPh, sm(.1, .32, dive), D.dayK, gas || !D.land ? 0 : sm(.3, .56, dive), gas ? 1 : 0);
       gl.uniformMatrix4fv(G.uMVP, false, q.mvp); gl.uniform3fv(G.uSite, q.site); gl.uniform3fv(G.uEast, q.east); gl.uniform3fv(G.uNorth, q.north); gl.uniform1f(G.uUnit, UNIT); gl.uniform3fv(G.uLight, q.light); gl.uniform3fv(G.uSunRad, q.sunRad); gl.uniform3fv(G.uEyeU, q.eyeU);
       gl.uniform3fv(G.uSky, q.sky); gl.uniform3fv(G.uBounce, q.bounce); const t = D.tint; gl.uniform3f(G.uFar, t[0] * .4, t[1] * .4, t[2] * .4); gl.uniform1f(G.uTime, q.time); gl.uniform1f(G.uNight, q.night); gl.uniform4f(G.uView, q.view[0], q.view[1], 1, q.view[3]); gl.uniform4fv(G.uLamp, q.lamp); gl.uniform4fv(G.uFog, q.fog);
-      gl.uniform4fv(G.uCasters, q.casters); gl.uniform1i(G.uCasterCount, q.casterCount); gl.uniform3fv(G.uShadow, q.shadow);
+      gl.uniform4fv(G.uCasters, q.casters); gl.uniform1i(G.uCasterCount, q.casterCount); let cr = 0; for (let i = 0; i < q.casterCount; i++){ const c = q.casters, j = i * 4, x = c[j], y = c[j + 1], e = Math.sqrt(x * x + y * y) + c[j + 2] * 2.2 + c[j + 3] * q.shadow[2] + 5; if (e > cr) cr = e; } gl.uniform1f(G.uCastR, cr); gl.uniform3fv(G.uShadow, q.shadow);
       gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); return 1; },
     drawSky(s, D, dive, eye, time, gas){
       gl.useProgram(k.program); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, noise); gl.uniform1i(S.uNoise, 1); gl.activeTexture(gl.TEXTURE0);
