@@ -58,5 +58,19 @@ test('V10.10.1 · chargement léger : ni programme ni fichier de planète V10 qu
 });
 test('V10.10.1 · netteté : départ mesuré, descente rapide si la carte peine', async () => {
   const {createDprGovernor} = await import('../assets/cosmic/world-v10/dpr-governor.mjs'), g = createDprGovernor({tier: 2, device: 3}); assert.equal(g.dpr, 1.3); let now = 5000;
-  for (let i = 0; i < 40; i++) g.tick(.04, 5, now += 40, false, false); assert.equal(g.dpr, 1); assert.match(read('index.html'), /pdBoot/);
+  for (let i = 0; i < 40; i++) g.tick(.04, 5, now += 40, false, false); assert.equal(g.dpr, 1); assert.match(read("index.html"), /PDBoot/);
+});
+
+test('V10.10.2 · témoin de démarrage : un arrêt au chargement est noté, l’appli repart plus légère puis revient à la normale', () => {
+  const code = read('assets/boot-guard.js'), day = 864e5; let clock = 1e12; const mem = {pdCompte: 'intact'};
+  const boot = search => { const ev = {}, w = {location: {search, pathname: '/', hash: ''}, history: {state: null, replaceState(a, b, u){ w.location.search = u.includes('?') ? u.slice(u.indexOf('?')) : ''; }}, URLSearchParams,
+      localStorage: {getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: k => { delete mem[k]; }}, document: {hidden: false, addEventListener(){}}, addEventListener: (n, f) => { ev[n] = f; },
+      setInterval: () => 1, clearInterval(){}, setTimeout: f => { w.later = f; }}; w.ev = ev; new Function('window', 'URLSearchParams', 'Date', code)(w, URLSearchParams, {now: () => clock}); return w; };
+  let w = boot(''); assert.equal(w.PDBoot.level, 0); w.PDBoot.mark('textures'); clock += 5000;                       // tuée ici, sans pagehide
+  w = boot(''); assert.equal(w.PDBoot.level, 1); assert.match(w.PDBoot.text(), /page › textures/); assert.equal(w.location.search, ''); clock += 5000;
+  w = boot(''); assert.equal(w.PDBoot.level, 2); assert.equal(new URLSearchParams(w.location.search).get('world10'), '0'); w.ev.pagehide();   // sortie normale : rien de plus
+  w = boot(w.location.search); assert.equal(w.PDBoot.level, 2); w.PDBoot.done(); w.later(); assert.equal(mem.pdBoot, undefined);
+  clock += day + 1; w = boot(w.location.search); assert.equal(w.PDBoot.level, 0); assert.equal(w.location.search, ''); assert.equal(mem.pdCompte, 'intact');
+  w = boot('?bootguard=0'); w.PDBoot.mark('x'); assert.equal(mem.pdBoot, undefined);
+  assert.match(read('index.html'), /<script src="assets\/boot-guard\.js\?v=10\.10\.2"><\/script>/);
 });
