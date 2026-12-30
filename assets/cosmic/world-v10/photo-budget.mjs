@@ -5,7 +5,7 @@
 // Branché par une ligne dans pdAdvancedBody (index.html), une fois les uniformes de SP écrits. Retour V10.9 à l'identique : ?cpack110=0.
 import {v110Flag} from './v106-flags.mjs?v=10.10.0';
 import {glState} from './gl-state.mjs';   // sans ?v= : même miroir que focused-host
-import {createPhotoDescent} from './photo-descent.mjs?v=10.10.0';
+import {createPhotoDescent} from './photo-descent.mjs?v=10.10.3';
 import {createCrashGuard} from './crash-guard.mjs?v=10.10.0';
 export const BUDGET = Object.freeze([110000, 210000, 320000]), FLOOR = 60000, DIRECT = 45000, SLOTS = 3, SLOW_MS = 23, FAST_MS = 18.5;
 const VS = `#version 300 es
@@ -38,8 +38,10 @@ export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.locatio
   const S = glState(gl), RS = new Float64Array(4), stats = {fresh: 0, reused: 0, direct: 0, pixels: 0, k: 1, load: 1, safe: g.level};
   let frame = NaN, seq = 0, baked = -1, used = 0, last = 0, big = 0, share = 1, fine = g.level > 1 ? 0 : 1;
   const base = BUDGET[Math.max(0, Math.min(2, tier | 0))] * (g.level > 0 ? .55 : 1);
-  if (g.level > 1 && SP.u.uP109){ const p = S.prog; gl.useProgram(SP.p); gl.uniform1f(SP.u.uP109, 0); gl.useProgram(p); }   // deux arrêts : finitions V10.9 du shader coupées aussi
-  if (SP.u.uBk){ const p = S.prog; gl.useProgram(SP.p); gl.uniform1f(SP.u.uBk, -1); gl.useProgram(p); }   // image réduite : relief et mip un peu plus doux, sans grain agrandi
+  // V10.10.3 : SP peut être découpé en plusieurs programmes (assets/photo-variants.js) : réglages communs par SP.set
+  const cap = SP.cap || SP.u, set = SP.set || ((n, v) => { const p = S.prog; gl.useProgram(SP.p); gl.uniform1f(SP.u[n], v); gl.useProgram(p); });
+  if (g.level > 1 && cap.uP109) set('uP109', 0);   // deux arrêts : finitions V10.9 du shader coupées aussi
+  if (cap.uBk) set('uBk', -1);   // image réduite : relief et mip un peu plus doux, sans grain agrandi
   function slotFor(key){ let s = null, old = null;
     for (const x of slots){ if (x.key === key) return x; if (!old || x.seq < old.seq) old = x; }
     if (slots.length < SLOTS){ s = {key, seq: 0, fresh: -9, tex: gl.createTexture(), fb: gl.createFramebuffer(), tw: 0, th: 0, w: 0, h: 0, k: 1, x: 0, y: 0, r: 0, rx: 0, ry: 0, rw: 0, rh: 0, clip: false, al: 1, m: new Float32Array(9), L: new Float32Array(3), ang: 0, tilt: 0, hi: 0, sel: -1, flash: 0, bad: false}; slots.push(s); }
@@ -62,7 +64,7 @@ export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.locatio
     const W = gl.canvas.width, H = gl.canvas.height, area = shadedPixels(o.x, o.y, o.r, W, H);
     if (time !== frame){ const t = now(); if (last) load.tick(t - last); last = t; frame = time; seq++; share = Math.max(1, big); big = 0; stats.pixels = used; used = 0; stats.load = load.f; }
     if (descent && baked !== seq){ baked = seq; if (descent.step(o)){ g.touch(); return 2; } }   // une étape par image
-    const fin = g.level > 1 || load.f < .7 ? 0 : 1; if (fin !== fine && SP.u.uP109){ fine = fin; gl.uniform1f(SP.u.uP109, fin); }   // V10.10.1 : finitions V10.9 coupées d'abord quand la carte peine
+    const fin = g.level > 1 || load.f < .7 ? 0 : 1; if (fin !== fine && cap.uP109){ fine = fin; set('uP109', fin); }   // V10.10.1 : finitions V10.9 coupées d'abord quand la carte peine
     if (area < DIRECT){ used += area; stats.direct++; return false; }
     g.touch();
     const s = slotFor(o.pd9 ? o.pd9.id : 'x' + o.seed); if (s.seq !== seq) big++; s.seq = seq;
@@ -95,6 +97,8 @@ export function createPhotoBudget(gl, {SP, tier = 1, search = globalThis.locatio
     gl.bindTexture(gl.TEXTURE_2D, pt); gl.activeTexture(gl.TEXTURE0 + pu); gl.useProgram(SP.p); return true;
   }
   const LZ = [0, 0, 1], INV = [gl.COLOR_ATTACHMENT0];
-  return {draw, stats, descent, guard: g, get budget(){ return base * load.f; }, bytes: () => slots.reduce((a, s) => a + s.tw * s.th * 4, 0),
-    dispose(){ for (const s of slots){ gl.deleteTexture(s.tex); gl.deleteFramebuffer(s.fb); } slots.length = 0; if (SP.u.uBk && !gl.isContextLost()){ const p = S.prog; gl.useProgram(SP.p); gl.uniform1f(SP.u.uBk, 0); gl.useProgram(p); } gl.deleteProgram(P); descent?.dispose(); g.dispose(); }};
+  // Rayon réellement calculé, en pixels de l'image réduite (choix du morceau du rendu, avant l'écriture des uniformes)
+  function radius(o){ const a = shadedPixels(o.x, o.y, o.r, gl.canvas.width, gl.canvas.height); return a < DIRECT ? o.r : o.r * scaleFor(a, Math.max(FLOOR, base * load.f / share)); }
+  return {draw, radius, stats, descent, guard: g, get budget(){ return base * load.f; }, bytes: () => slots.reduce((a, s) => a + s.tw * s.th * 4, 0),
+    dispose(){ for (const s of slots){ gl.deleteTexture(s.tex); gl.deleteFramebuffer(s.fb); } slots.length = 0; if (cap.uBk && !gl.isContextLost()) set('uBk', 0); gl.deleteProgram(P); descent?.dispose(); g.dispose(); }};
 }

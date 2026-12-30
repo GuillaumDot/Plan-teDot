@@ -72,5 +72,16 @@ test('V10.10.2 · témoin de démarrage : un arrêt au chargement est noté, l�
   w = boot(w.location.search); assert.equal(w.PDBoot.level, 2); w.PDBoot.done(); w.later(); assert.equal(mem.pdBoot, undefined);
   clock += day + 1; w = boot(w.location.search); assert.equal(w.PDBoot.level, 0); assert.equal(w.location.search, ''); assert.equal(mem.pdCompte, 'intact');
   w = boot('?bootguard=0'); w.PDBoot.mark('x'); assert.equal(mem.pdBoot, undefined);
-  assert.match(read('index.html'), /<script src="assets\/boot-guard\.js\?v=10\.10\.2"><\/script>/);
+  assert.match(read('index.html'), /<script src="assets\/boot-guard\.js\?v=10\.10\.3"><\/script>/);
+});
+
+test('V10.10.3 · grand rendu découpé : le bon morceau pour chaque astre, constantes posées, un seul préparé à la fois', () => {
+  const w = {}; new Function('window', read('assets/photo-variants.js'))(w); const P = w.PDVariants, html = read('index.html');
+  const zones = {cq: {n: 3}}; assert.equal(P.keyOf({kind: 1}, 90, true), 0); assert.equal(P.keyOf({kind: 0, type: 0}, 90, true), 1); assert.equal(P.keyOf({kind: 0, type: 4, ...zones}, 90, true), 26); assert.equal(P.keyOf({kind: 0, type: 4, ...zones}, 3, true), 25);
+  const gd = {kind: 0, type: 11, gd: 1}; assert.equal(P.keyOf(gd, 90, true), 71); assert.equal(P.keyOf({...gd, ...zones}, 90, true), 69); assert.equal(P.keyOf({...gd, ...zones}, 400, true), 70); assert.equal(P.keyOf({...gd, ...zones}, 400, false), 69);
+  const i = html.indexOf('`#version 300 es\n#ifndef PDCITY'), fs = html.slice(i + 1, html.indexOf('`', i + 1)).replace('uniform vec4 uTk[16];', 'uniform float uGD;\nuniform vec4 uTk[16];');   // uGD vient d'un morceau inséré
+  const far = P.source(fs, 25); assert.match(far, /#define uKind 0\n#define uType 4\n/); assert.match(far, /#define uTkN 0/); assert.match(far, /#define uGD 0\./); assert.match(P.source(fs, 70), /#define PDCITY 2[\s\S]*#define uGD 1\./); assert.match(P.source(fs, 0), /#define PDFX[\s\S]*#ifndef PDFX[\s\S]*#endif\n\}$/);
+  let links = 0; const gl = {VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, LINK_STATUS: 3, ACTIVE_UNIFORMS: 4, getExtension: () => null, createShader: () => ({}), shaderSource(){}, compileShader(){}, createProgram: () => ({}), attachShader(){}, detachShader(){}, deleteShader(){}, bindAttribLocation(){}, linkProgram(){ links++; }, getProgramParameter: (p, k) => k === 3 ? true : 1, getActiveUniform: () => ({name: 'uT'}), getUniformLocation: () => 'uT', useProgram(){}, getParameter: () => null, uniform1f(){}, uniform1i(){}, isContextLost: () => false};
+  const S = P.create(gl, 'vs', fs); assert.equal(links, 1, 'au démarrage : seulement les étoiles et les lueurs'); assert.ok(S.cap.uTkB && S.cap.uP109);
+  for (const type of [0, 1, 2]) assert.equal(S.use({kind: 0, type, r: 9}, 9), false); S.poll(); assert.equal(links, 2); S.nextFrame(); S.poll(); assert.equal(links, 2); assert.equal(S.use({kind: 0, type: 2, r: 9}, 9), true); S.poll(); assert.equal(links, 3);
 });

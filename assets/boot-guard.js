@@ -10,6 +10,9 @@
   try { off = new URLSearchParams(w.location.search).get('bootguard') === '0'; } catch (e) {}
   function get(k) { try { return JSON.parse(st.getItem(k)); } catch (e) { return null; } }
   function put(k, v) { try { if (v === null) st.removeItem(k); else st.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  // nouvelle version : les arrêts et les réglages allégés de la précédente ne comptent plus
+  var ver = ''; try { ver = (/[?&]v=([\w.]+)/.exec(w.document.currentScript.src) || [])[1] || ''; } catch (e) {}
+  if (ver && get('pdBootVer') !== ver) { ['pdBootLog', 'pdBoot', 'pdGfxStops', 'pdGfxLive', 'pd.perf'].forEach(function (k) { put(k, null); }); put('pdBootVer', ver); }
   var log = get(LOG); log = Array.isArray(log) ? log.filter(function (x) { return x && x.d <= t0 && t0 - x.d < KEEP; }).slice(-4) : [];
   function add(x) { log.push({d: Date.now(), s: String(x.s || '?').slice(0, 110), ms: x.ms | 0, l: x.l | 0}); log = log.slice(-4); put(LOG, log); }
   var old = get(KEY);
