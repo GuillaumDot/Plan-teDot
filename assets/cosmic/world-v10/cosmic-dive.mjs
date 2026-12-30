@@ -4,7 +4,7 @@
 // (scene-bridge.mjs : la sphère y a un rayon de 0,92, la partie visible de l'écran y est le rectangle de visibleWindow).
 // À plongée 0, la projection reproduit l'orthographique historique (sceneFrame) : la plongée commence sans saut.
 import {createSprings, springStep, springSnap, SP} from './cosmic-spring.mjs';
-import {v106Flag} from './v106-flags.mjs';   // V10.6 Lot 2 (Dot Design) : inertie adaptative et aimantation des paliers (?cpack106=0 : V10.5.0)
+import {v106Flag} from './v106-flags.mjs?v=10.10.0';   // V10.6 Lot 2 (Dot Design) : inertie adaptative et aimantation des paliers (?cpack106=0 : V10.5.0)
 export const UNIT = 1 / 600;            // 1 u (un adulte) en rayons planétaires : échelle « maquette », planète de 600 u de rayon
 export const DIVE_P3 = .6;              // valeur de plongée de la vue 3/4
 export const DIVE_FAR = 1000;           // rayons : à cette distance, la perspective ne se distingue pas de l'orthographique (écart < 0,1 %)
@@ -60,7 +60,7 @@ export function createDiveCamera({spring = false, search = globalThis.location?.
   const S = new Float64Array(3), N = new Float64Array(3), E = new Float64Array(3), Nh = new Float64Array(3), down = new Float64Array(3);
   const F = new Float64Array(3), Uc = new Float64Array(3), Rc = new Float64Array(3), hint = new Float64Array(3), C = new Float64Array(3), T = new Float64Array(3), tmp = new Float64Array(3);
   const out = {mvp: new Float32Array(16), eye: new Float32Array(3), site: new Float32Array(3), east: new Float32Array(3), north: new Float32Array(3),
-    rayR: new Float32Array(3), rayU: new Float32Array(3), rayF: new Float32Array(3), near: 0, far: 0, altitude: 0, dive: 0, p3: 0, p4: 0, pitch: 0, focal: 0, hasSite: false, siteKey: -1};
+    rayR: new Float32Array(3), rayU: new Float32Array(3), rayF: new Float32Array(3), near: 0, far: 0, pad: 6, mag: 1, altitude: 0, dive: 0, p3: 0, p4: 0, pitch: 0, focal: 0, hasSite: false, siteKey: -1};
   let active = false, hasPrev = false;
   // Phase 5 · zéro allocation : scalaires d'une image dans un Float64Array (une variable de fermeture « let » qui reçoit un double
   // alloue un nombre en boîte à chaque écriture) ; la fin du calcul (frame) est une fonction à part, sans argument flottant : le budget
@@ -167,7 +167,7 @@ export function createDiveCamera({spring = false, search = globalThis.location?.
     cross(Rc, Uc, F); setNorm(Rc, Rc[0] * hand, Rc[1] * hand, Rc[2] * hand);
     for (let k = 0; k < 3; k++) C[k] = T[k] * (1 + hT) + F[k] * D;
     const cl = Math.sqrt(C[0] * C[0] + C[1] * C[1] + C[2] * C[2]), alt = cl - 1, horizon = Math.sqrt(Math.max(cl * cl - 1, 0));
-    const far = Math.min(horizon * 1.02 + 6 * UNIT, cl + 1), near = Math.max(1e-6, Math.min(alt * .25, D * .1));
+    const far = Math.min(horizon * 1.02 + out.pad * UNIT, cl + 1), near = Math.max(1e-6, Math.min(alt * .25, D * .1));
     const A = -(far + near) / (far - near), B = -2 * far * near / (far - near);
     // Point principal : là où la vue historique montre P (le centre de la fenêtre, sauf si celui-ci tombe hors du disque),
     // puis le centre de la fenêtre, pour que le foyer finisse au milieu de l'écran.
@@ -179,8 +179,8 @@ export function createDiveCamera({spring = false, search = globalThis.location?.
     m[12] = f * tR - px * tF; m[13] = f * tU - py * tF; m[14] = A * tF + B; m[15] = -tF;
     for (let k = 0; k < 3; k++){ out.eye[k] = C[k]; out.site[k] = S[k]; out.east[k] = E[k]; out.north[k] = N[k];
       out.rayR[k] = Rc[k] * hx / f; out.rayU[k] = Uc[k] * hy / f; out.rayF[k] = -F[k] + (Rc[k] * (cx - px) + Uc[k] * (cy - py)) / f; }
-    out.near = near; out.far = far; out.altitude = alt / UNIT; out.dive = d; out.p3 = e1; out.p4 = e2 * (1 - lw); out.pitch = pitch; out.focal = f;
+    out.near = near; out.far = far; out.altitude = alt / UNIT; out.dive = d; out.p3 = e1; out.p4 = e2 * (1 - lw); out.pitch = pitch; out.focal = f; out.mag = f / D / .92;
     return out;
   }
-  return {update, reset, get active() { return active; }, get snap() { return SN[SP.X]; }, get yawOmega() { return YS[SP.OMEGA]; }, v106: V6};
+  return {update, reset, out, get active() { return active; }, get snap() { return SN[SP.X]; }, get yawOmega() { return YS[SP.OMEGA]; }, v106: V6};
 }

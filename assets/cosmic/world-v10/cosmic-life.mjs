@@ -18,7 +18,7 @@ import {packInstanceMeta, packPosW, RATE, mulberry32, STATE, DOCTRINE} from './c
 import {createBlitzEngine, cellLocal, CELLS, STACKS, KIND, SIDE, GRID_GROUND, GRID_GAS} from '../../../src/combat/blitz-60s-engine.mjs';
 import {createDioramaLock, unitLocal} from '../../../src/combat/blitz-renderer-hud.mjs';
 import {findModel} from './mega-vbo-factory.mjs';
-import {MAX_INSTANCES} from './cosmic-instances.mjs';
+import {MAX_INSTANCES} from './cosmic-instances.mjs?v=10.10.0';
 import {SLICE_LAYOUT, STAGE_SLOTS, FLEET_SLOTS} from './cosmic-village.mjs';
 const TAU = 2 * Math.PI;
 // Lisière (départs et arrivées des gens de passage, resserrée au campement), feu de camp, place du hameau (repère du site, u).

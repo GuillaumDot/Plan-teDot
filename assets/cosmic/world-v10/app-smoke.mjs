@@ -38,6 +38,8 @@ const fixture=`window.__pdAppSmoke={
 
 };\n`;
 let html=patch(raw,'if(ok)pd9OccAdd(b);','if(ok){window.__pdSmokeDraws=(window.__pdSmokeDraws||0)+1;pd9OccAdd(b);}');
+// Since V10.9 the visited planet is drawn by the photo renderer once the V10 host is ready: that draw counts too.
+html=patch(html,'db9(o);if(o&&o.pd9)PD10Host',"db9(o);if(o&&o.pd9&&mode==='planet'&&pd10Status()==='ready')window.__pdSmokeDraws=(window.__pdSmokeDraws||0)+1;if(o&&o.pd9)PD10Host");
 html=patch(html,'/* ---------- ?perf=1 : a small live meter',fixture+'/* ---------- ?perf=1 : a small live meter');
 const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
 try{

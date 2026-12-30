@@ -13,13 +13,13 @@
 import {allocateViews, packInstanceMeta, packPosW, civRules, seedHash, mulberry32, createRateClock, tickRates, RATE, packBudgetBytes} from './cosmic-contracts.mjs';
 import {assertWorldHealth, healthText, describeShaderError} from './cosmic-guard.mjs';
 import {createPackBuffer} from './cosmic-pack-gpu.mjs';
-import {createInstanceRenderer, MAX_INSTANCES} from './cosmic-instances.mjs';
-import {createGroundRenderer, PATCH_RADIUS, MAX_CASTERS} from './cosmic-ground.mjs';
-import {createDiveCamera, diveFromZoom, palierOf, UNIT, DIVE_PZ_MIN, DIVE_PZ_TOP, DIVE_P3} from './cosmic-dive.mjs';
+import {createInstanceRenderer, MAX_INSTANCES} from './cosmic-instances.mjs?v=10.10.0';
+import {createGroundRenderer, PATCH_RADIUS, MAX_CASTERS} from './cosmic-ground.mjs?v=10.10.0';
+import {createDiveCamera, pointUnderWindow, diveFromZoom, palierOf, UNIT, DIVE_PZ_MIN, DIVE_PZ_TOP, DIVE_P3} from './cosmic-dive.mjs?v=10.10.0';
 import {findModel} from './mega-vbo-factory.mjs';
 import {SLICE_LAYOUT, STAGE_SLOTS, stageOfEra, STAGE_GROW_SEC, stageSlots, FLEET_SLOTS, SURFACE_FAMILIES, cubeTexel, VILLAGE_REACH, findLand, findSite, siteRule, slotLooks, isWaterAt,
   stageParam, siteFrame, slotDirection} from './cosmic-village.mjs';
-import {loadWorldAtlas} from './cosmic-world-models.mjs';
+import {loadWorldAtlas} from './cosmic-world-models.mjs'; import {createPhotoLink} from './photo-link.mjs?v=10.10.0';   // V10.10 : descente sur la planète photo
 import {smooth, createTempo, siteLighting, skyRays, upFacingIsCCW, createStateGuard, createPackFiller, placeLights} from './cosmic-layer-kit.mjs';
 import {createBlitzLink} from './cosmic-blitz.mjs';
 import {createAudioLink} from './cosmic-audio.mjs';
@@ -47,7 +47,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
   let dive = 0, palier = 1, frameId = 0, health = 0, drawsLast = 0, placed = 0, hideMaquettes = false, siteKey = -1, closed = false;
   // LOT 3 : table des maquettes du tampon commun, stade affiché et croissance, flotte gazeuse, bâtiments au sol (verrou gazeuse).
   let table = null, fleetReady = false, gasMode = false, stage = 0, stageWanted = 1, growT = STAGE_GROW_SEC, demoT = 0, builtOnGround = 0;
-  const sitePoint = [0, 0, 1];
+  const sitePoint = [0, 0, 1], photo = createPhotoLink({search, pointUnderWindow});
   const rise = new Float32Array(MAX_INSTANCES), lampModel = [0, 0, 0];
   let t0 = 0;
   const tempo = createTempo(), guard = createStateGuard();   // tempo des habitants et garde de l'état WebGL (cosmic-layer-kit.mjs)
@@ -98,10 +98,11 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     placed = 0; siteKey = -1;
     if (!views || !world || !table) return -1;
     if (gasMode){ if (!fleetReady) return -1; out[0] = P[0]; out[1] = P[1]; out[2] = P[2]; }   // la flotte se tient au-dessus du point visé
+    else if (photo.on){ if (!photo.site(out) || !civ.surfaceCiv) return -1; }   // V10.10 : terre ferme de la planète photo
     else if (!civ.surfaceCiv || !findSite(world, P, out, planetType, VILLAGE_REACH)) return -1;
     // Terrain sous chaque emplacement (règle du monde : terre ferme sur earth, pas de lave sur volcanic…), dans le repère de la caméra.
     sitePoint[0] = out[0]; sitePoint[1] = out[1]; sitePoint[2] = out[2];
-    siteOk = gasMode || !basisNow ? null : siteRule(world, planetType);
+    siteOk = gasMode || photo.on || !basisNow ? null : siteRule(world, planetType);
     siteFrame(sitePoint, basisNow || BASIS0, frameN, frameE);   // aussi sur la gazeuse : repère des habitants (LOT 5)
     const lon = Math.atan2(out[2], out[0]), lat = Math.asin(Math.max(-1, Math.min(1, out[1])));
     lifeCtx.lat = lat; lifeCtx.lon = lon;
@@ -118,7 +119,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
   // LOT 5 : contexte du site pour le pont de la vie (objet réutilisé ; terrain sous un point du repère du site).
   const lifeCtx = {table: null, key: 0, world: '', gas: false, stage: 1, doctrine: 0, seed: 0, fx: 0, natural: 0, era: 5, forced: forcedStage !== 0, lat: 0, lon: 0,
     site: sitePoint, east: frameE, north: frameN, okAt: (x, z) => !siteOk || siteOk(slotDirection(sitePoint, frameN, frameE, x, z, slotDir)),
-    waterAt: (x, z) => !gasMode && !!world && isWaterAt(world, slotDirection(sitePoint, frameN, frameE, x, z, slotDir))};
+    waterAt: (x, z) => !gasMode && !photo.on && !!world && isWaterAt(world, slotDirection(sitePoint, frameN, frameE, x, z, slotDir))};
   let eraNow = 5, castStatic = 0;
   const items = [], order = new Int32Array(MAX_INSTANCES), baseY = new Float32Array(MAX_INSTANCES), building = new Uint8Array(MAX_INSTANCES), ranges = [];
   const isBuildingRole = r => r === 'foyer' || r === 'atelier' || r === 'monument';
@@ -141,7 +142,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       if (model < 0 || items.length >= MAX_INSTANCES) return;
       const t = table[model], real = t.role !== S.role && (human || S.role === 'heros');   // maquette à sa taille réelle : échelle 1
       if (siteOk && !S.air && !siteOk(slotDirection(sitePoint, frameN, frameE, x, z, slotDir))) return;   // emplacement à l'eau, sur la lave…
-      if (t.water && siteOk && !isWaterAt(world, slotDirection(sitePoint, frameN, frameE, x, z, slotDir))) return;   // la barge reste sur l'eau
+      if (t.water && photo.on || t.water && siteOk && !isWaterAt(world, slotDirection(sitePoint, frameN, frameE, x, z, slotDir))) return;   // la barge reste sur l'eau
       const lod = human ? (t.role === 'ambiance' ? 1 : 0) : S.role === 'heros' ? 0 : isBuildingRole(S.role) ? 2 : 3;
       items.push({n, model, x, y: (S.y || 0) + (gasMode ? 0 : t.lift || 0), z, yaw, sc: (real ? 1 : S.scale) * jit, ph, outfit, seed8, role: S.role,
         hero: S.role === 'heros', lod, pose: S.pose || 0, stage: S.stage});
@@ -190,10 +191,9 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
   const fillPack = createPackFiller();   // CosmicPack de l'image (cosmic-layer-kit.mjs)
   const tangent = new Float32Array(16);
   // Passe du sol (opaque d'abord quand il couvre l'écran, sinon fondue sur la planète) : fonction fixe, aucune fermeture par image.
-  function groundPass(blended, ccw, p) {
+  function groundPass(blended, ccw, p) { groundState(blended, ccw); return ground.drawGround(G, p); } function groundState(blended, ccw) {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(ccw ? gl.CCW : gl.CW);
     if (blended){ gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
-    return ground.drawGround(G, p);
   }
   function drawPasses(base, p, frame) {
     const out = st.out, m = frame.mvp, s = out.site;
@@ -225,23 +225,23 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     const C = out.eye, cl = Math.sqrt(C[0] * C[0] + C[1] * C[1] + C[2] * C[2]);
     const reach = Math.acos(Math.min(1, 1 / cl)) + Math.acos(Math.max(-1, Math.min(1, (C[0] * s[0] + C[1] * s[1] + C[2] * s[2]) / cl)));
     // Gazeuse : aucun sol ; la planète (fond nuageux) est toujours dessinée derrière la flotte.
-    const skipBase = !gasMode && patchA >= .999 && reach < .7 * PATCH_RADIUS, groundFirst = !gasMode && patchA >= .999;
+    const ph = photo.on && ground.photo ? photo.maps : null, skipBase = !gasMode && patchA >= .999 && reach < .7 * PATCH_RADIUS, groundFirst = !ph && !gasMode && patchA >= .999;
     fillPack(views.pack, frame, st, G, U, planetType === 'gas', PATCH_RADIUS, audio?.signals); blitz?.pack(views.pack, G);
     let n = 0;
     guard.save(gl);
     try {
       packGpu.bind(); packGpu.upload(views.pack, frameId); guard.samplers(gl);
       if (groundFirst) n += groundPass(false, ccw, p);
-      if (!skipBase){ guard.restore(gl); base.draw(p, frame); guard.samplers(gl); }
-      if (!groundFirst && !gasMode) n += groundPass(true, ccw, p);
+      if (ph){ groundState(false, ccw); n += ground.photo.drawGround(G, ph, st.dive, gasMode); } else if (!skipBase){ guard.restore(gl); base.draw(p, frame); guard.samplers(gl); }
+      if (!ph && !groundFirst && !gasMode) n += groundPass(true, ccw, p);
       if (placed && grow > 0){
         gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(ccw ? gl.CW : gl.CCW);
         n += objects.draw(U, blitz?.on ? 1 : 3);   // LOT 8 : capsules, météores et traînées du site avec le village (cachés pendant le Blitz)
       }
       if (blitz?.on) n += blitz.draw(U, G.time);   // LOT 6 : grille 7 × 5 et anneaux, après les objets opaques (profondeur lue)
-      if (st.dive > .35 && skyRays(m, S)){
+      if ((ph || st.dive > .35) && skyRays(m, S)){
         gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-        n += ground.drawSky(S);
+        n += ph ? ground.photo.drawSky(S, ph, st.dive, out.eye, G.time, gasMode) : ground.drawSky(S);
       }
       if (social) n += social.dive(U, G.time, m);   // LOT 8 : ondes de choc et de contact, puis ceinture jusqu'à la plongée 0,32 (dernière passe)
     } finally { packGpu.unbind(); guard.restore(gl); }
@@ -292,9 +292,9 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
       eraNow = frame.fp?.era ?? 5;
       if (placed && !gasMode && stageWanted !== stage && !life?.battle){ const prev = stage; stage = stageWanted; placeLayout(siteKey, stage > prev ? prev : 0); }
       growTick(dt);
-      const target = ok ? (life?.battle ? DIVE_P3 : Math.min(gasMode ? DIVE_P3 : 1, diveFromZoom(c.zoom))) : 0;   // gazeuse : pas de ras du sol ; Blitz : vue 3/4
+      const go = photo.step(ok && !!ground?.photo, c, frame.light, dive, dt); camera.out.pad = photo.on ? 95 : 6;   /* V10.10 : la plongée attend les cartes photo */ const target = ok && go ? (life?.battle ? DIVE_P3 : Math.min(gasMode ? DIVE_P3 : 1, diveFromZoom(c.zoom))) : 0;   // gazeuse : pas de ras du sol ; Blitz : vue 3/4
       if (springOn){   // ressort critique : la plongée suit le pincement sans saut de vitesse, ni dépassement depuis le repos
-        DS[SP.TARGET] = target; DS[SP.DT] = dt; DS[SP.OMEGA] = c.gesture ? DIVE_OMEGA : DIVE_OMEGA_FREE; springStep(DS, 0); if (DS[SP.X] < 0 || DS[SP.X] > 1){ DS[SP.X] = DS[SP.X] < 0 ? 0 : 1; DS[SP.V] = 0; } dive = DS[SP.X];
+        DS[SP.TARGET] = target; DS[SP.DT] = dt; DS[SP.OMEGA] = c.gesture ? DIVE_OMEGA : DIVE_OMEGA_FREE; springStep(DS, 0); if (photo.on) photo.pace(DS, dive, dt, !!c.gesture); if (DS[SP.X] < 0 || DS[SP.X] > 1){ DS[SP.X] = DS[SP.X] < 0 ? 0 : 1; DS[SP.V] = 0; } dive = DS[SP.X];
       } else { dive += (target - dive) * Math.min(1, dt * 7); if (Math.abs(target - dive) < 1e-4) dive = target; }
       palier = palierOf(palier, c.lod, dive);
       hideMaquettes = hideMaquettes ? dive > .06 : dive > .12;
@@ -332,7 +332,7 @@ export function createCosmicLayer({search = '', buildMeshes = loadWorldAtlas} = 
     diveable: false,
     warm() { startResources(); return closed ? 'closed' : res; }, get resState() { return closed ? 'closed' : res; },   // V10.4.1 : charge le pack à l'écran de chargement (preload-pack.mjs attend resState)
     get minZoom() { return gasMode ? GAS_PZ_MIN : DIVE_PZ_MIN; },
-    get dive() { return dive; },
+    get dive() { return dive; }, get photoFade() { return photo.on && st.active ? photo.fade(st.dive) : -1; }, get photoMag() { return camera.out.mag; }, get photoPin() { return photo.pin(camera.out); },
     get hidesMaquettes() { return hideMaquettes; },
     get bytes() { return (packGpu?.bytes || 0) + (objects?.bytes || 0) + (ground?.bytes || 0) + (blitz?.bytes || 0); },
     get stats() {

@@ -27,3 +27,10 @@ export function v109Flag(search = globalThis.location?.search){
   try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V109_KEYS.some(k => q.get(k) === '0'); }
   catch (_){ return false; }
 }
+// PlanèteDot V10.10 (Claude, 30/12/2026) : budget du rendu photo, garde anti-plantage et descente continue vers le sol. Mêmes conditions que
+// V10.9 ; retour V10.9.0 à l'identique : ?cpack110=0 (ou ?cpack109=0 … ?cpack=0).
+export const V110_KEYS = Object.freeze([...V109_KEYS, 'cpack110']);
+export function v110Flag(search = globalThis.location?.search){
+  try { const q = new URLSearchParams(search || ''); return q.get('world10') === '1' && q.get('cosmic') === '1' && !V110_KEYS.some(k => q.get(k) === '0'); }
+  catch (_){ return false; }
+}

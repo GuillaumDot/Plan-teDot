@@ -25,7 +25,7 @@ export function targetPixelsForTier(t){const c=TIER_TARGET_CAP[tierOf(t)];return
 // Fenêtre visible : intersection du carré de la planète (px écran) et de l'écran, puis échelle pour tenir dans le budget de pixels.
 export function visibleWindow(body,width,height,maxPixels,out=null){
  if(!body||!Number.isFinite(body.x)||!Number.isFinite(body.y)||!Number.isFinite(body.r)||!Number.isFinite(width)||!Number.isFinite(height)||!Number.isFinite(maxPixels)||body.r<=0||width<=0||height<=0||maxPixels<1024)return null;
- const R=body.r/.92,x0=Math.max(0,body.x-R),x1=Math.min(width,body.x+R),y0=Math.max(0,body.y-R),y1=Math.min(height,body.y+R);
+ const R=body.r/.92,full=body.full===true,x0=full?0:Math.max(0,body.x-R),x1=full?width:Math.min(width,body.x+R),y0=full?0:Math.max(0,body.y-R),y1=full?height:Math.min(height,body.y+R);   // V10.10 : full = tout l'écran (descente continue)
  if(x1-x0<2||y1-y0<2)return null;
  const k=Math.min(1,Math.sqrt(maxPixels/((x1-x0)*(y1-y0))));
  // Fenêtre en coordonnées locales de la planète (-1..1 sur le carré), y vers le haut. Perf V10 : out réutilisé, aucune allocation par image.
