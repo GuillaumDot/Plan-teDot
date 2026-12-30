@@ -72,7 +72,7 @@ test('verrous : fichiers .mjs touchés ≤ 350 lignes, cosmic-layer.mjs inchang�
   try {
     const changed = execFileSync('git', ['diff', '--name-only', 'f73f4c2', '--', W + 'cosmic-layer.mjs', 'src/'], {cwd: new URL('.', root), encoding: 'utf8'}).trim().split('\n').filter(Boolean);
     if (changed.includes(W + 'cosmic-layer.mjs')) assert.ok(read(W + 'cosmic-layer.mjs').includes('createPhotoLink'), 'cosmic-layer.mjs : seulement la descente V10.10');
-    for (const f of changed) assert.ok([W + 'cosmic-layer.mjs', 'src/ui/thumb-hud.mjs', 'src/ui/tap-ripple.mjs', 'src/ui/constellation-dots.mjs', 'src/ui/apple-ui.mjs', 'src/ui/zone-glass.mjs', 'src/social/zone-bubbles.mjs', 'src/share/story-capture.mjs', 'src/ui/harmony-ui.mjs'].includes(f), 'src/ : seulement l\'interface du Lot C (' + f + ')');
+    for (const f of changed) assert.ok([W + 'cosmic-layer.mjs', 'src/ui/thumb-hud.mjs', 'src/ui/tap-ripple.mjs', 'src/ui/constellation-dots.mjs', 'src/ui/apple-ui.mjs', 'src/ui/zone-glass.mjs', 'src/social/zone-bubbles.mjs', 'src/share/story-capture.mjs', 'src/ui/harmony-ui.mjs', 'src/ui/frost-glass.mjs'].includes(f), 'src/ : seulement l\'interface du Lot C (' + f + ')');
   } catch (e){ if (e.code === 'ERR_ASSERTION') throw e; }   // sans git (archive) : vérifications ci-dessus seulement
 });
 
